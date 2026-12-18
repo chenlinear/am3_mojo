@@ -1,5 +1,6 @@
-"""State of a fresh AM3 object after init_kernels and the error behavior of a
-few calls, as JSON (one process per implementation).
+"""This script writes the state of a fresh AM3 object after init_kernels and the
+error behavior of a few calls, as JSON. Each implementation needs its own
+process.
 
 usage: python tests/support/api_defaults.py --impl IMPL --out FILE.json
 """
@@ -19,6 +20,9 @@ CALLS = [
     ("set_mag_field", ("abc",)),
     ("eV_to_had_grid_index", (1e12,)),
     ("get_grid_size_had", (1,)),
+    # This minimum is above the hadron grid, which means no protons.
+    ("set_optimize_bethe_heitler_incoming_protons_min", (1e30,)),
+    ("get_optimize_bethe_heitler_incoming_protons_min", ()),
 ]
 
 

@@ -1,10 +1,87 @@
-"""Port of AM3Arrays."""
+from std.math import floor, fma
+from am3_mojo.model.particles import (
+    P_COUNT,
+    P_EXT_HAD_BEGIN,
+    P_EXT_HAD_END,
+    P_EXT_LEP_BEGIN,
+    P_EXT_LEP_END,
+    P_EXT_NU_BEGIN,
+    P_EXT_NU_END,
+    P_HAD_END,
+    P_LEP_END,
+    P_NU_END,
+)
+from am3_mojo.utils.buffers import FPtr, Vec, WD, resize_zero, zeros
+from am3_mojo.utils.constants import MASS_E, MEC2_EV
+from am3_mojo.utils.libm import c_exp, c_log
 
-from std.math import floor
-from am3_mojo.model.particles import *
-from am3_mojo.utils.buffers import *
-from am3_mojo.utils.constants import *
-from am3_mojo.utils.libm import *
+
+@fieldwise_init
+struct GridMap(Copyable, Movable):
+    """The struct maps a spectrum of n bins to another grid. Bin i of that grid
+    lies between the bins i + below and i + below + 1 of the spectrum. It lies
+    the same fraction of a bin above the lower one for every i, so all bins
+    take the same two weights.
+
+    The C++ functions Grid_Had2Lep and Grid_Lep2Had take the spectrum by
+    value. So they copy its 620 values for each of the 620 bins that they fill,
+    in each step."""
+
+    var below: Int
+    var w: Float64
+
+    def fill(self, q: FPtr, x: FPtr, n: Int, f: Float64 = 1.0):
+        """A bin whose neighbors lie outside the bins 1 to n - 1 of the spectrum
+        gets nothing, as in AM3."""
+        self._apply[False](q, x, n, f)
+
+    def add(self, q: FPtr, x: FPtr, n: Int, f: Float64 = 1.0):
+        self._apply[True](q, x, n, f)
+
+    @inline(.never)
+    def _apply[add: Bool](self, q: FPtr, x: FPtr, n: Int, f: Float64):
+        var first = max(1 - self.below, 0)
+        var last = min(n - 1 - self.below, n)
+        comptime if not add:
+            if f == 0.0:
+                last = first
+            for i in range(first):
+                q[unsafe_offset=i] = 0.0
+            for i in range(last, n):
+                q[unsafe_offset=i] = 0.0
+        if f == 0.0:
+            return
+        var lower = x.unsafe_offset(self.below)
+        var upper = x.unsafe_offset(self.below + 1)
+        var fl = f * (1.0 - self.w)
+        var fu = f * self.w
+
+        @inline(.always)
+        def bins[W: Int](i: Int) {imm}:
+            var v = lower.unsafe_offset(i).unsafe_load[width=W]()
+            comptime if add:
+                v = fma(
+                    SIMD[DType.float64, W](fl),
+                    v,
+                    q.unsafe_offset(i).unsafe_load[width=W](),
+                )
+            else:
+                v *= fl
+            q.unsafe_offset(i).unsafe_store(
+                fma(
+                    SIMD[DType.float64, W](fu),
+                    upper.unsafe_offset(i).unsafe_load[width=W](),
+                    v,
+                )
+            )
+
+        var i = first
+        while i + WD <= last:
+            bins[WD](i)
+            i += WD
+        while i < last:
+            bins[1](i)
+            i += 1
 
 
 struct AM3Arrays(Copyable, Movable):
@@ -27,10 +104,8 @@ struct AM3Arrays(Copyable, Movable):
     var egrid_had_photons: Vec
 
     var n: List[Vec]
-    var h2l_lo: VecI
-    var h2l_w: Vec
-    var l2h_lo: VecI
-    var l2h_w: Vec
+    var had2lep: GridMap
+    var lep2had: GridMap
 
     def __init__(out self):
         self.dlnE = 0.1
@@ -52,70 +127,67 @@ struct AM3Arrays(Copyable, Movable):
         self.egrid_nu = Vec()
         self.egrid_had_leptons = Vec()
         self.egrid_had_photons = Vec()
-        self.h2l_lo = VecI()
-        self.h2l_w = Vec()
-        self.l2h_lo = VecI()
-        self.l2h_w = Vec()
+        self.had2lep = GridMap(0, 0.0)
+        self.lep2had = GridMap(0, 0.0)
         self.n = List[Vec](capacity=P_COUNT)
         for _ in range(P_COUNT):
             self.n.append(Vec())
         self.update_energy_grids()
         self.clear_all_particle_arrays()
 
-    def update_energy_grids(mut self):
-        self.egrid_lep = zeros(self.nbins_lep)
-        for i in range(self.nbins_lep):
-            self.egrid_lep[i] = c_exp(Float64(i) * self.dlnE)
-        self.egrid_pho = zeros(self.nbins_pho)
-        for i in range(self.nbins_pho):
-            self.egrid_pho[i] = c_exp(
-                Float64(i - self.ind_min_energy_pho) * self.dlnE
-            )
-        self.egrid_had = zeros(self.nbins_had)
-        for i in range(self.nbins_had):
-            self.egrid_had[i] = c_exp(Float64(i) * self.dlnE)
-        self.egrid_nu = zeros(self.nbins_nu)
-        for i in range(self.nbins_nu):
-            self.egrid_nu[i] = c_exp(
-                Float64(i - self.ind_min_energy_nu) * self.dlnE
-            )
-        self.egrid_had_leptons = zeros(self.nbins_lep_hadgrid)
-        for i in range(self.nbins_lep_hadgrid):
-            self.egrid_had_leptons[i] = c_exp(
-                Float64(i - self.ind_min_energy_lep_hadgrid) * self.dlnE
-            )
-        self.egrid_had_photons = zeros(self.nbins_pho_hadgrid)
-        for i in range(self.nbins_pho_hadgrid):
-            self.egrid_had_photons[i] = c_exp(
-                Float64(i - self.ind_min_energy_pho_hadgrid) * self.dlnE
-            )
-        self._build_grid_maps()
-
     def _build_grid_maps(mut self):
-        """The interpolation index and weight of every bin depend only on the
-        grids, not on the values."""
-        var n = max(self.nbins_pho, max(self.nbins_nu, self.nbins_lep))
-        var origin_ratio = c_log(MASS_E / 1.0) / self.dlnE
-        self.h2l_lo = zerosi(n)
-        self.h2l_w = zeros(n)
-        self.l2h_lo = zerosi(n)
-        self.l2h_w = zeros(n)
-        for i in range(n):
-            for dir in range(2):
-                var shifted = (
-                    Float64(i + self.ind_min_energy_lep_hadgrid) + origin_ratio
-                ) if dir == 0 else (
-                    Float64(i - self.ind_min_energy_lep_hadgrid) - origin_ratio
-                )
-                var lo = Int(floor(shifted))
-                var f = shifted - Float64(lo)
-                var w = f + 0.5 * f * (1.0 - f) * self.dlnE
-                if dir == 0:
-                    self.h2l_lo[i] = lo
-                    self.h2l_w[i] = w
-                else:
-                    self.l2h_lo[i] = lo
-                    self.l2h_w[i] = w
+        """The grid of the photons and e+- of hadronic origin lies a fraction of
+        a bin off the grid of the others."""
+        var shift = (
+            Float64(self.ind_min_energy_lep_hadgrid)
+            + c_log(MASS_E / 1.0) / self.dlnE
+        )
+        self.had2lep = self._grid_map(shift)
+        self.lep2had = self._grid_map(-shift)
+
+    def _grid_map(self, shift: Float64) -> GridMap:
+        var below = floor(shift)
+        var f = shift - below
+        return GridMap(Int(below), f + 0.5 * f * (1.0 - f) * self.dlnE)
+
+    def clear_all_particle_arrays(mut self):
+        for id in range(P_COUNT):
+            resize_zero(self.n[id], self.nbins_of_particle(id))
+
+    @inline(.always)
+    def grid_energy(self, i: Int) -> Float64:
+        """The estimates, the getters and the full gamma-gamma kernel reach
+        points above the top of the lepton and hadron grids. The expression
+        is that of egrid_lep and egrid_had, so it gives their values bitwise."""
+        return c_exp(Float64(i) * self.dlnE)
+
+    def grid_shape(self) -> List[Int]:
+        """With dlnE fixed, these numbers give every grid point."""
+        return [
+            self.nbins_lep,
+            self.nbins_pho,
+            self.ind_min_energy_pho,
+            self.nbins_had,
+            self.nbins_nu,
+            self.ind_min_energy_nu,
+            self.nbins_lep_hadgrid,
+            self.ind_min_energy_lep_hadgrid,
+            self.nbins_pho_hadgrid,
+            self.ind_min_energy_pho_hadgrid,
+        ]
+
+    def nbins_of_particle(self, id: Int) -> Int:
+        if id < P_HAD_END or (id >= P_EXT_HAD_BEGIN and id < P_EXT_HAD_END):
+            return self.nbins_had
+        if id >= P_EXT_NU_BEGIN and id < P_EXT_NU_END:
+            return self.nbins_nu
+        if id >= P_EXT_LEP_BEGIN and id < P_EXT_LEP_END:
+            return self.nbins_lep
+        elif id < P_NU_END:
+            return self.nbins_nu
+        elif id < P_LEP_END:
+            return self.nbins_lep
+        return self.nbins_pho
 
     def update_energy_grid_parameters(
         mut self, Egamma_min_eV: Float64, Enu_min_eV: Float64, E_max_eV: Float64
@@ -147,78 +219,72 @@ struct AM3Arrays(Copyable, Movable):
             c_log(1e9 / MEC2_EV) / self.dlnE
         )
         self.nbins_pho_hadgrid = self.nbins_pho
-        # As in the constructor, the photon grid is shifted like the lepton
-        # grid, which grid_lep2had / grid_had2lep assume. AM3 took
-        # 1 + int(ln(1e9 / Egamma_min) / dlnE), one more for 79 % of the values
-        # of Egamma_min, every power of ten among them. So its photons on the
-        # hadron grid were labeled e^-dlnE times their energy: AM3 bug.
+        # As in the constructor, the code shifts the photon grid like the lepton
+        # grid, because the maps between the grids (had2lep, lep2had) assume
+        # this shift. AM3 took 1 + int(ln(1e9 / Egamma_min) / dlnE), one more
+        # for 79 % of the values of Egamma_min, every power of ten among them.
+        # So AM3 labeled its photons on the hadron grid with e^-dlnE times their
+        # energy: AM3 bug.
         self.ind_min_energy_pho_hadgrid = (
             self.ind_min_energy_lep_hadgrid + self.ind_min_energy_pho
         )
 
-    def nbins_of_particle(self, id: Int) -> Int:
-        if id < P_HAD_END or (id >= P_EXT_HAD_BEGIN and id < P_EXT_HAD_END):
-            return self.nbins_had
-        if id >= P_EXT_LEP_BEGIN and id < P_EXT_LEP_END:
-            return self.nbins_lep
-        if id >= P_EXT_NU_BEGIN and id < P_EXT_NU_END:
-            return self.nbins_nu
-        elif id < P_NU_END:
-            return self.nbins_nu
-        elif id < P_LEP_END:
-            return self.nbins_lep
-        return self.nbins_pho
+    def update_energy_grids(mut self):
+        self.egrid_lep = zeros(self.nbins_lep)
+        for i in range(self.nbins_lep):
+            self.egrid_lep[i] = c_exp(Float64(i) * self.dlnE)
+        self.egrid_pho = zeros(self.nbins_pho)
+        for i in range(self.nbins_pho):
+            self.egrid_pho[i] = c_exp(
+                Float64(i - self.ind_min_energy_pho) * self.dlnE
+            )
+        self.egrid_had = zeros(self.nbins_had)
+        for i in range(self.nbins_had):
+            self.egrid_had[i] = c_exp(Float64(i) * self.dlnE)
+        self.egrid_nu = zeros(self.nbins_nu)
+        for i in range(self.nbins_nu):
+            self.egrid_nu[i] = c_exp(
+                Float64(i - self.ind_min_energy_nu) * self.dlnE
+            )
+        self.egrid_had_leptons = zeros(self.nbins_lep_hadgrid)
+        for i in range(self.nbins_lep_hadgrid):
+            self.egrid_had_leptons[i] = c_exp(
+                Float64(i - self.ind_min_energy_lep_hadgrid) * self.dlnE
+            )
+        self.egrid_had_photons = zeros(self.nbins_pho_hadgrid)
+        for i in range(self.nbins_pho_hadgrid):
+            self.egrid_had_photons[i] = c_exp(
+                Float64(i - self.ind_min_energy_pho_hadgrid) * self.dlnE
+            )
+        self._build_grid_maps()
 
-    def clear_all_particle_arrays(mut self):
-        for id in range(P_COUNT):
-            resize_zero(self.n[id], self.nbins_of_particle(id))
-
-    # ---------------- grid shifts between hadronic / leptonic origin ----------
-    @inline(.always)
-    def grid_had2lep(self, i: Int, val: FPtr, nmax: Int) -> Float64:
-        var lo = self.h2l_lo[i]
-        if lo > 0 and lo < nmax - 1:
-            var w = self.h2l_w[i]
-            return (1.0 - w) * val[unsafe_offset=lo] + w * val[
-                unsafe_offset=lo + 1
-            ]
-        return 0.0
-
-    @inline(.always)
-    def grid_lep2had(self, i: Int, val: FPtr, nmax: Int) -> Float64:
-        """The C++ Grid_Lep2Had takes the whole spectrum by value: a copy of its
-        620 values for each of the 620 bins it fills, every step."""
-        var lo = self.l2h_lo[i]
-        if lo > 0 and lo < nmax - 1:
-            var w = self.l2h_w[i]
-            return (1.0 - w) * val[unsafe_offset=lo] + w * val[
-                unsafe_offset=lo + 1
-            ]
-        return 0.0
-
+    # --------------------------------------------------------------------------
+    # the grid index of an energy, and the grid shifts between hadronic /
+    # leptonic origin
+    # --------------------------------------------------------------------------
     @staticmethod
     def _grid_index(x: Float64) -> Int:
         """AM3 truncates only. The logarithm of a grid point's energy, divided
-        by the spacing, comes out slightly below its index for 2 to 4 % of the
-        points. For these points, truncation then gave the point below:
+        by the spacing, comes out slightly below its index for 1.5 to 4 % of
+        the points. For these points, truncation then gave the point below:
         AM3 bug."""
         var r = floor(x + 0.5)
         if abs(x - r) < 1e-9:
             return Int(r)
         return Int(x)
 
-    def eV_to_lep_grid_index(self, E_eV: Float64) -> Int:
-        return Self._grid_index(c_log(E_eV / MEC2_EV) / self.dlnE)
-
-    def eV_to_photon_grid_index(self, E_eV: Float64) -> Int:
-        return Self._grid_index(
-            c_log(E_eV / MEC2_EV) / self.dlnE + Float64(self.ind_min_energy_pho)
-        )
-
     def eV_to_had_grid_index(self, E_eV: Float64) -> Int:
         return Self._grid_index(c_log(E_eV / 1e9) / self.dlnE)
+
+    def eV_to_lep_grid_index(self, E_eV: Float64) -> Int:
+        return Self._grid_index(c_log(E_eV / MEC2_EV) / self.dlnE)
 
     def eV_to_neutrino_grid_index(self, E_eV: Float64) -> Int:
         return Self._grid_index(
             c_log(E_eV / 1e9) / self.dlnE + Float64(self.ind_min_energy_nu)
+        )
+
+    def eV_to_photon_grid_index(self, E_eV: Float64) -> Int:
+        return Self._grid_index(
+            c_log(E_eV / MEC2_EV) / self.dlnE + Float64(self.ind_min_energy_pho)
         )

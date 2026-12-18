@@ -1,17 +1,17 @@
-"""Runs the derivation checks of the modules named (default: every module of
-verify.MODULES), prints the results and exits non-zero on a failure. The 245
-checks take about 80 s on an Apple M5. From the repository root:
+"""This script runs the derivation checks of the named modules (default: every
+module of verify.MODULES). The checks take about 1 min on an Apple M5.
+Run from the repository root:
   .venv/bin/python tests/literature_checks/common/run.py [module ...]
-For example, `run.py kaon_decays charm_decays` runs the checks of
-kaons/kaon_decays.py and charm/charm_decays.py only.
+For example, `run.py kaon_decays charm_decays` runs only the checks of
+kaons/kaon_decays.py and charm/charm_decays.py.
 """
 
 import re, sys, time
 
 import verify
 
-# words whose full stop does not end a sentence ("eq. 6", "Hümmer et al.'s",
-# "p. 324", "prop. to")
+# The full stop of these words does not end a sentence ("eq. 6",
+# "Hümmer et al.'s", "p. 324", "prop. to").
 ABBREVIATIONS = {
     "eq",
     "eqs",
@@ -29,8 +29,9 @@ ABBREVIATIONS = {
 
 
 def first_sentence(doc):
-    """A full stop after an abbreviation or in an ellipsis does not count, and a
-    spaced dot product, p_a . p_b, is no stop."""
+    """A full stop after an abbreviation or in an ellipsis does not end the
+    sentence. The dot of a spaced dot product, p_a . p_b, does not end it
+    either."""
     text = " ".join(doc.split())
     for m in re.finditer(r"(\S+)\.(?=\s|$)", text):
         word = m.group(1).lstrip("(").lower()
@@ -41,11 +42,16 @@ def first_sentence(doc):
 
 def run(names):
     verify.load_modules(names)
-    checks = [
-        (entry_id, f)
-        for entry_id, f in verify.CHECKS.items()
-        if f.__module__ in names
-    ]
+    # A module that imports another module registers the checks of that module
+    # first. The stable sort puts them back in the order of the modules.
+    checks = sorted(
+        (
+            (entry_id, f)
+            for entry_id, f in verify.CHECKS.items()
+            if f.__module__ in names
+        ),
+        key=lambda c: verify.MODULES.index(c[1].__module__),
+    )
     failed = 0
     for entry_id, f in checks:
         t0 = time.time()

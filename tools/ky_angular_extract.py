@@ -1,23 +1,23 @@
 """Regenerate DATA of tests/support/measured/ky_angular.py from the published
-differential cross sections. Per energy bin, DATA holds the cross section and
-the mean CM angle <cos theta_K> of the kaon. It covers every two-body reaction
-gamma N -> K Y.
+differential cross sections.
 
 usage: .venv/bin/python tools/ky_angular_extract.py [workdir]
        > results/tools/ky_angular_extract.txt
-Takes the HEPData records (CSV) and the arXiv source of Compton et al. (2017)
-from local copies if present. Otherwise, it downloads them into workdir
-(default: a temporary directory) and needs network access. Prints the DATA
-block, laid out by `ruff format`, which `make literature_checks` saves to
-results/tools/ky_angular_extract.txt.
+If local copies are present, the script takes the HEPData records (CSV) and the
+arXiv source of Compton et al. (2017) from them. Otherwise, it downloads them
+into workdir (default: a temporary directory) and needs network access. It
+prints the DATA block, laid out by `ruff format`. `make literature_checks` saves
+the block to results/tools/ky_angular_extract.txt.
 
-sigma and <cos theta> integrate dsigma/dcos theta over the measured bins, the
-gaps and the edges (moments()). Only bins with data reaching cos theta <= -0.6
-and >= 0.6 are kept. So the edges hold a small part of the cross section. The
-CLAS K+ Sigma- cut (-0.1, 0.6) keeps the bins above 2.85 GeV, measured forward
-of cos theta = -0.4 ... -0.1. The edges hold more at high energies: the CLAS
-K0 Lambda tables reach forward only to cos theta = 0.7-0.8. Above 3 GeV, the
-CLAS K+ Lambda data reach only to 0.87-0.89.
+sigma and <cos theta> integrate dsigma/dcos theta over the measured angular
+bins, the gaps and the edges (moments()). The script keeps only the energy bins
+whose data reach the cut of their data set on both sides (SOURCES:
+cos theta <= -0.6 and >= 0.6 for most). So the edges hold a small part of the
+cross section. The CLAS K+ Sigma- cut (-0.1, 0.6) keeps the energy bins above
+2.85 GeV, whose data start at cos theta = -0.4 ... -0.1. At high energies, the
+edges hold more, because the CLAS K0 Lambda tables reach forward only to
+cos theta = 0.7-0.8. Above 3 GeV, the CLAS K+ Lambda data reach only to
+0.87-0.89.
 """
 
 import csv, glob, io, os, re, shutil, subprocess, sys, tarfile, tempfile
@@ -30,10 +30,10 @@ sys.path.insert(
 )
 from support.paths import ROOT, load_derivation
 
-# the s of tests/literature_checks/kaons/README.md
+# The s is that of tests/literature_checks/kaons/README.md.
 derivation = load_derivation("kaon_production")
 
-# the code's masses (PDG 2026), from kaons/kaon_production.py
+# The code's masses (PDG 2026), from kaons/kaon_production.py
 MP, MN = derivation.MASS["p"], derivation.MASS["n"]
 HEPDATA = "https://www.hepdata.net/download/submission/ins{}/1/csv"
 ARXIV_COMPTON = "https://arxiv.org/e-print/1706.04748"
@@ -70,7 +70,7 @@ SOURCES = {
 KNOWLEDGE = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "knowledge"
 )
-# the data module of DATA, whose path gives `ruff format` its settings
+# The path of the data module of DATA gives `ruff format` its settings.
 MODULE = os.path.join(ROOT, "tests", "support", "measured", "ky_angular.py")
 
 
@@ -205,10 +205,10 @@ def hepdata_points(workdir, ins, reaction, m):
 
 
 def compton_bins(workdir):
-    """The CLAS g10 and g13 tables of gamma n -> K0 Lambda, as published
-    (CrosssectionTable.tex of the arXiv source). The unused drafts g10table.tex
-    and g13table.tex drop one bin at each column break. The angular bins are
-    0.1 wide."""
+    """This function reads the CLAS g10 and g13 tables of gamma n -> K0 Lambda
+    as published (CrosssectionTable.tex of the arXiv source). The unused drafts
+    g10table.tex and g13table.tex drop one bin at each column break. The angular
+    bins are 0.1 wide."""
     d = os.path.join(workdir, "compton17")
     if not os.path.isdir(d):
         tgz = (
@@ -302,7 +302,7 @@ def main():
         out.append(f"    {r!r}: [")
         for label, P in sets:
             out.append(f"        ({label!r}, [")
-            # the trailing commas keep `ruff format` from joining the points
+            # The trailing commas keep `ruff format` from joining the points.
             out += [f"({E:.4f}, {s:.4f}, {c:+.4f})," for E, s, c in P]
             out.append("        ]),")
         out.append("    ],")

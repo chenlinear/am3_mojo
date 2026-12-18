@@ -1,106 +1,130 @@
 {
  "blazar_simple": {
   "C++ AM3 (serial)": {
-   "init_s": 17.54178770800081,
-   "ms_per_step": 11.36244858573152,
+   "init_s": 16.287005207967013,
+   "ms_per_step": 11.572760327145671,
    "steps": 799,
-   "max_rss_gb": 2.877587456
-  },
-  "am3_mojo, 4 threads": {
-   "init_s": 0.13775341600012325,
-   "ms_per_step": 0.7114258961156339,
-   "steps": 799,
-   "max_rss_gb": 0.12132352
+   "max_rss_gb": 2.879717376
   },
   "am3_mojo, 1 thread": {
-   "init_s": 0.36001020800085826,
-   "ms_per_step": 1.5829820901190568,
+   "init_s": 0.06251475005410612,
+   "ms_per_step": 0.15385683846819648,
    "steps": 799,
-   "max_rss_gb": 0.119832576
+   "max_rss_gb": 0.064290816
+  },
+  "am3_mojo, 4 threads": {
+   "init_s": 0.021924125030636787,
+   "ms_per_step": 0.08398577823269837,
+   "steps": 799,
+   "max_rss_gb": 0.066256896
+  },
+  "am3_mojo + added processes, 1 thread": {
+   "init_s": 0.5422274171141908,
+   "ms_per_step": 0.7444101715639924,
+   "steps": 799,
+   "max_rss_gb": 0.121700352
   },
   "am3_mojo + added processes, 4 threads": {
-   "init_s": 0.49585066600047867,
-   "ms_per_step": 1.8323640613092815,
+   "init_s": 0.18050470703747123,
+   "ms_per_step": 0.28470461519064383,
    "steps": 799,
-   "max_rss_gb": 0.16121856
+   "max_rss_gb": 0.130433024
   }
  },
  "leptohadronic_all": {
   "C++ AM3 (serial)": {
-   "init_s": 18.178782167000463,
-   "ms_per_step": 15.89293578260206,
+   "init_s": 16.893305499921553,
+   "ms_per_step": 16.287450260485844,
    "steps": 299,
-   "max_rss_gb": 2.877571072
-  },
-  "am3_mojo, 4 threads": {
-   "init_s": 0.1899124589999701,
-   "ms_per_step": 1.0413832475285403,
-   "steps": 299,
-   "max_rss_gb": 0.128057344
+   "max_rss_gb": 2.880077824
   },
   "am3_mojo, 1 thread": {
-   "init_s": 0.49423524999838264,
-   "ms_per_step": 2.3139692107163934,
+   "init_s": 0.07307875086553395,
+   "ms_per_step": 0.23108148358662592,
    "steps": 299,
-   "max_rss_gb": 0.126222336
+   "max_rss_gb": 0.068599808
+  },
+  "am3_mojo, 4 threads": {
+   "init_s": 0.028536624973639846,
+   "ms_per_step": 0.11372641094938468,
+   "steps": 299,
+   "max_rss_gb": 0.07069696
+  },
+  "am3_mojo + added processes, 1 thread": {
+   "init_s": 0.6200949589256197,
+   "ms_per_step": 1.0038131721828594,
+   "steps": 299,
+   "max_rss_gb": 0.141836288
   },
   "am3_mojo + added processes, 4 threads": {
-   "init_s": 0.6052145010007735,
-   "ms_per_step": 2.6805817993335097,
+   "init_s": 0.21877387503627688,
+   "ms_per_step": 0.3994338056321776,
    "steps": 299,
-   "max_rss_gb": 0.174260224
+   "max_rss_gb": 0.14303232
   }
  },
  "ssc_external": {
   "C++ AM3 (serial)": {
-   "init_s": 0.1558775000012247,
-   "ms_per_step": 3.002598363412091,
+   "init_s": 0.15450062591116875,
+   "ms_per_step": 2.9517023504377904,
    "steps": 399,
-   "max_rss_gb": 2.068856832
-  },
-  "am3_mojo, 4 threads": {
-   "init_s": 0.08199987600164604,
-   "ms_per_step": 0.21931187716986106,
-   "steps": 399,
-   "max_rss_gb": 0.097452032
+   "max_rss_gb": 2.070904832
   },
   "am3_mojo, 1 thread": {
-   "init_s": 0.2136600420008108,
-   "ms_per_step": 0.5446020651678802,
+   "init_s": 0.02937687491066754,
+   "ms_per_step": 0.043088800150126144,
    "steps": 399,
-   "max_rss_gb": 0.096649216
+   "max_rss_gb": 0.061587456
+  },
+  "am3_mojo, 4 threads": {
+   "init_s": 0.009933624882251024,
+   "ms_per_step": 0.02893752402119469,
+   "steps": 399,
+   "max_rss_gb": 0.06144
+  },
+  "am3_mojo + added processes, 1 thread": {
+   "init_s": 0.33226262603420764,
+   "ms_per_step": 0.1743171894502707,
+   "steps": 399,
+   "max_rss_gb": 0.104300544
   },
   "am3_mojo + added processes, 4 threads": {
-   "init_s": 0.1923811669994393,
-   "ms_per_step": 0.3052715814657202,
+   "init_s": 0.0972498330520466,
+   "ms_per_step": 0.08474725542501324,
    "steps": 399,
-   "max_rss_gb": 0.110542848
+   "max_rss_gb": 0.105562112
   }
  },
  "exotic": {
   "C++ AM3 (serial)": {
-   "init_s": 2.3877315009995073,
-   "ms_per_step": 11.151374135678722,
+   "init_s": 2.386362958117388,
+   "ms_per_step": 17.74982038953215,
    "steps": 199,
-   "max_rss_gb": 1.003978752
-  },
-  "am3_mojo, 4 threads": {
-   "init_s": 0.12024962400118966,
-   "ms_per_step": 1.1538396281856826,
-   "steps": 199,
-   "max_rss_gb": 0.179027968
+   "max_rss_gb": 1.005912064
   },
   "am3_mojo, 1 thread": {
-   "init_s": 0.38453062500047963,
-   "ms_per_step": 1.7604841105506481,
+   "init_s": 0.2806671659927815,
+   "ms_per_step": 0.13279104219216048,
    "steps": 199,
-   "max_rss_gb": 0.170934272
+   "max_rss_gb": 0.06979584
+  },
+  "am3_mojo, 4 threads": {
+   "init_s": 0.07743033394217491,
+   "ms_per_step": 0.06043232436848795,
+   "steps": 199,
+   "max_rss_gb": 0.071172096
+  },
+  "am3_mojo + added processes, 1 thread": {
+   "init_s": 0.6030570839066058,
+   "ms_per_step": 0.5343217775927641,
+   "steps": 199,
+   "max_rss_gb": 0.103612416
   },
   "am3_mojo + added processes, 4 threads": {
-   "init_s": 0.3696414169999116,
-   "ms_per_step": 1.8375276281106714,
+   "init_s": 0.19170441606547683,
+   "ms_per_step": 0.20641784813142752,
    "steps": 199,
-   "max_rss_gb": 0.192069632
+   "max_rss_gb": 0.105988096
   }
  }
 }

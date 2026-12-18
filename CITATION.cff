@@ -3,7 +3,7 @@ message: >-
   If you use am3_mojo, please cite this repository and the AM³ paper
   (listed under "references").
 type: software
-title: "am3_mojo: the AM³ lepto-hadronic interactions code in Mojo"
+title: "am3_mojo"
 version: 0.2.0
 license: BSD-3-Clause
 authors:

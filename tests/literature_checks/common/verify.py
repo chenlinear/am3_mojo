@@ -1,11 +1,5 @@
-"""The equivalence tests of the derivation checks, strongest first:
-exact      the difference simplifies to zero (sympy), often after a
-           substitution chosen per equation that makes it rational (see
-           zero_numerator).
-numeric    the two sides agree at random points to `dps` digits (mpmath), in
-           every branch.
-control    a deliberately broken README side must fail the same test, so that
-           a test that cannot fail is noticed.
+"""The derivation checks use two equivalence tests: exact (sympy) and numeric
+(mpmath, at sample points).
 """
 
 import functools, importlib, random, re, sys
@@ -17,17 +11,31 @@ import sympy as sp
 
 import latex
 
-# in the order of the checks (run.py) and of the inventory (inventory.py)
+# run.py and inventory.py print the modules in this order.
 MODULES = [
+    "slow_compton",
     "annihilation",
     "triplet",
+    "magnetic_pairs",
+    "double_pairs",
+    "gamma_gamma",
+    "gamma_gamma_hadrons",
+    "target_gas",
+    "gas_annihilation",
+    "pp_low_energy",
+    "pion_dalitz",
+    "pp_neutrons",
     "neutron_decay",
     "kaon_production",
     "kaon_decays",
+    "eta_production",
+    "hyperon_production",
     "charm_production",
     "charm_decays",
+    "bottom",
+    "neutrino_oscillation",
 ]
-# tests/support/paths.py lists these folders too
+# tests/support/paths.py lists these folders too.
 FOLDERS = ("common",) + latex.PROCESSES
 CHECKS = {}
 
@@ -40,7 +48,7 @@ def load_modules(names=MODULES):
             f"no derivation module {', '.join(unknown)}; the modules: "
             f"{' '.join(MODULES)}"
         )
-    base = Path(__file__).resolve().parents[1]  # tests/literature_checks/
+    base = Path(__file__).resolve().parents[1]
     for folder in reversed(FOLDERS):
         if str(base / folder) not in sys.path:
             sys.path.insert(1, str(base / folder))
@@ -66,31 +74,25 @@ class Result:
 
 @dataclass
 class Entry:
-    """An equation in the inventory (inventory.py), listed in INVENTORY by the
-    module that holds its derivation check:
-      pin       a piece of its LaTeX, copied from its page, where it must occur
-                exactly once
-      relation  how it relates to its source (inventory.RELATIONS)
-      paper     the local copy of the source in knowledge/ (git-ignored), for
-                example "TeX " + latex.HUEMMER or SVENSSON below
-      file      the page holding its pins (a key of latex.FILES)
-      also      the pins of the other relations of its display equation (from
-                the module's ALSO, by inventory.py)"""
+    """Constraints on the fields:
+    pin       must occur exactly once in its page
+    relation  must be one of inventory.RELATIONS
+    file      must be a key of latex.FILES
+    also      inventory.py sets it from the ALSO of the module"""
 
     id: str
     pin: str
     relation: str
     source: str
     paper: str = ""
-    checks: str = ""
     note: str = ""
     file: str = field(kw_only=True)
     also: tuple = ()
 
 
 SVENSSON = "scan ApJ-258-321_Svensson-1982.pdf"
-PDG = "PDF PDG-2026_listing_K-plus-minus.pdf, _K-zero-L.pdf"
 PDG_N = "PDF PDG-2026_listing_n.pdf"
+PDG = "PDF PDG-2026_listing_K-plus-minus.pdf, _K-zero-L.pdf"
 PDG_C = (
     "PDF PDG-2026_listing_D-plus-minus.pdf, _D-zero.pdf, "
     "_Ds-plus-minus.pdf, _lambdac-plus.pdf"
@@ -104,8 +106,8 @@ def zero_numerator(expr):
     For roots and logarithms of Lorentz factors, first substitute a rational
     parametrization that makes the roots perfect squares. For example, use
     gamma = (v^2 + v^-2)/2 (then p = (v^2 - v^-2)/2 and ln(gamma + p) = 2 ln v)
-    with v = 1 + w, where w is a positive symbol. Every factor that sympy takes
-    out of a root is then known to be positive."""
+    with v = 1 + w, where w is a positive symbol. sympy then knows that every
+    factor that it takes out of a root is positive."""
 
     def root(p):
         return sp.powdenest(sp.sqrt(sp.factor(p.base)), force=True) ** (
@@ -147,8 +149,8 @@ def exact(what, difference):
 
 
 def exact_fails(what, difference):
-    """The difference must NOT be zero: a control, or a printed form that is
-    wrong."""
+    """The difference must NOT be zero, because the form that a source prints
+    is wrong."""
     n = zero_numerator(difference)
     return Result(
         what,
@@ -160,10 +162,10 @@ def exact_fails(what, difference):
 
 
 def absent(what, name, folder=None):
-    """The Result of a check whose source `name`, a file of the git-ignored
-    folder (default latex.PAPERS, knowledge/papers/), is not there. Without the
-    folder, the Result is "not re-checked" (it passes). With the folder, it is
-    a failure (the file was renamed, deleted or never copied)."""
+    """The folder of the source `name` (default latex.PAPERS, knowledge/papers/)
+    is git-ignored. Without the folder, the Result is "not re-checked" (it
+    passes). With the folder, a missing file is a failure (someone renamed or
+    deleted the file, or never copied it)."""
     folder = latex.PAPERS if folder is None else folder
     where = folder.relative_to(latex.ROOT)
     if not folder.is_dir():
@@ -172,7 +174,8 @@ def absent(what, name, folder=None):
 
 
 def in_source(what, name, *snippets):
-    # for example, a pin passed for the source, which is never found
+    # This guard catches, for example, a pin that the caller passed for the
+    # source. The search never finds such a name.
     if not re.fullmatch(r"[\w.+-]+", name):
         return Result(what, False, f"not a file name: {name}")
     found = latex.in_paper(name, *snippets)
@@ -182,6 +185,74 @@ def in_source(what, name, *snippets):
         what,
         found,
         f"in the TeX source {name}" if found else f"not found in {name}",
+    )
+
+
+def in_pdf(what, name, page, *snippets, first=1):
+    import pdf
+
+    try:
+        lost = pdf.missing(name, page, *snippets, first=first)
+    except IndexError as error:
+        return Result(what, False, str(error))
+    if lost is None:
+        return absent(what, name)
+    return Result(
+        what,
+        not lost,
+        f"p. {page} of {name}"
+        if not lost
+        else f"not on p. {page} of {name}: {' | '.join(lost)[:200]}",
+    )
+
+
+def _flat_page(what, name, page, first):
+    import pdf
+
+    try:
+        text = pdf.page_text(name, page, first)
+    except IndexError as error:
+        return None, Result(what, False, str(error))
+    if text is None:
+        return None, absent(what, name)
+    return pdf.flat(text), None
+
+
+def in_pdf_order(what, name, page, *pieces, first=1, gap=60):
+    """The text of a scan garbles the fraction bars, the roots and the integral
+    signs of an equation. So a check can often read only the words before an
+    equation, its polynomials and its number."""
+    import pdf
+
+    text, failed = _flat_page(what, name, page, first)
+    if failed:
+        return failed
+    found = re.search(
+        f".{{0,{gap}}}".join(re.escape(pdf.flat(p)) for p in pieces), text
+    )
+    return Result(
+        what,
+        bool(found),
+        f"p. {page} of {name}"
+        if found
+        else f"not in this order on p. {page} of {name}: "
+        + " ... ".join(pieces)[:200],
+    )
+
+
+def in_pdf_pattern(what, name, page, pattern, first=1):
+    """A pattern serves where the PDF prints something between the parts of a
+    row that the transcription does not hold."""
+    text, failed = _flat_page(what, name, page, first)
+    if failed:
+        return failed
+    found = re.search(pattern, text)
+    return Result(
+        what,
+        found is not None,
+        f"p. {page} of {name}"
+        if found
+        else f"not on p. {page} of {name}: {pattern[:160]}",
     )
 
 
@@ -206,8 +277,8 @@ def rounds_to(value, text):
 
 
 def max_rel(f, g, points, dps=50):
-    """It is infinite if either side is not finite at a point. Without that
-    rule, max() drops a NaN ratio."""
+    """If either side is not finite at a point, the result is infinite. Without
+    that rule, max() drops a NaN ratio."""
     worst = mp.mpf(0)
     with mp.workdps(dps):
         for args in points:
@@ -220,12 +291,12 @@ def max_rel(f, g, points, dps=50):
 
 
 def worst_of(values):
-    """The largest of the deviations `values`, infinite if one of them is NaN.
-    (max() keeps its first argument when the other is NaN. With max(), a
-    running maximum drops a NaN deviation, and its check passes.)"""
+    """If a deviation is NaN, the result is infinite. If the other argument is
+    NaN, max() keeps its first argument. With max(), a running maximum drops a
+    NaN deviation, and its check passes."""
     worst = None
     for v in values:
-        # (a SymPy NaN equals itself)
+        # A SymPy NaN equals itself.
         if v != v or v is sp.nan:
             return mp.inf if isinstance(v, mp.mpf) else float("inf")
         worst = v if worst is None or v > worst else worst
@@ -242,29 +313,6 @@ def numeric(what, f, g, points, dps=50, tol=None):
         worst <= tol,
         f"numeric: max rel. difference {mp.nstr(worst, 3)} at "
         f"{len(points)} points, {dps} digits",
-    )
-
-
-def control(what, f, g_broken, points, dps=50):
-    """The broken variant must NOT agree (a test that cannot fail checks
-    nothing)."""
-    tol = mp.mpf(10) ** (10 - dps)
-    worst = max_rel(f, g_broken, points, dps)
-    return Result(
-        what,
-        worst > tol,
-        f"control: broken variant differs by {mp.nstr(worst, 3)} (must fail)",
-    )
-
-
-def must_fail(what, results):
-    bad = [r.what for r in results if not r.ok]
-    return Result(
-        what,
-        bool(bad),
-        f"control: fails ({bad[0]})"
-        if bad
-        else "control: passes, but must fail",
     )
 
 

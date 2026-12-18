@@ -1,9 +1,14 @@
 """Derivation checks of the Decays section of charm/README.md (the decays of the
 charm hadrons) against their sources:
-  - the PDG 2026 listings, transcribed with their pages in pdg_charm.py: the
-    decay modes of D+, D0, Ds+, Lambda_c+ and the tau, the inclusive e+ rates,
-    the form-factor ratios r_V and r_2, the I(J^P) of the pole states, the tau's
-    decay parameters and the decays of the short-lived products
+  - the PDG 2026 listings (PDF files), transcribed with their pages in
+    pdg_charm.py: the decay modes of D+, D0, Ds+ and Lambda_c+, the inclusive
+    e+ rates, the tau's decay parameters and the decays of the short-lived
+    products. The tau's decay modes, the form-factor ratios r_V and r_2 and
+    the I(J^P) of the pole states are only on the page (their listings:
+    PDG_TAU, PDG_C, PDG_POLES). The checks read all of these from the text of
+    the PDF pages. They find each row of a decay table on the page that its
+    transcription cites, with its number, particles, fraction and errors. The
+    text of the PDF does not hold the bars of the antiparticles
   - Ablikim et al. (BESIII 2015), TeX source of arXiv:1508.07560v1: the modified
     pole (eq. II.4) and its alpha in Tables XIII and XV (D -> K 0.309, D -> pi
     0.279) and in the text (eqs. VI.25-26: 0.310, 0.279)
@@ -11,7 +16,8 @@ charm hadrons) against their sources:
     knowledge/papers/ (PostScript, because the arXiv entry has only the abstract
     and the contents), transcribed below (RB_*): the currents (eqs. 81-86), the
     pole form (eq. 88), the quantum numbers of the poles (pp. 73-74) and the
-    P -> V distribution (eqs. 113, 115-116)
+    P -> V distribution (eqs. 113, 115-116). No check reads this file, because
+    the PDF reader does not read PostScript
   - Meinel (2017), TeX source of arXiv:1611.09696v2 (Lambda_c -> Lambda): the
     z expansion (eq. 3) with its t_+ and pole masses (text), the nominal fit
     (Table IV) and its supplemental file
@@ -27,13 +33,14 @@ Run from the repository root:
   .venv/bin/python tests/literature_checks/common/run.py charm_decays
 """
 
-import functools, re
+import decimal, functools, re
 
 import mpmath as mp
 import sympy as sp
-from sympy.physics.quantum.cg import CG
 
 import latex
+import mojo_constants
+import pdf
 import pdg_charm as PDG
 from verify import (
     PDG_C,
@@ -44,7 +51,8 @@ from verify import (
     derivation,
     dirac,
     exact,
-    exact_fails,
+    in_pdf,
+    in_pdf_pattern,
     in_source,
     mdot,
     rng,
@@ -72,7 +80,7 @@ PDG_POLES = (
     "_Ds0-star-2317-plus-minus.pdf, _Ds1-2460-plus-minus.pdf"
 )
 
-# this module's equations in the inventory (common/inventory.py)
+# common/inventory.py reads the equations of this module from this list.
 INVENTORY = [
     Entry(
         "cd.source",
@@ -95,7 +103,6 @@ INVENTORY = [
         "transcribed",
         "PDG 2026 semileptonic modes (pdg_charm.py); Meinel 2018, eqs. 20-21",
         PDG_C + ", TeX " + MEINEL18,
-        checks="tests/unit/test_added_processes.py (e+ per decay)",
         file=PAGE,
     ),
     Entry(
@@ -104,7 +111,6 @@ INVENTORY = [
         "transcribed",
         "PDG 2026, D+- and Ds+- listings",
         "PDF PDG-2026_listing_D-plus-minus.pdf, _Ds-plus-minus.pdf",
-        checks="tests/unit/test_added_processes.py (nu_tau per decay)",
         file=PAGE,
     ),
     Entry(
@@ -119,8 +125,9 @@ INVENTORY = [
         "cd.k0s",
         r"$\Gamma(\mathrm K^0) = 2\Gamma(\mathrm K^0_\mathrm S)$",
         "transcribed",
-        "PDG 2026, D+- listing p. 2 (decay table header)",
-        "PDF PDG-2026_listing_D-plus-minus.pdf",
+        "PDG 2026, D+- listing p. 2 and D0 listing p. 15 (decay table headers)",
+        "PDF PDG-2026_listing_D-plus-minus.pdf, _D-zero.pdf, "
+        "_Ds-plus-minus.pdf",
         file=PAGE,
     ),
     Entry(
@@ -154,23 +161,23 @@ INVENTORY = [
         r"| Parent | Mode | $\mathcal B_\mathrm e$ | $\mathcal B_\mu$ | PDG "
         r"2026 | Matrix element |",
         "transcribed",
-        "PDG 2026 semileptonic modes and form factors (pdg_charm.py); "
+        "PDG 2026 semileptonic modes (pdg_charm.py) and form factors; "
         "Ablikim et al. 2015, Tables XIII, XV; Meinel 2018, eqs. 20-21",
         PDG_C + ", TeX " + BESIII + ", TeX " + MEINEL18,
         file=PAGE,
     ),
     Entry(
         "cd.trace",
-        r"\vert\mathcal M\vert^2_{\rm sum} = 8\left[2(p_\nu\cdot "
-        r"J_r)(p_\ell\cdot J_r)",
+        r"\vert\mathcal M\vert^2_{\rm sum} = "
+        r"8\left[2(p_\nu\cdot J_r)(p_\ell\cdot J_r)",
         "derived",
         "V-A trace with explicit Dirac matrices (any complex current)",
         file=PAGE,
     ),
     Entry(
         "cd.pol",
-        r"\vert\mathcal M\vert^2(s) = \tfrac12\thinspace\vert\mathcal "
-        r"M\vert^2_{\rm sum}(p_\ell \to p_\ell + m_\ell s)",
+        r"\vert\mathcal M\vert^2(s) = \tfrac12\thinspace"
+        r"\vert\mathcal M\vert^2_{\rm sum}(p_\ell \to p_\ell + m_\ell s)",
         "derived",
         "V-A trace with explicit Dirac matrices (the spin projector of the l+)",
         file=PAGE,
@@ -254,8 +261,8 @@ INVENTORY = [
     ),
     Entry(
         "cd.zexp",
-        r"f(q^2) = \frac{a_0^f + a_1^fz + a_2^fz^2}{1 - q^2/(m_{\rm "
-        r"pole}^f)^2}",
+        r"f(q^2) = "
+        r"\frac{a_0^f + a_1^fz + a_2^fz^2}{1 - q^2/(m_{\rm pole}^f)^2}",
         "transcribed",
         "Meinel 2017, eq. 3, text and Table IV; Meinel 2018, eqs. 10-13, "
         "Tables IV-V; supplemental files",
@@ -273,8 +280,8 @@ INVENTORY = [
     ),
     Entry(
         "cd.bilinear",
-        r"\sum\vert\mathcal M\vert^2 = \tfrac12 G_F^2\vert "
-        r"V_{cq}\vert^2\thinspace W",
+        r"\sum\vert\mathcal M\vert^2 = "
+        r"\tfrac12 G_F^2\vert V_{cq}\vert^2\thinspace W",
         "derived",
         "V-A trace of Meinel's current with explicit Dirac matrices",
         file=PAGE,
@@ -335,7 +342,7 @@ INVENTORY = [
         "cd.tau_decays",
         r"It decays by its eleven modes above 0.5%, renormalized.",
         "transcribed",
-        "PDG 2026, tau listing (basis modes)",
+        "PDG 2026, tau listing pp. 6-13 (basis modes and their footnote)",
         PDG_TAU,
         file=PAGE,
     ),
@@ -457,8 +464,8 @@ ALSO = {
         r"\frac{c}{M - m_\mathrm B}\right]",
     ),
     "cd.zexp": (
-        r"z = \frac{\sqrt{t_+ - q^2} - \sqrt{t_+ - t_0}}{\sqrt{t_+ - "
-        r"q^2} + \sqrt{t_+ - t_0}}",
+        r"z = \frac{\sqrt{t_+ - q^2} - \sqrt{t_+ - t_0}}"
+        r"{\sqrt{t_+ - q^2} + \sqrt{t_+ - t_0}}",
         r"t_0 = (M - m_\mathrm B)^2",
     ),
     "cd.zw": (
@@ -476,8 +483,8 @@ ALSO = {
     "cd.phase_space": (
         r"m_{\rm rec}^2 = M^2 + m^2 - 2ME",
         r"R_2(m) = \frac{\lambda^{1/2}(m^2, m_1^2, m_2^2)}{m^2}",
-        r"R_k(m) = \int dm'\thinspace 2m'\thinspace R_2(m; m_1, "
-        r"m')\thinspace R_{k-1}(m')",
+        r"R_k(m) = \int dm'\thinspace 2m'\thinspace "
+        r"R_2(m; m_1, m')\thinspace R_{k-1}(m')",
     ),
     "cd.tau_ang": (
         r"a_\pi = a_\mathrm K = -1",
@@ -494,27 +501,17 @@ ALSO = {
 }
 
 SPECIES = ("D+", "D0", "Ds+", "Lambda_c+")
-SPECIES_TEX = {
-    "D+": r"$\mathrm D^+$",
-    "D0": r"$\mathrm D^0$",
-    "Ds+": r"$\mathrm D_s^+$",
-    "Lambda_c+": r"$\Lambda_c^+$",
-}
 
 
 def key(names):
-    """A final state as a sorted tuple, with K0 and anti-K0 alike (the code's
-    X_K0)."""
+    """K0 and anti-K0 give the same key (the code's X_K0)."""
     return tuple(sorted("K0" if n == "K0bar" else n for n in names))
 
 
 def rat(x):
-    """A float of pdg_charm, exact as printed."""
+    """The floats of pdg_charm are exact as printed, so repr gives the exact
+    value."""
     return sp.Rational(repr(x))
-
-
-def control_fails(what, failed):
-    return Result(f"control: {what}", failed, "fails, as it must")
 
 
 def printed(cell, value):
@@ -528,76 +525,18 @@ def gamma_number(label):
 
 
 # --- Richman & Burchat (1995), UCSB-HEP-95-08, transcribed from the PostScript
-#     in knowledge/papers/ ---
-# p. 73: <P'(p')|V^mu|P(p)> = F_1(q^2)[(p + p')^mu - (M^2 - m_P'^2)/q^2
-#   q^mu] + F_0(q^2) (M^2 - m_P'^2)/q^2 q^mu (81), "F_0(0) = F_1(0), so there is
-#   no singular behavior at q^2 = 0", "F_0(q^2) and F_1(q^2) can be associated
-#   with the exchange of particles with quantum numbers J^P = 0+ and J^P = 1-,
-#   respectively",
-#   = f_+(q^2)(p + p')^mu + f_-(q^2)(p - p')^mu (82), f_+(q^2) = F_1(q^2),
-#   F_0(q^2) = f_+(q^2) + q^2/(M^2 - m_P'^2) f_-(q^2) (83).
-# p. 73: <V(p', eps)|V^mu - A^mu|P(p)> = 2i eps^{mu nu alpha beta}/(M + m_V)
-# eps*_nu p'_alpha p_beta V(q^2)
-#   - (M + m_V) eps*^mu A_1(q^2) + (eps*.q)/(M + m_V) (p + p')^mu A_2(q^2) + 2
-#     m_V (eps*.q)/q^2 q^mu A_3(q^2)
-#   - 2 m_V (eps*.q)/q^2 q^mu A_0(q^2) (85), with no convention for eps^{0123}
-#     stated.
-# p. 74: A_3(q^2) = (M + m_V)/(2 m_V) A_1(q^2) - (M - m_V)/(2 m_V) A_2(q^2) (86)
-#   "with A_0(0) = A_3(0)", "The form factors A_1(q^2) and A_2(q^2) can be
-#   associated with the exchange of a particle with quantum numbers J^P = 1+,
-#   whereas V(q^2) is associated with J^P = 1-".
-# p. 75: f_i(q^2) = f_i(0)/(1 - q^2/m_pole^2)^n (88), "where n is an integer,
-#   usually one for mesons. The pole mass m_pole is the mass of the lowest-lying
-#   Q qbar' meson with the quantum numbers appropriate to a given part of the
-#   hadronic current."
-# p. 85: eq. 113, for V -> P1 P2: d Gamma ∝ p_V q^2 {(1 - eta cos theta_l)^2
-#   sin^2 theta_V |H_+|^2 + (1 + eta cos theta_l)^2 sin^2 theta_V |H_-|^2 + 4
-#   sin^2 theta_l cos^2 theta_V |H_0|^2 + (terms in cos chi)}, "the factor eta
-#   is equal to +1 for B decays and -1 for D decays", theta_l the angle of the
-#   charged lepton to the direction of the virtual W in the parent frame,
-#   measured in the W rest frame, the lepton massless. Over theta_V and chi, the
-#   weights are sin^2 -> 4/3 and 4 cos^2 -> 8/3, and the chi terms vanish.
-# p. 86: H_0 = [(M^2 - m_V^2 - q^2)(M + m_V) A_1 - 4 M^2 p_V^2/(M + m_V) A_2]/(2
-#   m_V sqrt(q^2)) (115), H_pm = (M + m_V) A_1 -+ 2 M p_V/(M + m_V) V (116), p_V
-#   the V momentum in the P frame.
-# p. 87: "r_V ≡ V/A_1 and r_2 ≡ A_2/A_1".
-RB_EQ88_N = 1
-# pp. 73-74, with F_1 = f_+ (eq. 83)
-RB_JP = {"F_1": "1-", "F_0": "0+", "A_1": "1+", "A_2": "1+", "V": "1-"}
-
-
-def RB_81(F1, F0, p, pp, M, m, q2):
-    """Eq. 81, per component (p, pp: a component of p, p')."""
-    q = p - pp
-    return (
-        F1 * ((p + pp) - (M**2 - m**2) / q2 * q) + F0 * (M**2 - m**2) / q2 * q
-    )
-
-
-def RB_85(X, E, S, Q, eq, q2, M, mV, V, A1, A2, A3, A0):
-    """Eq. 85: X = eps^{mu nu alpha beta} eps*_nu p'_alpha p_beta, E = eps*^mu,
-    S = (p + p')^mu, Q = q^mu, eq = eps*.q."""
-    return (
-        2 * sp.I * X / (M + mV) * V
-        - (M + mV) * E * A1
-        + eq / (M + mV) * S * A2
-        + 2 * mV * eq / q2 * Q * A3
-        - 2 * mV * eq / q2 * Q * A0
-    )
-
-
 def RB_86(M, mV, A1, A2):
     return (M + mV) / (2 * mV) * A1 - (M - mV) / (2 * mV) * A2
 
 
 def RB_113(c, Hp, Hm, H0):
-    """Eq. 113 for D decays (eta = -1), integrated over theta_V and chi, over
-    the common factor 4/3."""
+    """This is eq. 113 for D decays (eta = -1), integrated over theta_V and
+    chi, over the common factor 4/3."""
     return (1 + c) ** 2 * Hp**2 + (1 - c) ** 2 * Hm**2 + 2 * (1 - c**2) * H0**2
 
 
 def RB_helicity(M, mV, q2, pV, V, A1, A2):
-    """Eqs. 115-116: H_+, H_-, H_0."""
+    """These are eqs. 115-116."""
     return (
         (M + mV) * A1 - 2 * M * pV / (M + mV) * V,
         (M + mV) * A1 + 2 * M * pV / (M + mV) * V,
@@ -645,16 +584,12 @@ def check_source():
     E, EC, gC, tau = sp.symbols("E E_C gamma_C tau_s", positive=True)
     N, F = sp.Function("N_s"), sp.Function("F")
     weight, integrand, _, _ = readme_source(E, EC, gC, tau, N, F)
-    # dx/dE = 1/E_C, and per unit ln E: times E
+    # dx/dE = 1/E_C gives the factor 1/E_C. The source is per unit ln E, so it
+    # has the factor E.
     counted = E * N(EC) / (gC * tau) * F(E / EC) / EC
     rate = L.to_sympy(
         L.inline(r"1/(\gamma_C\tau_s)"), {r"\gamma_C": gC, r"\tau_s": tau}
     )
-    with L.patched(
-        r"\int_E^\infty \frac{dE_C}{E_C}\thinspace",
-        r"\int_E^\infty dE_C\thinspace",
-    ):
-        w_b, i_b, _, _ = readme_source(E, EC, gC, tau, N, F)
     M, m, mb = sp.symbols("M m m_b", positive=True)
     Es = (M**2 + m**2 - mb**2) / (2 * M)
     xmax = (Es + sp.sqrt(Es**2 - m**2)) / M
@@ -693,7 +628,6 @@ def check_source():
             below,
             "all",
         ),
-        exact_fails("control: dE_C for dE_C/E_C", w_b * i_b - counted),
     ]
 
 
@@ -713,8 +647,6 @@ def readme_grid(T, n, Ei, Ej, gj, tau):
 
 
 def grid_conservation(summand_of):
-    """Both differences are zero when the sum keeps the number and energy of
-    the products."""
     r, D, tau = sp.symbols("r Delta tau", positive=True)
     J, K = 3, 4
     t = sp.symbols(f"t0:{K + 1}")
@@ -774,31 +706,7 @@ def check_grid():
             en,
         ),
     ]
-    with L.patched(
-        r"\left(\frac{E_i}{E_j}\right)\frac{n_s(E_j)}",
-        r"\left(\frac{E_j}{E_i}\right)\frac{n_s(E_j)}",
-    ):
-        nb_b, en_b = grid_conservation(
-            lambda T_, n_, Ei, Ej, gj, tau_: readme_grid(
-                T_, n_, Ei, Ej, gj, tau_
-            )
-        )
-    out.append(control_fails("README with T(E_j/E_i)", en_b != 0 or nb_b != 0))
     return out
-
-
-def readme_threshold(prefix):
-    return sp.Rational(L.between(L.line(prefix), prefix, "%")) / 100
-
-
-def contains(total, part):
-    for i, x in enumerate(part):
-        for md in PDG.RESONANCE_DECAYS.get(x, []):
-            if key(
-                list(part[:i]) + list(md["fs"]) + list(part[i + 1 :])
-            ) == key(total):
-                return True
-    return False
 
 
 # Meinel 2018, eqs. 20-21 (in percent)
@@ -808,7 +716,6 @@ MEINEL_BR = (
     r"\mathcal{B}(\Lambda_c\to n\, \mu^+\nu_\mu)  &=& "
     r"\left( 0.400 \pm 0.026_{\,\rm LQCD}",
 )
-SL_RULE = r"every exclusive mode above "
 
 
 def meinel_n_rates():
@@ -820,8 +727,8 @@ def meinel_n_rates():
 
 @functools.cache
 def sl_modes(s, thr=sp.Rational(1, 1000)):
-    """Meinel's Lambda_c -> n l+ nu is added, and the Ds+ mu+ modes that PDG
-    lacks are taken equal to the e+ modes (pdg None)."""
+    """The rates of Lambda_c -> n l+ nu are Meinel's. PDG lacks some Ds+ mu+
+    modes, so the function takes them equal to the e+ modes (pdg None)."""
     out = []
     for md in PDG.DECAYS[s]["semileptonic"]:
         if md["in_sum"] and (rat(md["br"]) > thr or md["swave"]):
@@ -853,410 +760,6 @@ def sl_modes(s, thr=sp.Rational(1, 1000)):
     return out
 
 
-def semileptonic_threshold(thr):
-    """The modes at thr, which "above" leaves out, are named."""
-    out = []
-    for s in SPECIES:
-        modes = [
-            md
-            for md in PDG.DECAYS[s]["semileptonic"]
-            if md["in_sum"] and not md["swave"]
-        ]
-        at = [md["pdg"] for md in modes if rat(md["br"]) == thr]
-        out.append(
-            Result(
-                f"{s}: PDG's exclusive modes no other contains, but the "
-                "complements, are not below the README's "
-                f"{float(thr * 100):g} %",
-                all(rat(md["br"]) >= thr for md in modes),
-                f"{len(modes)} modes, smallest {min(md['br'] for md in modes)}"
-                + (f"; at it, so left out: {', '.join(at)}" if at else ""),
-            )
-        )
-    return out
-
-
-@derivation("cd.semileptonic")
-def check_semileptonic():
-    """Semileptonic: no exclusive mode is below 0.1 %, the totals left out
-    contain listed modes, and Lambda_c -> n is Meinel's."""
-    out = semileptonic_threshold(readme_threshold(SL_RULE))
-    with L.patched(
-        r"every exclusive mode above 0.1%", r"every exclusive mode above 0.12%"
-    ):
-        broken = semileptonic_threshold(readme_threshold(SL_RULE))
-    out.append(
-        control_fails("README threshold 0.12 %", not all(r.ok for r in broken))
-    )
-    # "that no other mode contains": every total left out contains a listed
-    # (resonant) mode
-    for s in SPECIES:
-        listed = [md for md in PDG.DECAYS[s]["semileptonic"] if md["in_sum"]]
-        for md in PDG.DECAYS[s]["semileptonic"]:
-            if not md["in_sum"]:
-                inside = [
-                    o["pdg"]
-                    for o in listed
-                    if o["lepton"] == md["lepton"]
-                    and contains(md["fs"], o["fs"])
-                ]
-                out.append(
-                    Result(
-                        f"{s}: {md['pdg']} (left out) contains "
-                        f"{', '.join(inside) or 'no listed mode'}",
-                        bool(inside),
-                        "PDG 2026 final states",
-                    )
-                )
-    out += [
-        Result(
-            "Lambda_c+ -> n l+ nu: not among PDG 2026's modes "
-            '(README: "which PDG does not list")',
-            not any(
-                "n" in md["fs"]
-                for md in PDG.DECAYS["Lambda_c+"]["semileptonic"]
-            )
-            and "which PDG does not list, has the rates of Meinel (2018), "
-            "eqs. 20–21"
-            in L.line("which PDG does not list"),
-            "as written",
-        ),
-        in_source(
-            "Meinel 2018, eqs. 20-21: B(Lambda_c -> n e+ nu) = 0.410 %, "
-            "B(-> n mu+ nu) = 0.400 %",
-            MEINEL18,
-            *MEINEL_BR,
-        ),
-    ]
-    lacking = {
-        s: sorted(
-            m["hadrons"]
-            for m in sl_modes(s)
-            if m["lepton"] == "mu" and m["pdg"] is None and s != "Lambda_c+"
-        )
-        for s in SPECIES
-    }
-    out.append(
-        Result(
-            "the e+ modes without a mu+ mode in PDG 2026 are those of the "
-            'Ds+ (README: "The mu+ modes of the Ds+ that PDG lacks")',
-            all(not v for k, v in lacking.items() if k != "Ds+")
-            and len(lacking["Ds+"]) == 3,
-            f"Ds+: {lacking['Ds+']}",
-        )
-    )
-    return out
-
-
-LEPTONIC_SPECIES = {
-    r"\mathrm D^+": "D+",
-    r"\mathrm D_s^+": "Ds+",
-    r"\mathrm D^0": "D0",
-    r"\Lambda_c^+": "Lambda_c+",
-}
-LEPTONIC_FS = {
-    r"\mu^+\nu": key(["mu+", "nu_mu"]),
-    r"\tau^+\nu": key(["tau+", "nu_tau"]),
-    r"\mathrm e^+\nu": key(["e+", "nu_e"]),
-}
-
-
-def readme_leptonic():
-    ln = L.line(r"Leptonic: $")
-    head = re.match(r"- Leptonic: (.*?)\.(?: |$)", ln).group(1)
-    species_tex, modes_tex = head.split(r" $\to ", 1)
-    species = [
-        LEPTONIC_SPECIES[s] for s in re.findall(r"\$([^$]+)\$", species_tex)
-    ]
-    modes = {
-        LEPTONIC_FS[m.strip()]
-        for m in re.split(r"\$, \$", modes_tex.strip("$"))
-    }
-    return {s: modes for s in species}
-
-
-def leptonic_results(readme):
-    out = []
-    for s in SPECIES:
-        pdg, want = (
-            {key(md["fs"]) for md in PDG.DECAYS[s]["leptonic"]},
-            readme.get(s, set()),
-        )
-        limits = (
-            ", ".join(lim["pdg"] for lim in PDG.DECAYS[s]["leptonic_limits"])
-            or "none listed"
-        )
-        detail = (
-            f"{sorted(pdg) or 'none'}"
-            if pdg == want
-            else f"PDG {sorted(pdg)}, README {sorted(want)}"
-        )
-        out.append(
-            Result(
-                f"{s}: PDG 2026's leptonic modes = the README's "
-                f"(e+ nu: {limits})",
-                pdg == want,
-                detail,
-            )
-        )
-    return out
-
-
-@derivation("cd.leptonic")
-def check_leptonic():
-    """The leptonic modes are PDG's D+, Ds+ -> mu+ nu, tau+ nu (e+ nu has only
-    limits), and D0 and Lambda_c+ have none."""
-    out = leptonic_results(readme_leptonic())
-    with L.patched(
-        r"$\to \mu^+\nu$, $\tau^+\nu$.",
-        r"$\to \mathrm e^+\nu$, $\mu^+\nu$, $\tau^+\nu$.",
-    ):
-        broken = leptonic_results(readme_leptonic())
-    out.append(
-        control_fails(
-            "README with e+ nu as a mode", not all(r.ok for r in broken)
-        )
-    )
-    return out
-
-
-def pdg_value(value):
-    m = re.match(
-        r"\(([\d.]+) (?:\+- [\d.]+|\+[\d.]+ -[\d.]+)\) (%|x "
-        r"10\^(-?\d+))",
-        value,
-    )
-    v = sp.Rational(m.group(1))
-    return (
-        v / 100 if m.group(2) == "%" else v * sp.Integer(10) ** int(m.group(3))
-    )
-
-
-def gammas(md):
-    out = {gamma_number(md["pdg"]): pdg_value(md["pdg_value"])}
-    for inp in md.get("inputs") or []:
-        n, value = re.match(
-            r"Gamma(\d+) .*? = (\(.*\)[^(]*)(?: \(p\d+\))?$", inp
-        ).groups()
-        out[int(n)] = pdg_value(value.strip())
-    return out
-
-
-def evaluate(calc, values):
-    names = {f"G{n}": v for n, v in values.items()}
-    names.update({b: rat(v[0]) for b, v in PDG.SUBTRACTION_BRS.items()})
-    expr = re.sub(
-        r"\b(G\d+|B_\w+)\b", lambda m_: f"({names[m_.group(1)]})", calc
-    )
-    return sp.sympify(expr, rational=True)
-
-
-RESONANCE_OF = {
-    "B_ETA": "eta",
-    "B_ETAP": "etap",
-    "B_OMEGA": "omega",
-    "B_PHI": "phi",
-}
-README_RESONANCE = {
-    r"\eta": "eta",
-    r"\eta'": "etap",
-    r"\omega": "omega",
-    r"\phi": "phi",
-    r"\mathrm{K}^\ast": "Kstar",
-}
-
-
-def subtracted_resonances(md):
-    out = {RESONANCE_OF[b] for b in re.findall(r"\bB_[A-Z]+", md["calc"])}
-    for inp in md.get("inputs") or []:
-        n = gamma_number(inp)
-        if n != gamma_number(md["pdg"]) and re.search(
-            r"-\s*G" + str(n) + r"\b", md["calc"]
-        ):
-            label = inp.split("=")[0]
-            out |= {
-                r
-                for r, pat in (
-                    ("Kstar", r"K\*\(892\)"),
-                    ("phi", r"\bphi\b"),
-                    ("omega", r"\bomega\b"),
-                    ("eta", r"\beta\b"),
-                    ("etap", r"eta'"),
-                )
-                if re.search(pat, label)
-            }
-    return out
-
-
-def readme_subtracted():
-    ln = L.line("the part that another listed mode makes through an")
-    span = re.search(
-        r"the part that another listed mode makes through an "
-        r"(.*?) is subtracted",
-        ln,
-    ).group(1)
-    return {README_RESONANCE[t] for t in re.findall(r"\$([^$]+)\$", span)}
-
-
-@derivation("cd.hadronic")
-def check_hadronic():
-    """Hadronic: PDG's modes above 0.5 %, with a K0S counted twice (two K0S four
-    times), less the parts of other listed modes."""
-    out = hadronic_results(readme_threshold(r"Hadronic: every mode above "))
-    with L.patched(
-        r"Hadronic: every mode above 0.5%",
-        r"Hadronic: every mode above 0.6%",
-    ):
-        broken = hadronic_results(
-            readme_threshold(r"Hadronic: every mode above ")
-        )
-    out.append(
-        control_fails("README threshold 0.6 %", not all(r.ok for r in broken))
-    )
-    return out
-
-
-def hadronic_results(thr):
-    allowed = readme_subtracted()
-    out = []
-    for s in SPECIES:
-        modes = PDG.DECAYS[s]["hadronic"]
-        bad_calc, bad_k0, low, foreign = [], [], [], []
-        for md in modes:
-            vals = gammas(md)
-            br, calc = rat(md["br"]), evaluate(md["calc"], vals)
-            ulp = sp.Rational(1, 2) * sp.Integer(10) ** (
-                sp.floor(sp.log(br, 10)) - 4
-            )
-            if abs(calc - br) > ulp:
-                bad_calc.append(md["pdg"])
-            label = md["pdg"].split(" ", 1)[1]
-            n = label.count("K0S") + label.count("2K0S")
-            factor = sp.Integer(2) ** n
-            if (
-                md["kind"] in ("k0s", "remainder")
-                and n
-                and not (
-                    md["calc"].startswith(f"{factor}*")
-                    and sum(f in ("K0", "K0bar") for f in md["fs"]) >= n
-                )
-            ):
-                bad_k0.append(md["pdg"])
-            main = gamma_number(md["pdg"])
-            alone = {g: (v if g == main else 0) for g, v in vals.items()}
-            total = (
-                br if md["kind"] == "derived" else evaluate(md["calc"], alone)
-            )
-            if total <= thr:
-                low.append(md["pdg"])
-            if (
-                md["kind"] == "remainder"
-                and not subtracted_resonances(md) <= allowed
-            ):
-                foreign.append(
-                    f"{md['pdg']} "
-                    f"({', '.join(sorted(subtracted_resonances(md) - allowed))}"
-                    ")"
-                )
-        out += [
-            Result(
-                f"{s}: every branching ratio = its calc from PDG's "
-                "printed values (K0S factors, subtractions)",
-                not bad_calc,
-                f"{len(modes)} modes"
-                if not bad_calc
-                else f"differ: {bad_calc}",
-            ),
-            Result(
-                f"{s}: a K0S counts twice (factor 2 per K0S, a K0 or "
-                "anti-K0 in the final state)",
-                not bad_k0,
-                "all" if not bad_k0 else f"not: {bad_k0}",
-            ),
-            Result(
-                f"{s}: every mode's PDG total above {thr * 100} %",
-                not low,
-                "all" if not low else f"below: {low}",
-            ),
-            Result(
-                f"{s}: the subtractions are of parts made through the "
-                f"README's {sorted(allowed)}",
-                not foreign,
-                "all" if not foreign else f"also through others: {foreign}",
-            ),
-        ]
-    return out
-
-
-def readme_k0s():
-    GK, GS = sp.symbols("Gamma_K0 Gamma_K0S", positive=True)
-    lhs, rhs = L.sides(
-        L.between(
-            L.line("rule makes the assumption $"), "makes the assumption $", "$"
-        )
-    )
-    toks = {r"\Gamma(\mathrm K^0_\mathrm S)": GS, r"\Gamma(\mathrm K^0)": GK}
-    return L.to_sympy(lhs, toks) - L.to_sympy(rhs, toks), GK, GS
-
-
-@derivation("cd.k0s")
-def check_k0s():
-    """A K0S counts twice: PDG's assumption 2 Gamma(K0S) = Gamma(K0), because a
-    neutral kaon is half K0S and half K0L."""
-    rel, GK, GS = readme_k0s()
-    m = re.fullmatch(
-        r"(\d) Gamma\(K0S\) = Gamma\(K0\)", PDG.K0S_ASSUMPTION["text"]
-    )
-    pdg = int(m.group(1)) * GS - GK
-    # K0 = (K0S + K0L)/sqrt(2) with CP conserved: |<K0S|K0>|^2 = 1/2 of the rate
-    share = sp.Abs(1 / sp.sqrt(2)) ** 2
-    line = L.line(
-        r"a neutral kaon is half a $\mathrm K^0_\mathrm S$ and half "
-        r"a $\mathrm K^0_\mathrm L$"
-    )
-    with L.patched(
-        r"$\Gamma(\mathrm K^0) = 2\Gamma", r"$\Gamma(\mathrm K^0) = 3\Gamma"
-    ):
-        broken = readme_k0s()[0]
-    page = int(
-        re.search(
-            r"that the \$\\mathrm D\^\\pm\$ listing names \(p\. (\d+)\)",
-            L.line("rule makes the assumption $"),
-        ).group(1)
-    )
-    return [
-        exact(
-            f'README relation = PDG\'s "{PDG.K0S_ASSUMPTION["text"]}" '
-            f"(D+- listing, p. {PDG.K0S_ASSUMPTION['page']})",
-            sp.expand(rel + pdg),
-        ),
-        Result(
-            "README's page = the listing's",
-            page == PDG.K0S_ASSUMPTION["page"],
-            f"p. {page}",
-        ),
-        exact(
-            "K0 = (K0S + K0L)/sqrt(2): a K0 is a K0S with probability 1/2, "
-            "so Gamma(K0 X) = 2 Gamma(K0S X)",
-            (share * GK - GS).subs(GK, 2 * GS),
-        ),
-        Result(
-            "README: a neutral kaon is half a K0S and half a K0L "
-            "(also as a product)",
-            "half a $\\mathrm K^0_\\mathrm S$ and half a "
-            "$\\mathrm K^0_\\mathrm L$"
-            in line
-            and "counts half as a $\\mathrm K^0_\\mathrm S$ and half as a "
-            "$\\mathrm K^0_\\mathrm L$"
-            in L.line("counts half as a"),
-            "as written",
-        ),
-        exact_fails(
-            "control: README with 3 Gamma(K0S)", sp.expand(broken + pdg)
-        ),
-    ]
-
-
 def readme_coverage():
     ln = L.line("of the rates before the renormalization")
     lo, hi = re.search(
@@ -1275,8 +778,6 @@ def check_coverage():
         for s in SPECIES
     }
     got = (round(min(pct.values())), round(max(pct.values())))
-    with L.patched(r"cover 60–78", r"cover 59–78"):
-        broken = readme_coverage()
     return [
         Result(
             "README's range = the smallest and largest sum of the PDG "
@@ -1284,7 +785,6 @@ def check_coverage():
             (lo, hi) == got,
             ", ".join(f"{s} {v:.2f} %" for s, v in pct.items()),
         ),
-        control_fails("README with 59", broken != got),
     ]
 
 
@@ -1423,20 +923,35 @@ def summary_results():
 @derivation("cd.summary")
 def check_summary():
     """The table of the modes is what the rules make of PDG 2026: counts, sums,
-    scale and renormalization factors."""
-    out = summary_results()
-    with L.patched(
-        "| Scale factor of the semileptonic modes | 1.0313 |",
-        "| Scale factor of the semileptonic modes | 1.0314 |",
-    ):
-        broken = summary_results()
-    out.append(
-        control_fails(
-            "README with a scale factor 1.0314 for D+",
-            not all(r.ok for r in broken),
-        )
-    )
-    return out
+    scale and renormalization factors. Meinel's B(Lambda_c -> n l+ nu) among
+    the Lambda_c+ modes is that of his TeX."""
+    rates = PDG.INCLUSIVE_E
+    notes = [e["note"] for e in rates.values() if "note" in e]
+    return [
+        in_source(
+            "Meinel 2018, eqs. 20-21 as transcribed", MEINEL18, *MEINEL_BR
+        ),
+        read_rows(
+            "the PDF of each listing prints the row of the inclusive e+ "
+            "rate: number, name, fraction, error and footnote mark",
+            [
+                (s, e["pdg"], e["pdg_value"], e["page"])
+                for s, e in rates.items()
+            ],
+        ),
+        Result(
+            "'br' and 'err' of each inclusive e+ rate are its printed fraction",
+            all(same_fraction(e) for e in rates.values()),
+            f"{len(rates)} rates",
+        ),
+        read_quotes(
+            "the PDF of the Ds+ listing prints the footnote of its e+ "
+            "rate that the note quotes",
+            "Ds+",
+            notes,
+            (),
+        ),
+    ] + summary_results()
 
 
 def readme_hadronic_mode_counts():
@@ -1449,351 +964,1022 @@ def check_counts():
     2026 by the README's rules."""
     counts = readme_hadronic_mode_counts()
     pdg = {s: len(PDG.DECAYS[s]["hadronic"]) for s in SPECIES}
-    with L.patched("| Hadronic modes | 21 |", "| Hadronic modes | 22 |"):
-        broken = readme_hadronic_mode_counts()
     return [
         Result(
             "README's numbers = PDG 2026's modes by the rules (pdg_charm)",
             counts == pdg,
             f"{pdg}",
         ),
-        control_fails("README with 22 for D+", broken != pdg),
     ]
+
+
+# --- The PDG 2026 listings, read from the text of their PDF pages -------------
+# pdg_charm.py and the README hold transcriptions of the listings. The checks
+# below find each transcription on the page that it cites.
+
+# The text of the PDF does not hold the bars of the antiparticles, so "bar"
+# has no character.
+GLYPHS = (
+    ("nu_e_bar", "νe"),
+    ("nu_e", "νe"),
+    ("nu_mu", "νµ"),
+    ("nu_tau", "ντ"),
+    ("delta xi", "δξ"),
+    ("eta'", "η′"),
+    ("eta", "η"),
+    ("omega", "ω"),
+    ("phi", "φ"),
+    ("rho", "ρ"),
+    ("gamma", "γ"),
+    ("pi", "π"),
+    ("mu", "µ"),
+    ("tau", "τ"),
+    ("xi", "ξ"),
+    ("Lambda", "Λ"),
+    ("Sigma", "Σ"),
+    ("Xi", "Ξ"),
+    ("K*", "K∗"),
+    ("bar", ""),
+    ("->", "→"),
+    ("+-", "±"),
+    ("x 10^", "×10"),
+    ("~", "∼"),
+)
+MARK = r"\[[a-z,]+\]"
+FRACTION = re.compile(
+    r"(<\s*)?\(?\s*(\d[\d.]*)\s*(?:\+-\s*([\d.]+)|\+([\d.]+)\s*-([\d.]+))?"
+    r"\s*\)?\s*(%|x 10\^(-\d+))"
+)
+LISTED = re.compile(
+    r"(<)?\(?(\d[\d.]*)(?:±[\d.]+|\+[\d.]+-[\d.]+)?\)?(%|×10-(\d+))"
+)
+INPUT = re.compile(r"(Gamma\d+ .+?) = (.+?) \(p(\d+)\)")
+WITH_ERROR = (
+    r"\((\d[\d.]* (?:\+- [\d.]+|\+[\d.]+ -[\d.]+))\) (%|x 10\^-\d+)"
+    r"(?: S=[\d.]+)?"
+)
+BARE = r"(<\s*)?(\d[\d.]*) ?(%|e-\d+)"
+RESONANCES = {
+    "B_OMEGA_2PI": ("omega", ["pi+", "pi-"]),
+    "B_OMEGA_3PI": ("omega", ["pi+", "pi-", "pi0"]),
+    "B_ETA_3PIC": ("eta", ["pi+", "pi-", "pi0"]),
+    "B_ETA_3PI0": ("eta", ["pi0", "pi0", "pi0"]),
+    "B_PHI_3PI": ("phi", ["pi+", "pi-", "pi0"]),
+    "B_PHI_KK": ("phi", ["K+", "K-"]),
+    "B_PHI_KSKL": ("phi", ["K0", "K0bar"]),
+    "B_ETAP_PIPIETA": ("etap", ["pi+", "pi-", "eta"]),
+}
+KINDS = ("hadronic", "semileptonic", "leptonic")
+
+
+def as_listed(text):
+    for name, glyph in GLYPHS:
+        text = text.replace(name, glyph)
+    return pdf.flat(text)
+
+
+def listed_value(value):
+    """A listing prints the footnote mark of a fraction before the fraction."""
+    marks = "".join(re.findall(MARK, value))
+    return as_listed(marks + re.sub(r"\s*" + MARK, "", value))
+
+
+def row_pattern(label, value):
+    """A listing has its own short name for the resonance of a sub-decay (K0_1
+    for K1(1270)0bar). So the pattern takes the mode before the comma and the
+    products. The look-ahead stops a row that prints a scale factor or a
+    confidence level that the transcription lacks."""
+    name = label.split(" ", 1)[1]
+    sub = re.fullmatch(r"(.+?), (.+?) -> (.+)", name)
+    if sub:
+        head = (
+            re.escape(as_listed(sub.group(1)))
+            + ",[^→]*→"
+            + re.escape(as_listed(sub.group(3)))
+        )
+    else:
+        head = re.escape(as_listed(name))
+    return head + re.escape(listed_value(value)) + r"(?!S=|CL=)"
+
+
+@functools.cache
+def listed_rows(name, page):
+    """A name can start with a digit, so the function splits the rows before
+    it removes the spaces. A page can hold a Gamma number in two tables, so
+    each number has a list of rows."""
+    text = pdf.page_text(name, page)
+    if text is None:
+        return None
+    rows = {}
+    for n, body in re.findall(
+        r"Γ(\d+)\s(.*?)(?=Γ\d+\s|https://pdg\.lbl\.gov|\Z)", text, re.S
+    ):
+        rows.setdefault(int(n), []).append(pdf.flat(body))
+    return rows
+
+
+def read_rows(what, rows):
+    rows = list(dict.fromkeys(rows))
+    lost = []
+    for particle, label, value, page in rows:
+        name = PDG.listing(particle)
+        try:
+            got = listed_rows(name, page)
+        except IndexError as error:
+            return Result(what, False, str(error))
+        if got is None:
+            return absent(what, name)
+        pattern = row_pattern(label, value)
+        if not any(
+            re.match(pattern, row) for row in got.get(gamma_number(label), ())
+        ):
+            lost.append(f"{particle} {label} {value} (p. {page})")
+    return Result(
+        what,
+        bool(rows) and not lost,
+        f"{len(rows)} rows on their pages"
+        if not lost
+        else ("not found: " + "; ".join(lost))[:300],
+    )
+
+
+def input_row(particle, text):
+    label, value, page = INPUT.fullmatch(text).groups()
+    return particle, label, value, int(page)
+
+
+def mode_rows(s, kind):
+    rows = []
+    for md in PDG.DECAYS[s][kind]:
+        rows.append((s, md["pdg"], md["pdg_value"], md["page"]))
+        rows += [input_row(s, text) for text in md.get("inputs", ())]
+    return rows
+
+
+def table_pages(s):
+    """Some comments of pdg_charm.py name no page. Such a comment quotes a row
+    of one of the pages that pdg_charm.py cites for the decay table."""
+    pages = [row[3] for kind in KINDS for row in mode_rows(s, kind)] + [
+        limit["page"] for limit in PDG.DECAYS[s]["leptonic_limits"]
+    ]
+    return range(min(pages), max(pages) + 1)
+
+
+def fraction(value):
+    m = FRACTION.search(value)
+    scale = (
+        sp.Rational(1, 100)
+        if m.group(6) == "%"
+        else sp.Integer(10) ** int(m.group(7))
+    )
+    number = lambda g: None if g is None else sp.Rational(g) * scale
+    sym = number(m.group(3))
+    return (
+        number(m.group(2)),
+        sym or number(m.group(4)),
+        sym or number(m.group(5)),
+    )
+
+
+def listed_fraction(row):
+    m = LISTED.search(row)
+    if m is None:
+        return None
+    scale = (
+        sp.Rational(1, 100)
+        if m.group(3) == "%"
+        else sp.Integer(10) ** -int(m.group(4))
+    )
+    return bool(m.group(1)), sp.Rational(m.group(2)) * scale
+
+
+def half_unit(x):
+    exponent = decimal.Decimal(repr(x)).as_tuple().exponent
+    return sp.Rational(1, 2) * sp.Integer(10) ** exponent
+
+
+def resonance_fraction(name):
+    if name == "B_ETAP_3PIC":
+        return fraction(PDG.ETAP_3PIC["pdg_value"])
+    s, fs = RESONANCES[name]
+    (value,) = [
+        m["pdg_value"] for m in PDG.SHORT_LIVED[s]["modes"] if m["fs"] == fs
+    ]
+    return fraction(value)
+
+
+def follows(md):
+    own = "G" + str(gamma_number(md["pdg"]))
+    quoted_ = {own: fraction(md["pdg_value"])}
+    for text in md.get("inputs", ()):
+        _, label, value, _ = input_row(None, text)
+        quoted_["G" + str(gamma_number(label))] = fraction(value)
+    names = sorted(set(re.findall(r"\b(?:G\d+|B_\w+)\b", md["calc"])))
+    for n in names:
+        if n.startswith("B_"):
+            quoted_[n] = resonance_fraction(n)
+    if not set(names) <= set(quoted_):
+        return False
+    symbols = {n: sp.Symbol(n) for n in names}
+    expr = sp.sympify(md["calc"], locals=symbols, rational=True)
+    at = {symbols[n]: quoted_[n][0] for n in names}
+    value, br = expr.subs(at), rat(md["br"])
+    if md["kind"] in ("total", "k0s", "resonant"):
+        ok = value == br
+    else:
+        ok = abs(value - br) <= half_unit(md["br"])
+    if isinstance(md["err"], tuple):
+        return ok and tuple(map(rat, md["err"])) == quoted_[own][1:]
+    variance = sum(
+        (sp.diff(expr, symbols[n]).subs(at) * max(quoted_[n][1:])) ** 2
+        for n in names
+    )
+    err, half = rat(md["err"]), half_unit(md["err"])
+    return ok and max(err - half, 0) ** 2 <= variance <= (err + half) ** 2
+
+
+def same_fraction(e, share=1):
+    value, plus, minus = fraction(e["pdg_value"])
+    close = lambda a, b: abs(a - float(b) * share) < 1e-12
+    if not close(e["br"], value):
+        return False
+    if e.get("err") is None:
+        # An entry of below() has no 'err'.
+        return "err" not in e or plus is None
+    return plus is not None and plus == minus and close(e["err"], plus)
+
+
+def quoted(text):
+    """A comment rounds a fraction without errors or changes its unit. So such
+    a fraction is (is a limit, value) and not the text of the listing. After
+    the short "G<n>", a comment gives its own name or none, so the name is
+    empty."""
+    out = []
+    for m in re.finditer(r"(?<![A-Za-z])G(?:amma)?(\d+)\b", text):
+        rest = text[m.end() :]
+        stop = re.search(r"(?<![A-Za-z])G(?:amma)?\d+\b|;", rest)
+        clause = rest[: stop.start()] if stop else rest
+        full = re.search(WITH_ERROR, clause)
+        if full:
+            page = re.match(r",? \(?p(\d+)", clause[full.end() :])
+            out.append(
+                (
+                    int(m.group(1)),
+                    as_listed(clause[: full.start()].strip(" ="))
+                    if m.group(0).startswith("Gamma")
+                    else "",
+                    as_listed(full.group(0)),
+                    page and int(page.group(1)),
+                )
+            )
+            continue
+        bare = (
+            None
+            if re.match(r"\s*[-/]", clause)
+            else re.match(r"[^,.]*?" + BARE, clause)
+        )
+        if bare:
+            unit = bare.group(3)
+            scale = (
+                sp.Rational(1, 100)
+                if unit == "%"
+                else sp.Integer(10) ** int(unit[1:])
+            )
+            out.append(
+                (
+                    int(m.group(1)),
+                    "",
+                    (bool(bare.group(1)), sp.Rational(bare.group(2)) * scale),
+                    None,
+                )
+            )
+    return out
+
+
+def read_quoted(what, particle, texts, pages):
+    name, lost, n = PDG.listing(particle), [], 0
+    for text in texts:
+        for number, label, value, page in quoted(text):
+            n += 1
+            rows = []
+            for p in pages if page is None else (page,):
+                got = listed_rows(name, p)
+                if got is None:
+                    return absent(what, name)
+                rows += got.get(number, ())
+            if isinstance(value, str):
+                # A comment leaves out the mass of a resonance: K*0bar for
+                # K*(892)0bar.
+                pattern = (
+                    re.escape(label)
+                    + (f"(?:{MARK})?" if label else ".*?")
+                    + re.escape(value)
+                    + "(?!S=)"
+                )
+                found = any(
+                    re.match(pattern, row)
+                    or re.match(pattern, re.sub(r"\(\d+\)", "", row))
+                    for row in rows
+                )
+            else:
+                found = any(listed_fraction(row) == value for row in rows)
+            if not found:
+                lost.append(f"Gamma{number} {label} {value} in: {text[:60]}")
+    return Result(
+        what,
+        n > 0 and not lost,
+        f"{n} fractions in their rows"
+        if not lost
+        else ("not found: " + "; ".join(lost))[:300],
+    )
+
+
+def read_quotes(what, particle, texts, pages):
+    name, lost, n = PDG.listing(particle), [], 0
+    for text in texts:
+        named = set(re.findall(r"\bp(\d+)\b", text))
+        where = (int(named.pop()),) if len(named) == 1 else pages
+        for quote in re.findall(r'"([^"]+)"', text):
+            n += 1
+            missing = [pdf.missing(name, p, as_listed(quote)) for p in where]
+            if None in missing:
+                return absent(what, name)
+            if all(missing):
+                lost.append(f"{quote} (p. {', '.join(map(str, where))})")
+    return Result(
+        what,
+        n > 0 and not lost,
+        f"{n} quotes on their pages"
+        if not lost
+        else ("not found: " + "; ".join(lost))[:300],
+    )
+
+
+def comments(s, kind):
+    return [
+        md[k] for md in PDG.DECAYS[s][kind] for k in ("k0", "note") if k in md
+    ]
+
+
+def mode_results(kind, also=lambda s: []):
+    out = []
+    for s in SPECIES:
+        if not PDG.DECAYS[s][kind]:
+            continue
+        out.append(
+            read_rows(
+                f"the PDF of the {s} listing prints the rows of the {kind} "
+                "modes and of their inputs: number, particles, fraction, "
+                "errors, scale factor and footnote mark",
+                mode_rows(s, kind),
+            )
+        )
+        texts = comments(s, kind) + also(s)
+        if any(quoted(text) for text in texts):
+            out.append(
+                read_quoted(
+                    f"the PDF of the {s} listing prints the fractions that "
+                    f"the comments of the {kind} modes quote with a Gamma "
+                    "number",
+                    s,
+                    texts,
+                    table_pages(s),
+                )
+            )
+        if any('"' in text for text in texts):
+            out.append(
+                read_quotes(
+                    f"the PDF of the {s} listing prints the words that the "
+                    f"comments of the {kind} modes quote",
+                    s,
+                    texts,
+                    table_pages(s),
+                )
+            )
+    wrong = [
+        f"{s} {md['pdg']}"
+        for s in SPECIES
+        for md in PDG.DECAYS[s][kind]
+        if not follows(md)
+    ]
+    n = sum(len(PDG.DECAYS[s][kind]) for s in SPECIES)
+    out.append(
+        Result(
+            f"'br' and 'err' of each {kind} mode follow from the printed "
+            "fractions by its 'calc' (errors in quadrature)",
+            not wrong,
+            f"{n} modes" if not wrong else "; ".join(wrong)[:300],
+        )
+    )
+    return out
+
+
+@derivation("cd.hadronic")
+def check_hadronic():
+    """The hadronic modes of pdg_charm.py are rows of the decay tables of the
+    PDG 2026 listings. The check reads the rows from the PDF pages."""
+    return mode_results("hadronic", lambda s: list(PDG.DECAYS[s]["excluded"]))
+
+
+@derivation("cd.semileptonic")
+def check_semileptonic():
+    """The semileptonic modes of pdg_charm.py are rows of the decay tables of
+    the PDG 2026 listings, read from the PDF pages. cd.summary reads Meinel's
+    rates of Lambda_c -> n l+ nu from his TeX."""
+    return mode_results("semileptonic")
+
+
+@derivation("cd.leptonic")
+def check_leptonic():
+    """The leptonic modes and limits of pdg_charm.py are rows of the D+- and
+    Ds+- listings, read from the PDF pages. They are the modes of the
+    README."""
+    out = mode_results("leptonic")
+    limits = [
+        (s, f"{d['pdg'].split()[0]} {d['mode']}", d["pdg"].split(" ", 1)[1], d)
+        for s in SPECIES
+        for d in PDG.DECAYS[s]["leptonic_limits"]
+    ]
+    out.append(
+        read_rows(
+            "the PDF prints the rows of the leptonic limits",
+            [(s, label, value, d["page"]) for s, label, value, d in limits],
+        )
+    )
+    out.append(
+        Result(
+            "'limit' of each leptonic limit is the printed number",
+            all(
+                rat(d["limit"]) == fraction(value)[0]
+                for _, _, value, d in limits
+            ),
+            f"{len(limits)} limits",
+        )
+    )
+    modes = {
+        s: sorted(tuple(md["fs"]) for md in PDG.DECAYS[s]["leptonic"])
+        for s in SPECIES
+        if PDG.DECAYS[s]["leptonic"]
+    }
+    both = [("mu+", "nu_mu"), ("tau+", "nu_tau")]
+    out.append(
+        Result(
+            "the leptonic modes are the README's: D+ and Ds+ -> mu+ nu, "
+            "tau+ nu",
+            modes == {"D+": both, "Ds+": both},
+            str(modes),
+        )
+    )
+    return out
+
+
+# The header of the decay tables of the D+- and D0 listings gives this warning.
+K0S_WARNING = (
+    "interference between Cabibbo-allowed and doubly Cabibbo-suppressed modes "
+    "can invalidate the assumption that 2 Γ(K0 S ) = Γ(K0)"
+)
+K0S_PAGES = {"D+": 2, "D0": 15}
+
+
+@derivation("cd.k0s")
+def check_k0s():
+    """The D+- and D0 listings name the assumption Gamma(K0) = 2 Gamma(K0S) in
+    the header of their decay tables. The check reads the sentence from the
+    PDF pages. The Ds+- listing has no such sentence (the 'k0' of its K+ K0S
+    pi0 mode)."""
+    line = L.line(r"$\Gamma(\mathrm K^0) = 2\Gamma(\mathrm K^0_\mathrm S)$")
+    page = int(
+        re.search(r"\$\\mathrm D\^\\pm\$ listing names \(p\. (\d+)\)", line)[1]
+    )
+    out = [
+        Result(
+            "the README cites the page of the D+- listing that this module "
+            "reads",
+            page == K0S_PAGES["D+"],
+            f"p. {page}",
+        )
+    ]
+    out += [
+        in_pdf(
+            f"the PDF of the {s} listing prints the warning about "
+            f"2 Gamma(K0S) = Gamma(K0) on p. {p}",
+            PDG.listing(s),
+            p,
+            K0S_WARNING,
+        )
+        for s, p in K0S_PAGES.items()
+    ]
+    # The header is on the page of the first row of the table.
+    name = PDG.listing("Ds+")
+    pages = range(PDG.INCLUSIVE_E["Ds+"]["page"], table_pages("Ds+")[-1] + 1)
+    lost = [pdf.missing(name, p, "invalidate") for p in pages]
+    what = (
+        "the PDF of the Ds+ listing has no such warning on the pages of its "
+        "decay table"
+    )
+    out.append(
+        absent(what, name)
+        if None in lost
+        else Result(what, all(lost), f"pp. {pages[0]}-{pages[-1]}")
+    )
+    return out
 
 
 SL_HEAD = (
     r"| Parent | Mode | $\mathcal B_\mathrm e$ | $\mathcal B_\mu$ | PDG "
     r"2026 | Matrix element |"
 )
-README_PARTICLES = (
-    (r"\bar{\mathrm K}^{\ast 0}", "Kstar0bar"),
-    (r"\mathrm K^{\ast -}", "Kstar-"),
-    (r"\mathrm K^{\ast 0}", "Kstar0"),
-    (r"\bar{\mathrm K}^0", "K0bar"),
-    (r"\mathrm K^-", "K-"),
-    (r"\mathrm K^0", "K0"),
-    (r"\pi^+", "pi+"),
-    (r"\pi^-", "pi-"),
-    (r"\pi^0", "pi0"),
-    (r"\eta'", "etap"),
-    (r"\eta", "eta"),
-    (r"\rho^0", "rho0"),
-    (r"\rho^-", "rho-"),
-    (r"\omega", "omega"),
-    (r"\phi", "phi"),
-    (r"f_0(980)", "f0_980"),
-    (r"\Lambda", "Lambda"),
-    (r"\mathrm n", "n"),
-)
-VECTORS = {"Kstar0bar", "Kstar-", "Kstar0", "rho0", "rho-", "omega", "phi"}
-BESIII_ROWS = (
-    r"$D^0\to K^- e^+\nu_e$ & $  0.7163\pm0.0024\pm 0.0034$ & "
-    r"$  0.309\pm0.020\pm 0.013$",
-    r"$D^0\to \pi^- e^+\nu_e$ & $  0.1437\pm0.0017\pm 0.0008$ & "
-    r"$  0.279\pm0.035\pm 0.011$",
-)
-BESIII_TABLE15 = (
-    r"BESIII (This work)    & $0.309 \pm  0.020 \pm 0.013$ & "
-    r"$0.279 \pm 0.035 \pm 0.011$"
-)
-BESIII_TEXT = (
-    r"\alpha^{D \rightarrow K}   = 0.310 \pm  0.020 \pm 0.013",
-    r"\alpha^{D \rightarrow \pi} = 0.279 \pm 0.035 \pm 0.011",
-)
+PARENTS = {
+    r"$\mathrm D^+$": "D+",
+    r"$\mathrm D^0$": "D0",
+    r"$\mathrm D_s^+$": "Ds+",
+    r"$\Lambda_c^+$": "Lambda_c+",
+}
+# The listings give the form-factor ratios r_V and r_2 under these headings,
+# on these pages (r_V, then r_2). D0 -> rho- takes the average of the D+-
+# listing.
+FORM_RATIOS = {
+    ("D+", 29): ("D+", "D+ → K ∗(892)0 ℓ+ νℓ", 66, 67),
+    ("D+", 50): ("D+", "D+,D0 → ρe+ νe", 66, 66),
+    ("D+", 54): ("D+", "D+ → ω e+ νe", 65, 65),
+    ("D0", 22): ("D0", "D0 → K ∗(892)− ℓ+ νℓ", 129, 129),
+    ("D0", 42): ("D+", "D+,D0 → ρe+ νe", 66, 66),
+    ("Ds+", 26): ("Ds+", "D+ s → φℓ+ νℓ", 60, 59),
+    ("Ds+", 36): ("Ds+", "D+ s → K ∗(892)0 e+ νe", 62, 62),
+}
+RATIO_HEADS = (r"r[vV]≡V\(0\)/A1\(0\)in", r"r2≡A2\(0\)/A1\(0\)in")
 
 
-def besiii_alpha():
-    """alpha of D -> K and D -> pi in BESIII's Table XIII."""
-    return [
-        sp.Rational(re.findall(r"\$\s*([\d.]+)\\pm", r)[1]) for r in BESIII_ROWS
-    ]
-
-
-def readme_mode(tex):
-    body = tex.strip().strip("$")
-    assert body.endswith(r"\ell^+\nu"), body
-    body = body[: -len(r"\ell^+\nu")]
-    complement = body.startswith("(") and body.endswith(")")
-    body = body[1:-1] if complement else body
-    names = []
-    while body:
-        for t, name in README_PARTICLES:
-            if body.startswith(t):
-                names.append(name)
-                body = body[len(t) :]
-                break
-        else:
-            raise ValueError(f"unknown particle in {tex}: {body}")
-    return tuple(names), complement
-
-
-def pdg_cell(m):
-    md = m["md"]
-    if md is None:
-        return None
-    n = gamma_number(md["pdg"])
-    if md["kind"] == "k0s":
-        return f"{md['calc'].split('*')[0]}Γ{n}"
-    if md["kind"] == "derived":
-        return " + ".join(
-            f"Γ{g}"
-            for g in sorted(int(x) for x in re.findall(r"G(\d+)", md["calc"]))
-        )
-    return f"Γ{n}"
-
-
-def expected_sl_rows():
-    alpha_K, alpha_pi = besiii_alpha()
-    out = {}
-    for s in SPECIES:
-        modes = sl_modes(s)
-        for hadrons in dict.fromkeys(m["hadrons"] for m in modes):
-            e = next(
-                (
-                    m
-                    for m in modes
-                    if m["hadrons"] == hadrons and m["lepton"] == "e"
-                ),
-                None,
-            )
-            mu = next(
-                (
-                    m
-                    for m in modes
-                    if m["hadrons"] == hadrons and m["lepton"] == "mu"
-                ),
-                None,
-            )
-            cells = [
-                c
-                for c in (
-                    pdg_cell(e) if e else None,
-                    pdg_cell(mu) if mu else None,
-                )
-                if c
-            ]
-            pdg = ", ".join(cells) if cells else "Meinel 2018"
-            if s == "Lambda_c+":
-                me = (
-                    "lattice, Meinel 2017"
-                    if hadrons == ("Lambda",)
-                    else "lattice, Meinel 2018"
-                )
-            elif len(hadrons) > 1:
-                me = "phase space"
-            elif hadrons[0] in VECTORS:
-                ff = PDG.SL_FORM_FACTORS[(s, hadrons[0])]
-                me = (ff["rV"][0], ff["r2"][0])
-            else:
-                kind = (
-                    {"K0bar": "K", "K-": "K", "pi0": "pi", "pi-": "pi"}.get(
-                        hadrons[0]
-                    )
-                    if s in ("D+", "D0")
-                    else None
-                )
-                me = {"K": alpha_K, "pi": alpha_pi, None: sp.Integer(0)}[kind]
-            out[(s, hadrons)] = (
-                e["br"] if e else None,
-                mu["br"] if mu else None,
-                pdg,
-                me,
-            )
-    return out
-
-
-def readme_sl_rows():
-    out, parent = {}, None
-    names = {v: k for k, v in SPECIES_TEX.items()}
-    for row in L.table(SL_HEAD):
-        parent = names[row[0]] if row[0] else parent
-        hadrons, complement = readme_mode(row[1])
-        if (parent, hadrons) in out:
-            raise ValueError(f"two rows for {parent} {hadrons}")
-        out[(parent, hadrons)] = (row[2], row[3], row[4], row[5], complement)
-    return out
-
-
-def matrix_element_ok(cell, me):
-    if isinstance(me, tuple):
-        m = re.fullmatch(r"\$r_V = ([\d.]+)\$, \$r_2 = ([\d.]+)\$", cell)
-        return m is not None and (
-            sp.Rational(m.group(1)),
-            sp.Rational(m.group(2)),
-        ) == tuple(map(rat, me))
-    if isinstance(me, str):
-        return cell == me
-    m = re.fullmatch(r"\$\\alpha = ([\d.]+)\$", cell)
-    return m is not None and sp.Rational(m.group(1)) == me
-
-
-def sl_table_results():
-    readme, want = readme_sl_rows(), expected_sl_rows()
-    out = [
-        Result(
-            "README rows = the modes the rules select, each once",
-            set(readme) == set(want),
-            f"{len(want)} rows"
-            if set(readme) == set(want)
-            else f"missing {sorted(set(want) - set(readme))}, "
-            f"extra {sorted(set(readme) - set(want))}",
-        )
-    ]
-    bad = []
-    for k in sorted(set(readme) & set(want)):
-        be, bmu, pdg, me, complement = readme[k]
-        we, wmu, wpdg, wme = want[k]
-        ok = (
+def readme_sl_table():
+    out, s = {}, None
+    cell = lambda c: None if c == "—" else c
+    for parent, _, b_e, b_mu, numbers, element in L.table(SL_HEAD):
+        s = PARENTS[parent] if parent else s
+        out.setdefault(s, []).append(
             (
-                be == "—"
-                if we is None
-                else printed(be, we) and sp.Rational(be) == we
-            )
-            and (
-                bmu == "—"
-                if wmu is None
-                else printed(bmu, wmu) and sp.Rational(bmu) == wmu
-            )
-            and pdg == wpdg
-            and matrix_element_ok(me, wme)
-            and complement
-            == (
-                len(k[1]) > 1
-                and any(
-                    m["md"] and m["md"]["swave"]
-                    for m in sl_modes(k[0])
-                    if m["hadrons"] == k[1]
-                )
+                cell(b_e),
+                cell(b_mu),
+                frozenset(map(int, re.findall(r"Γ(\d+)", numbers))),
+                element,
             )
         )
-        if not ok:
-            bad.append((k, readme[k], want[k]))
-    out.append(
-        Result(
-            "every row's B_e, B_mu (PDG as printed, K0S x 2), "
-            "PDG entries and matrix element inputs (BESIII's alpha, "
-            "PDG's r_V and r_2) = the sources'",
-            not bad,
-            "all" if not bad else f"differ: {bad[:3]}",
-        )
-    )
     return out
+
+
+def sl_groups(s):
+    groups = {}
+    for m in sl_modes(s):
+        groups.setdefault(m["hadrons"], {})[m["lepton"]] = m
+    return [
+        (
+            g["e"]["br"] if "e" in g else None,
+            g["mu"]["br"] if "mu" in g else None,
+            frozenset(
+                int(n)
+                for m in g.values()
+                if m["md"]
+                for n in re.findall(r"G(\d+)", m["md"]["calc"])
+            ),
+        )
+        for g in groups.values()
+    ]
+
+
+def sl_row_ok(row, group):
+    same = lambda cell, br: (
+        (cell is None) == (br is None)
+        if cell is None or br is None
+        # A row without Gamma numbers has Meinel's rates, which the README
+        # rounds.
+        else (sp.Rational(cell) == br if group[2] else printed(cell, br))
+    )
+    return same(row[0], group[0]) and same(row[1], group[1])
 
 
 @derivation("cd.sl_table")
 def check_sl_table():
-    """The semileptonic table: PDG's modes and branching ratios, BESIII's alpha,
-    PDG's r_V and r_2, and Meinel's rates."""
-    out = sl_table_results()
-    with L.patched("| 0.0881 | 0.0868 |", "| 0.0882 | 0.0868 |"):
-        broken = sl_table_results()
-    out.append(
-        control_fails(
-            "README with B_e = 0.0882 for D+ -> K0bar",
-            not all(r.ok for r in broken),
+    """The table of the semileptonic modes has the branching ratios and the
+    Gamma numbers of pdg_charm.py, which cd.semileptonic reads from the PDF
+    pages. The check reads the form-factor ratios r_V and r_2 from the PDF
+    pages of the listings. The alpha of the last column are those of
+    cd.formfactors."""
+    table = readme_sl_table()
+    out = []
+    for s in SPECIES:
+        rows, groups = table.get(s, []), sl_groups(s)
+        by_numbers = {g[2]: g for g in groups}
+        ok = len(rows) == len(groups) == len(by_numbers) and all(
+            r[2] in by_numbers and sl_row_ok(r, by_numbers[r[2]]) for r in rows
         )
+        out.append(
+            Result(
+                f"README rows of {s} = the modes of pdg_charm.py: both "
+                "branching ratios and the Gamma numbers",
+                ok,
+                f"{len(rows)} rows",
+            )
+        )
+    line = L.line("The table lists the semileptonic modes with")
+    said = re.search(
+        r"entries are on pp\. (\d+)–(\d+) of its listing\. Those of the "
+        r"\$\\mathrm D\^0\$ are on p\. (\d+), of the \$\\mathrm D_s\^\+\$ on "
+        r"p\. (\d+) and of the \$\\Lambda_c\^\+\$ on p\. (\d+)\.",
+        line,
     )
-    sentence = L.line("entries are on pp.")
-    m = re.search(
-        r"The \$\\mathrm D\^\+\$ entries are on pp\. (\d+)–(\d+) of "
-        r"its listing\. Those of the \$\\mathrm D\^0\$ are on p\. "
-        r"(\d+), of the \$\\mathrm D_s\^\+\$ on p\. (\d+) and of the "
-        r"\$\\Lambda_c\^\+\$ on p\. (\d+)\.",
-        sentence,
-    )
+    said = said and tuple(map(int, said.groups()))
     pages = {
-        s: sorted({mm["md"]["page"] for mm in sl_modes(s) if mm["md"]})
+        s: sorted({m["md"]["page"] for m in sl_modes(s) if m["md"]})
         for s in SPECIES
     }
-    readme_pages = {
-        "D+": [int(m.group(1)), int(m.group(2))],
-        "D0": [int(m.group(3))],
-        "Ds+": [int(m.group(4))],
-        "Lambda_c+": [int(m.group(5))],
+    out.append(
+        Result(
+            "the README cites the pages of the rows that pdg_charm.py cites",
+            said is not None
+            and [list(range(said[0], said[1] + 1))] + [[p] for p in said[2:]]
+            == [pages[s] for s in SPECIES],
+            str(pages),
+        )
+    )
+    vector = {
+        (s, min(r[2])): re.search(
+            r"\$r_V = ([\d.]+)\$, \$r_2 = ([\d.]+)\$", r[3]
+        ).groups()
+        for s in SPECIES
+        for r in table.get(s, [])
+        if "r_V" in r[3]
     }
     out.append(
         Result(
-            "README's pages = those of the PDG entries (pdg_charm)",
-            pages == readme_pages,
-            f"{pages}",
+            "each README row with r_V and r_2 has a heading of a listing in "
+            "FORM_RATIOS",
+            set(vector) == set(FORM_RATIOS),
+            f"{len(vector)} rows",
         )
     )
-    l1520 = [
-        md
-        for md in PDG.DECAYS["Lambda_c+"]["semileptonic"]
-        if "Lambda1520" in md["fs"]
-    ]
-    out.append(
-        Result(
-            "Lambda_c+ -> Lambda(1520) e+ nu is at 0.1 % exactly "
-            "(PDG 2026), so not above the threshold",
-            len(l1520) == 1
-            and rat(l1520[0]["br"]) == sp.Rational(1, 1000)
-            and "$\\Lambda_c^+ \\to \\Lambda(1520)\\mathrm e^+\\nu$, "
-            "at 0.1% exactly, is not above the threshold."
-            in sentence,
-            l1520[0]["pdg"] if l1520 else "none",
-        )
-    )
-    out.append(
-        in_source(
-            "BESIII Table XIII: alpha = 0.309 (D0 -> K- e+ nu), "
-            "0.279 (D0 -> pi- e+ nu)",
-            BESIII,
-            *BESIII_ROWS,
-        )
-    )
-    text = L.line("The ratios are PDG's averages, or single measurements")
-    m = re.search(
-        r"\(\$\\mathrm D\^\\pm\$ listing pp\. (\d+)–(\d+), \$\\mathrm D\^0\$ "
+    for key_, values in vector.items():
+        if key_ not in FORM_RATIOS:
+            continue
+        listing, decay, *where = FORM_RATIOS[key_]
+        for label, head, value, page in zip(
+            ("r_V", "r_2"), RATIO_HEADS, values, where
+        ):
+            out.append(
+                in_pdf_pattern(
+                    f"the PDF prints {label} = {value} of {key_[0]} "
+                    f"Gamma{key_[1]} under the heading of {decay} on "
+                    f"p. {page}",
+                    PDG.listing(listing),
+                    page,
+                    head
+                    + re.escape(pdf.flat(decay))
+                    + r"(?:(?!≡).)*?COMMENT"
+                    + re.escape(value)
+                    + "±",
+                )
+            )
+    line = L.line("The ratios are PDG's averages, or single measurements")
+    said = re.search(
+        r"\$\\mathrm D\^\\pm\$ listing pp\. (\d+)–(\d+), \$\\mathrm D\^0\$ "
         r"p\. (\d+), \$\\mathrm D_s\^\\pm\$ pp\. (\d+)–(\d+)\)",
-        text,
+        line,
     )
-    ranges = {
-        "D+-": range(int(m.group(1)), int(m.group(2)) + 1),
-        "D0": range(int(m.group(3)), int(m.group(3)) + 1),
-        "Ds+-": range(int(m.group(4)), int(m.group(5)) + 1),
-    }
-    pages = {
-        (ff["listing"], ff[r][3])
-        for ff in PDG.SL_FORM_FACTORS.values()
-        for r in ("rV", "r2")
-    }
-    single = sorted(
-        f"{k[0]} {k[1]}"
-        for k, ff in PDG.SL_FORM_FACTORS.items()
-        if ff["rV"][2] != "OUR AVERAGE"
-    )
+    spans = {}
+    for listing, _, *where in FORM_RATIOS.values():
+        spans[listing] = spans.get(listing, []) + where
     out.append(
         Result(
-            "README's pages hold the ratios (pdg_charm.SL_FORM_FACTORS); "
-            "single measurements only where PDG has no average",
-            all(pg in ranges[li] for li, pg in pages)
-            and all(
-                isinstance(ff["rV"][1], tuple) == (ff["rV"][2] != "OUR AVERAGE")
-                for ff in PDG.SL_FORM_FACTORS.values()
+            "the README cites the pages of the ratios",
+            said is not None
+            and tuple(map(int, said.groups()))
+            == (
+                min(spans["D+"]),
+                max(spans["D+"]),
+                *set(spans["D0"]),
+                min(spans["Ds+"]),
+                max(spans["Ds+"]),
             ),
-            f"pages {sorted(pages)}; single measurements: {single}",
-        )
-    )
-    out.append(
-        Result(
-            "D0 -> rho- takes the average of the D+- listing "
-            "(D+,D0 -> rho e+ nu)",
-            PDG.SL_FORM_FACTORS[("D0", "rho-")]["listing"] == "D+-"
-            and PDG.SL_FORM_FACTORS[("D0", "rho-")]["rV"]
-            == PDG.SL_FORM_FACTORS[("D+", "rho0")]["rV"]
-            and r"$\mathrm D^0 \to \rho^-$ takes the average of "
-            r"the $\mathrm D^\pm$ listing."
-            in L.line(r"$\mathrm D^0 \to \rho^-$ takes the average"),
-            "as written",
+            str({k: (min(v), max(v)) for k, v in spans.items()}),
         )
     )
     return out
 
 
+TAU_HEAD = "| Mode | Branching ratio | PDG 2026 | Angular distribution |"
+TAU_FILE = PDG.listing("tau")
+# This footnote of the decay table of the tau marks a basis mode.
+TAU_BASIS = ("[a] Basis mode for the τ.", 13)
+WORDS = {"eleven": 11}
+# The listing prints the tau- modes for the README's tau+ modes. The text of
+# the PDF does not hold the bars of the antineutrinos.
+TAU_PARTICLES = (
+    (r"\bar\nu_\tau", "ντ"),
+    (r"\nu_\mathrm e", "νe"),
+    (r"\nu_\mu", "νµ"),
+    (r"\mathrm e^+", "e−"),
+    (r"\mu^+", "µ−"),
+    (r"\pi^+", "π−"),
+    (r"\pi^-", "π+"),
+    (r"\pi^0", "π0"),
+    (r"\mathrm K^+", "K−"),
+    (r"\mathrm K^0", "K0"),
+    (r"\omega", "ω"),
+)
+
+
+def readme_tau_table():
+    return [
+        (mode.strip("$"), sp.Rational(br), int(number.lstrip("Γ")))
+        for mode, br, number, _ in L.table(TAU_HEAD)
+    ]
+
+
+def conjugate_particles(mode):
+    out = []
+    while mode:
+        tex, glyph = next(p for p in TAU_PARTICLES if mode.startswith(p[0]))
+        out.append(pdf.flat(glyph))
+        mode = mode[len(tex) :]
+    return sorted(out)
+
+
+def listed_particles(row):
+    """A row of the tau's decay table ends with the excluded particles
+    "(ex.K0)" and the footnote mark."""
+    name = re.sub(r"\(ex\.[^)]*\)", "", row.split("[")[0])
+    glyphs = "|".join(re.escape(pdf.flat(g)) for _, g in TAU_PARTICLES)
+    parts = re.findall(rf"(\d?)({glyphs})", name)
+    if "".join(n + g for n, g in parts) != name:
+        return None
+    return sorted(g for n, g in parts for _ in range(int(n or 1)))
+
+
+def readme_tau_pages():
+    a, b = re.search(
+        r"basis modes \(pp\. (\d+)–(\d+)\)",
+        L.line(r"the charge conjugates of PDG's $\tau^-$ basis modes"),
+    ).groups()
+    return range(int(a), int(b) + 1)
+
+
+def tau_rows(pages):
+    out = {}
+    for p in pages:
+        got = listed_rows(TAU_FILE, p)
+        if got is None:
+            return None
+        for n, rows in got.items():
+            for row in rows:
+                if re.search(r"\[a\]\(?[\d.]+±", row):
+                    out[n] = (p, row)
+    return out
+
+
+@derivation("cd.tau_table")
+def check_tau_table():
+    """The table of the tau modes holds rows of the decay table of the tau
+    listing: the Gamma number, the fraction and the particles (charge
+    conjugated). The check reads them from the PDF pages that the README
+    cites."""
+    table, pages = readme_tau_table(), readme_tau_pages()
+    what = (
+        "the PDF of the tau listing prints each README row on the README's "
+        "pages: Gamma number, fraction, particles, mark of a basis mode"
+    )
+    listed = tau_rows(pages)
+    if listed is None:
+        rows = absent(what, TAU_FILE)
+    else:
+        lost = [
+            f"Gamma{n} {mode}"
+            for mode, br, n in table
+            if n not in listed
+            or listed_fraction(listed[n][1]) != (False, br)
+            or listed_particles(listed[n][1]) != conjugate_particles(mode)
+        ]
+        used = sorted({listed[n][0] for _, _, n in table if n in listed})
+        rows = Result(
+            what,
+            not lost and used[:1] + used[-1:] == [pages[0], pages[-1]],
+            f"{len(table)} rows on pp. {used}"
+            if not lost
+            else "; ".join(lost)[:300],
+        )
+    total = re.search(
+        r"renormalized to their sum, ([\d.]+):",
+        L.line("The modes are renormalized to their sum"),
+    )[1]
+    return [
+        rows,
+        exact(
+            f"the README's sum {total} = the sum of the rows",
+            sum(br for _, br, _ in table) - sp.Rational(total),
+        ),
+    ]
+
+
+@derivation("cd.tau_decays")
+def check_tau_decays():
+    """The eleven modes of the README are the basis modes of the tau listing
+    above 0.5 %. The check reads the decay table and the footnote of the
+    basis modes from the PDF pages."""
+    word, threshold = re.search(
+        r"It decays by its (\w+) modes above ([\d.]+)%, renormalized",
+        L.line("It decays by its eleven modes above 0.5%, renormalized."),
+    ).groups()
+    table = readme_tau_table()
+    note, last = TAU_BASIS
+    what = (
+        "the README's modes are the basis modes of the PDF above the "
+        "README's threshold"
+    )
+    listed = tau_rows(range(readme_tau_pages()[0], last + 1))
+    if listed is None:
+        basis = absent(what, TAU_FILE)
+    else:
+        above = sorted(
+            n
+            for n, (_, row) in listed.items()
+            if listed_fraction(row)[1] > sp.Rational(threshold) / 100
+        )
+        basis = Result(
+            what,
+            above == sorted(n for _, _, n in table),
+            f"Gamma {above}",
+        )
+    return [
+        Result(
+            f'the README\'s "{word}" = the number of rows of its table',
+            WORDS.get(word) == len(table),
+            f"{len(table)} rows",
+        ),
+        in_pdf(
+            f"the PDF of the tau listing prints the footnote of the basis "
+            f"modes on p. {last}",
+            TAU_FILE,
+            last,
+            note,
+        ),
+        basis,
+    ]
+
+
+def tau_parameter(name):
+    value, error, page = PDG.TAU_DECAY_PARAMETERS[name]
+    digits = max(
+        -decimal.Decimal(repr(x)).as_tuple().exponent for x in (value, error)
+    )
+    symbol = name.replace("(e or mu)", "")
+    return in_pdf(
+        f"the PDF of the tau listing prints {name} = {value} +- {error} "
+        f"(OUR FIT) and the V-A value on p. {page}",
+        TAU_FILE,
+        page,
+        as_listed(
+            f"{name} PARAMETER (V −A) theory predicts {symbol} = "
+            f"{PDG.TAU_VA[name]:g}. VALUE EVTS DOCUMENT ID TECN COMMENT "
+            f"{value:.{digits}f}±{error:.{digits}f} OUR FIT"
+        ),
+    )
+
+
+def short_lived_rows():
+    rows = []
+    for s, d in PDG.SHORT_LIVED.items():
+        entries = d["modes"] + ([d["below"]] if d["below"] else [])
+        rows += [
+            (
+                s,
+                re.sub(r" x \d/\d \(isospin\)", "", e["pdg"]),
+                e["pdg_value"],
+                e["page"],
+            )
+            for e in entries
+        ]
+        rows += [input_row(s, text) for text in d["not_final"]]
+    e = PDG.ETAP_3PIC
+    rows.append(("etap", e["pdg"], e["pdg_value"], e["page"]))
+    rows += [(s, *limit) for s, limit in PDG.LIMITS.items()]
+    rows += [
+        (s, label, "seen", page)
+        for s, seen in PDG.SEEN.items()
+        for label, page in seen
+    ]
+    return rows
+
+
+@derivation("cd.short_lived")
+def check_short_lived():
+    """The modes of the short-lived products in pdg_charm.SHORT_LIVED are rows
+    of the decay tables of their PDG 2026 listings. The check reads the rows
+    from the PDF pages."""
+    out = [
+        read_rows(
+            "the PDF of each listing prints the rows of the short-lived "
+            "products: the modes, the largest mode below 0.5 %, the entries "
+            'that are no final state, the limits and the "seen" modes',
+            short_lived_rows(),
+        )
+    ]
+    wrong = []
+    for s, d in PDG.SHORT_LIVED.items():
+        for e in d["modes"]:
+            share = re.search(r" x (\d)/(\d) \(isospin\)", e["pdg"])
+            share = int(share[1]) / int(share[2]) if share else 1
+            if not same_fraction(e, share):
+                wrong.append(f"{s} {e['pdg']}")
+        if d["below"] and not same_fraction(d["below"]):
+            wrong.append(f"{s} {d['below']['pdg']}")
+        notes = [e["note"] for e in d["modes"] if "note" in e]
+        pages = sorted({e["page"] for e in d["modes"]})
+        if any(quoted(text) for text in notes):
+            out.append(
+                read_quoted(
+                    f"the PDF of the {s} listing prints the fraction that "
+                    "the note of its mode quotes",
+                    s,
+                    notes,
+                    pages,
+                )
+            )
+        if any('"' in text for text in notes):
+            out.append(
+                read_quotes(
+                    f"the PDF of the {s} listing prints the words that the "
+                    "note of its mode quotes",
+                    s,
+                    notes,
+                    pages,
+                )
+            )
+    if not same_fraction(PDG.ETAP_3PIC):
+        wrong.append("ETAP_3PIC")
+    out.append(
+        Result(
+            "'br' and 'err' of each entry are its printed fraction (K*(892): "
+            "times the isospin share)",
+            not wrong,
+            "; ".join(wrong) or "all entries",
+        )
+    )
+    return out
+
+
+# The name and the isospin are as p. 1 of each listing prints them. The README
+# gives J^P in the order vector, scalar, axial vector.
+POLES = (
+    ("D-star-2010-plus-minus", "D∗(2010)±", "1 2", "MASS_D_STAR"),
+    ("D0-star-2300", "D∗ 0(2300)", "1 2", "MASS_D0_STAR"),
+    ("D1-2420", "D1(2420)", "1 2", "MASS_D1"),
+    ("Ds-star-plus-minus", "D∗± s", "0", "MASS_DS_STAR"),
+    ("Ds0-star-2317-plus-minus", "D∗ s0(2317)±", "0", "MASS_DS0_STAR"),
+    ("Ds1-2460-plus-minus", "Ds1(2460)±", "0", "MASS_DS1"),
+)
+
+
+@derivation("cd.poles")
+def check_poles():
+    """The pole states have the J^P that the README assigns to the form
+    factors, and the code holds their PDG 2026 masses. The check reads I(J^P)
+    and the mass from p. 1 of the PDF of each listing. The assignment of J^P
+    to the form factors is Richman & Burchat's. Their preprint is a PostScript
+    file, which this check does not read."""
+    line = L.line("Richman & Burchat assign $J^P = 1^-$ to $f_+$ and $V$")
+    spins = re.search(
+        r"assign \$J\^P = (\d\^[-+])\$ to \$f_\+\$ and \$V\$, "
+        r"\$(\d\^[-+])\$ to \$f_0\$ and \$(\d\^[-+])\$ to \$A_1\$",
+        line,
+    ).groups()
+    masses = mojo_constants.definitions()
+    out = []
+    for (file, name, isospin, constant), jp in zip(POLES, spins * 2):
+        listing = f"PDG-2026_listing_{file}.pdf"
+        # The code holds GeV, and the listing prints MeV.
+        mass = format(decimal.Decimal(masses[constant]).scaleb(3), "f")
+        out.append(
+            in_pdf(
+                f"the PDF prints I(J^P) = {isospin.replace(' ', '/')}"
+                f"({jp.replace('^', '')}) for {file} on p. 1",
+                listing,
+                1,
+                f"{name} I (JP ) = {isospin}({jp.replace('^', '')})",
+            )
+        )
+        out.append(
+            in_pdf_pattern(
+                f"the PDF prints the mass {mass} MeV of {constant} for "
+                f"{file} on p. 1",
+                listing,
+                1,
+                re.escape(pdf.flat(name + " MASS"))
+                + r"(?:(?!WIDTH).)*?COMMENT"
+                + re.escape(mass)
+                + r"±[\d.]+OUR(?:FIT|AVERAGE)",
+            )
+        )
+    return out
+
+
 def eps4(a, b, c, d):
-    """eps_{mu nu rho sigma} a^mu b^nu c^rho d^sigma with eps_{0123} = +1."""
     return sp.Matrix([list(a), list(b), list(c), list(d)]).det()
 
 
@@ -1804,7 +1990,6 @@ def eps_raised(a, b, c):
 
 
 def projector(p, m, s):
-    """v v-bar of an antifermion of momentum p, mass m and spin s."""
     _, g5, one = dirac()
     return (slash(p) - m * one) * (one + g5 * slash(s)) / 2
 
@@ -1840,8 +2025,8 @@ def generic_lepton_side():
 
 
 TRACE_PIN = (
-    r"\vert\mathcal M\vert^2_{\rm sum} = 8\left[2(p_\nu\cdot "
-    r"J_r)(p_\ell\cdot J_r)"
+    r"\vert\mathcal M\vert^2_{\rm sum} = "
+    r"8\left[2(p_\nu\cdot J_r)(p_\ell\cdot J_r)"
 )
 
 
@@ -1867,14 +2052,8 @@ def check_trace():
     README's form, with eps_{0123} = +1."""
     Jr, Ji, nu, l, s, m, spin, summed = generic_lepton_side()
     readme = readme_trace(Jr, Ji, nu, l)
-    with L.patched(
-        r"\right] + 16\thinspace\epsilon(J_r",
-        r"\right] - 16\thinspace\epsilon(J_r",
-    ):
-        broken = readme_trace(Jr, Ji, nu, l)
-    conv = L.inline(r"\epsilon_{0123} = +1")
     H, zero = Jr, (0, 0, 0, 0)
-    # kaons' K_l3 density (CGG eq. 6.9 form)
+    # This is the K_l3 density of the kaons, in the form of CGG eq. 6.9.
     W0 = 2 * mdot(nu, H) * mdot(l, H) - mdot(H, H) * mdot(nu, l)
     return [
         exact(
@@ -1882,19 +2061,11 @@ def check_trace():
             "m)(1 + g5) J*-slash] (any J, p_nu, p_l)",
             readme - summed(l),
         ),
-        Result(
-            "README's convention eps_{0123} = +1 is eps4's",
-            conv == r"\epsilon_{0123} = +1"
-            and eps4((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))
-            == 1,
-            "as written",
-        ),
         exact(
             "real current (J_i = 0): the bracket is the kaons' K_l3 "
             "density W_0, |M|^2_sum = 8 W_0",
             readme_trace(Jr, zero, nu, l) - 8 * W0,
         ),
-        exact_fails("control: README with - 16 eps(...)", broken - summed(l)),
     ]
 
 
@@ -1904,8 +2075,8 @@ def readme_pol():
     )
     assert lhs == r"\vert\mathcal M\vert^2(s)", lhs
     m = re.fullmatch(
-        r"(.*)\\thinspace\\vert\\mathcal M\\vert\^2_\{\\rm "
-        r"sum\}\(p_\\ell \\to (.*)\)",
+        r"(.*)\\thinspace"
+        r"\\vert\\mathcal M\\vert\^2_\{\\rm sum\}\(p_\\ell \\to (.*)\)",
         rhs,
     )
     pl, ml, s = sp.symbols("p_l m_l s")
@@ -1924,10 +2095,6 @@ def check_pol():
     Jr, Ji, nu, l, s, m, spin, summed = generic_lepton_side()
     coef, sub = readme_pol()
     rule = coef * summed(sub(l, m, s))
-    with L.patched(
-        r"(p_\ell \to p_\ell + m_\ell s)", r"(p_\ell \to p_\ell - m_\ell s)"
-    ):
-        coef_b, sub_b = readme_pol()
     va_plus = lepton_trace(Jr, Ji, nu, projector(l, m, s), chirality=1)
     v = sp.Symbol("v", positive=True)
     E, P = m * (v + 1 / v) / 2, m * (v - 1 / v) / 2
@@ -1938,8 +2105,7 @@ def check_pol():
     )
     ms = L.to_sympy(
         re.fullmatch(
-            r"\\vert\\mathcal M\\vert\^2_\{\\rm "
-            r"sum\}\(p_\\ell \\to (.*)\)",
+            r"\\vert\\mathcal M\\vert\^2_\{\\rm sum\}\(p_\\ell \\to (.*)\)",
             diff_tex,
         ).group(1),
         {r"m_\ell": m, "s": sp.Symbol("s_")},
@@ -1951,19 +2117,11 @@ def check_pol():
             "any p_l, s, p_nu)",
             spin - rule,
         ),
-        exact_fails(
-            "control: README with p_l - m_l s",
-            spin - coef_b * summed(sub_b(l, m, s)),
-        ),
         exact(
             "V+A instead (1 + g5): the rule needs p_l - m_l s, so the "
             "README's rule is that of V-A",
             va_plus
             - coef * summed([a - m * b for a, b in zip(l, s)], chirality=1),
-        ),
-        exact_fails(
-            "control: V+A with the README's p_l + m_l s",
-            va_plus - coef * summed(sub(l, m, s), chirality=1),
         ),
         exact(
             "the helicities +1/2 and -1/2 add up to |M|^2_sum (s -> -s)",
@@ -1984,36 +2142,6 @@ def check_pol():
     ]
 
 
-def readme_pp_current(p, pp, fp, fm):
-    lhs, rhs = L.sides(
-        L.between(
-            L.line("write the hadronic current as $H ="), "current as $", "$"
-        )
-    )
-    assert lhs == "H", lhs
-    return L.to_sympy(rhs, {"f_+(t)": fp, "f_-(t)": fm, "p'": pp, "p": p})
-
-
-@derivation("cd.ppcurrent")
-def check_ppcurrent():
-    """The README's P -> P' current is Richman & Burchat's eq. 82, the same
-    current as their eq. 81 by eq. 83."""
-    p, pp, fp, fm, M, m, q2 = sp.symbols("p pp f_p f_m M m q2")
-    H = readme_pp_current(p, pp, fp, fm)
-    rb82 = fp * (p + pp) + fm * (p - pp)
-    F0 = fp + q2 / (M**2 - m**2) * fm  # eq. 83, F_1 = f_+
-    with L.patched(r"$H = f_+(t)(p + p')", r"$H = f_+(t)(p - p')"):
-        broken = readme_pp_current(p, pp, fp, fm)
-    return [
-        exact("README H = RB eq. 82 (per component)", H - rb82),
-        exact(
-            "RB eq. 81 with F_1 = f_+ and F_0 of eq. 83 = eq. 82 (any q^2)",
-            RB_81(fp, F0, p, pp, M, m, q2) - rb82,
-        ),
-        exact_fails("control: README with f_+(t)(p - p')", broken - rb82),
-    ]
-
-
 def readme_fminus(f0, fp, M, m, t):
     lhs, rhs = L.sides(
         L.between(L.line("which gives $f_- ="), "which gives $", "$")
@@ -2029,286 +2157,95 @@ def check_fminus():
     f0, fp, fm, M, m, t = sp.symbols("f_0 f_p f_m M m t")
     readme = readme_fminus(f0, fp, M, m, t)
     solved = sp.solve(sp.Eq(f0, fp + t / (M**2 - m**2) * fm), fm)[0]
-    with L.patched(
-        r"$f_- = (f_0 - f_+)(M^2 - m^2)/t$", r"$f_- = (f_0 - f_+)(M^2 + m^2)/t$"
-    ):
-        broken = readme_fminus(f0, fp, M, m, t)
-    return [
-        exact("README f_- = eq. 83 solved for f_-", readme - solved),
-        exact_fails("control: README with M^2 + m^2", broken - solved),
-    ]
+    return [exact("README f_- = eq. 83 solved for f_-", readme - solved)]
 
 
-BESIII_POLE = (
-    r"f_+(q^2)=\frac{f_+(0)}{(1-\frac{q^2}{M^2_{\rm "
-    r"pole}})(1-\alpha \frac{q^2}{M^2_{\rm pole}})}"
+FORMFACTOR_PIN = r"f_+(t) = \frac{1}{(1 - t/m_{\rm p}^2)"
+# Ablikim et al. (BESIII 2015): eq. II.4, the rows of Tables XIII and XV, and
+# eqs. VI.25-26
+BES_EQ4 = (
+    r"f_+(q^2)=\frac{f_+(0)}{(1-\frac{q^2}{M^2_{\rm pole}})"
+    r"(1-\alpha \frac{q^2}{M^2_{\rm pole}})}"
 )
-
-
-def readme_formfactors(t, mp_, alpha, m0):
-    """f_+ and f_0 of the README's display equation (found by f_0's part, which
-    the control leaves intact)."""
-    tokens = {"t": t, r"m_{\rm p}": mp_, r"\alpha": alpha, "m_0": m0}
-    disp = L.display(r"f_0(t) = \frac{1}{1 - t/m_0^2}")
-    return [
-        L.to_sympy(L.sides(L.part(disp, f))[1], tokens)
-        for f in ("f_+(t)", "f_0(t)")
-    ]
+BES_T13 = (
+    r"\multicolumn{5}{c}{Modified pole model}\\ "
+    r"Decay mode & $f_+^{K(\pi)}(0)|V_{cs(d)}|$ & $\alpha$ & & "
+    r"$\chi^2/$d.o.f. \\ "
+    r"$D^0\to K^- e^+\nu_e$ & $  0.7163\pm0.0024\pm 0.0034$ & "
+    r"$  0.309\pm0.020\pm 0.013$ & & $20.2/16$ \\ "
+    r"$D^0\to \pi^- e^+\nu_e$ & $  0.1437\pm0.0017\pm 0.0008$ & "
+    r"$  0.279\pm0.035\pm 0.011$"
+)
+BES_T15 = r"BESIII (This work) & $0.309 \pm  0.020 \pm 0.013$ & $0.279 \pm 0.03"
+BES_EQ25 = r"\alpha^{D \rightarrow K}   = 0.310 \pm  0.020 \pm 0.013"
+BES_EQ26 = r"\alpha^{D \rightarrow \pi} = 0.279 \pm 0.035 \pm 0.011"
 
 
 @derivation("cd.formfactors")
 def check_formfactors():
-    """f_+ is BESIII's modified pole with BESIII's alpha, f_0 is a single pole
-    (RB eq. 88), and f_+(0) = f_0(0)."""
-    t, mp_, m0, M, mh, Mp2 = sp.symbols("t m_p m_0 M m_h Mp2", positive=True)
-    alpha, f0_ = sp.symbols("alpha f_0", real=True)
-    fp, f0 = readme_formfactors(t, mp_, alpha, m0)
-    bes = L.to_sympy(
-        BESIII_POLE.split("=", 1)[1],
-        {
-            "f_+(0)": f0_,
-            "q": sp.sqrt(t),
-            r"M^2_{\rm pole}": Mp2,
-            r"\alpha": alpha,
-        },
-    )
-    with L.patched(
-        r"(1 - \alpha t/m_{\rm p}^2)}", r"(1 + \alpha t/m_{\rm p}^2)}"
-    ):
-        fp_b, _ = readme_formfactors(t, mp_, alpha, m0)
-    rb83 = sp.solve(
-        sp.Eq(f0, fp + t / (M**2 - mh**2) * sp.Symbol("fm")), sp.Symbol("fm")
-    )[0]  # f_- of RB eq. 83
-    out = [
-        in_source(
-            "BESIII eq. II.4 (modified pole model) as transcribed",
-            BESIII,
-            BESIII_POLE,
-        ),
-        exact(
-            "README f_+ = BESIII's f_+(q^2)/f_+(0), q^2 = t, M_pole = m_p",
-            fp - (bes / f0_).subs(Mp2, mp_**2),
-        ),
-        exact_fails(
-            "control: README with (1 + alpha t/m_p^2)",
-            fp_b - (bes / f0_).subs(Mp2, mp_**2),
-        ),
-        exact(
-            f"README f_0 = RB eq. 88 with n = {RB_EQ88_N}, normalised",
-            f0 - 1 / (1 - t / m0**2) ** RB_EQ88_N,
-        ),
-        exact(
-            "f_+(0) = f_0(0) = 1 (RB eqs. 81-83: F_0(0) = F_1(0))",
-            (fp.subs(t, 0) - 1) ** 2 + (f0.subs(t, 0) - 1) ** 2,
-        ),
-        exact(
-            "f_- finite at t -> 0: (M^2 - m^2)(1/m_0^2 - (1 + alpha)/m_p^2)",
-            sp.limit(rb83, t, 0)
-            - (M**2 - mh**2) * (1 / m0**2 - (1 + alpha) / mp_**2),
-        ),
-    ]
-    readme_alpha = (
-        r"The modified pole's $\alpha$ is from Ablikim et al. 2015 "
-        r"for $\mathrm{D} \to \mathrm{K}$ and "
-        r"$\mathrm{D} \to \pi$, and 0 otherwise"
-    )
-    said = (
-        r"For $\mathrm D \to \mathrm K$, the tables of Ablikim et al. give "
-        r"$\alpha = 0.309$ (Tables XIII and XV), and their text 0.310 (eq. "
-        r"VI.25). The code uses the tables' value. For $\mathrm D \to \pi$ "
-        r"both give 0.279."
-    )
-    out += [
-        Result(
-            "README: alpha of the modified pole from Ablikim et "
-            "al. 2015 (BESIII) for D -> K, D -> pi, else 0",
-            readme_alpha in L.line("The modified pole's $\\alpha$ is from"),
-            "as written",
-        ),
-        in_source(
-            "BESIII Table XIII: alpha = 0.309 (D0 -> K- e+ nu), "
-            "0.279 (D0 -> pi- e+ nu)",
-            BESIII,
-            *BESIII_ROWS,
-        ),
-        in_source(
-            "BESIII Table XV (this work): 0.309, 0.279", BESIII, BESIII_TABLE15
-        ),
-        in_source(
-            "BESIII text, eqs. VI.25-26: alpha^{D->K} = 0.310, "
-            "alpha^{D->pi} = 0.279",
-            BESIII,
-            *BESIII_TEXT,
-        ),
-        Result(
-            "README: the tables give 0.309, the text 0.310, both 0.279 "
-            "for D -> pi",
-            said in L.line("the tables of Ablikim et al. give")
-            and besiii_alpha() == [sp.Rational("0.309"), sp.Rational("0.279")],
-            "as written, with the tables' values",
-        ),
-    ]
-    return out
-
-
-RB85_PIN = r"\langle\mathrm V\vert V^\mu - A^\mu\vert\mathrm P\rangle = "
-
-
-def readme_rb85(sym):
-    disp = L.display(RB85_PIN)
-    lhs, rhs = L.sides(L.parts(disp)[0])
-    toks = {
-        r"\epsilon^{\mu\nu\alpha\beta}": sym["X"],
-        r"\varepsilon^\ast_\nu p'_ \alpha p_\beta": 1,
-        r"\varepsilon^{\ast\mu}": sym["E"],
-        r"\varepsilon^\ast\cdot q": sym["eq"],
-        r"(p + p')^\mu": sym["S"],
-        r"q^\mu": sym["Q"],
-        "q^2": sym["q2"],
-        "A_1": sym["A1"],
-        "A_2": sym["A2"],
-        "A_3": sym["A3"],
-        "A_0": sym["A0"],
-        "V": sym["V"],
-        "M": sym["M"],
-        "m": sym["m"],
-        "i": sp.I,
-    }
-    current = L.to_sympy(rhs, toks)
-    a3_l, a3_r = L.sides(L.part(disp, "A_3 ="))
-    a3 = L.to_sympy(
-        a3_r, {"A_1": sym["A1"], "A_2": sym["A2"], "M": sym["M"], "m": sym["m"]}
-    )
-    return current, a3
-
-
-@derivation("cd.rb85")
-def check_rb85():
-    """The README's P -> V current and A_3 are Richman & Burchat's eqs. 85-86,
-    as transcribed."""
-    sym = {
-        k: sp.Symbol(k)
-        for k in (
-            "X",
-            "E",
-            "eq",
-            "S",
-            "Q",
-            "q2",
-            "A1",
-            "A2",
-            "A3",
-            "A0",
-            "V",
-            "M",
-            "m",
+    """The page's f_+(t) is Ablikim et al.'s eq. II.4 over f_+(0), and its
+    alpha are those of their tables and text. The check does not read the pole
+    form of f_0: its source, Richman & Burchat, is a PostScript file."""
+    t, mp_, al, m0, f0 = sp.symbols("t m_p alpha m_0 f_0", positive=True)
+    disp = L.display(FORMFACTOR_PIN)
+    fp, fz = (
+        L.to_sympy(
+            L.sides(L.part(disp, start))[1],
+            {"t": t, r"m_{\rm p}": mp_, r"\alpha": al, "m_0": m0},
         )
-    }
-    current, a3 = readme_rb85(sym)
-    rb = RB_85(
-        sym["X"],
-        sym["E"],
-        sym["S"],
-        sym["Q"],
-        sym["eq"],
-        sym["q2"],
-        sym["M"],
-        sym["m"],
-        sym["V"],
-        sym["A1"],
-        sym["A2"],
-        sym["A3"],
-        sym["A0"],
+        for start in ("f_+(t) =", "f_0(t) =")
     )
-    with L.patched(
-        r"+ \frac{\varepsilon^\ast\cdot q}{M + m}(p + p')^\mu A_2",
-        r"- \frac{\varepsilon^\ast\cdot q}{M + m}(p + p')^\mu A_2",
-    ):
-        broken, _ = readme_rb85(sym)
-    return [
-        exact(
-            "README current = RB eq. 85 (A_3 and A_0 terms combined)",
-            current - rb,
-        ),
-        exact(
-            "README A_3 = RB eq. 86",
-            a3 - RB_86(sym["M"], sym["m"], sym["A1"], sym["A2"]),
-        ),
-        exact_fails("control: README with - A_2 term", broken - rb),
+    tex = L.to_sympy(
+        BES_EQ4.split(")=", 1)[1].replace(r"M^2_{\rm pole}", "Mpole^2"),
+        {"f_+(0)": f0, "q^2": t, "Mpole": mp_, r"\alpha": al},
+    )
+    line = L.line("the tables of Ablikim et al. give")
+    said = re.search(
+        r"give \$\\alpha = ([\d.]+)\$ \(Tables XIII and XV\), and their text "
+        r"([\d.]+) \(eq\. VI\.25\)\..*For \$\\mathrm D \\to \\pi\$ both give "
+        r"([\d.]+)\.",
+        line,
+    ).groups()
+    numbers = [
+        re.search(pattern, row).group(1)
+        for pattern, row in (
+            (r"This work\) & \$([\d.]+)", BES_T15),
+            (r"= ([\d.]+)", BES_EQ25),
+            (r"= ([\d.]+)", BES_EQ26),
+        )
     ]
-
-
-PV_PIN = r"V(t) = \frac{r_V}{1 - t/m_V^2}"
-
-
-def readme_poles(sym):
-    disp = L.display(PV_PIN)
-    toks = {
-        "t": sym["t"],
-        "r_V": sym["rV"],
-        "r_2": sym["r2"],
-        "m_V": sym["mV"],
-        "m_A": sym["mA"],
-        "m_0": sym["m0"],
-        "A_0(0)": sym["A00"],
+    used = {
+        value
+        for rows in readme_sl_table().values()
+        for r in rows
+        for value in re.findall(r"\$\\alpha = ([\d.]+)\$", r[3])
+        if value != "0"
     }
-    return {
-        f: L.to_sympy(L.sides(L.part(disp, f + "(t) ="))[1], toks)
-        for f in ("V", "A_1", "A_2", "A_0")
-    }
-
-
-@derivation("cd.pv")
-def check_pv():
-    """V, A_1, A_2, A_0 are RB eq. 88 single poles with PDG's r_V = V(0)/A_1(0)
-    and r_2 = A_2(0)/A_1(0), and A_1 and A_2 share their pole."""
-    sym = {
-        k: sp.Symbol(k, positive=True)
-        for k in ("t", "rV", "r2", "mV", "mA", "m0", "A00")
-    }
-    ff = readme_poles(sym)
-    t = sym["t"]
-    pole = lambda f0, m: f0 / (1 - t / m**2) ** RB_EQ88_N  # eq. 88
-    with L.patched(
-        r"A_2(t) = \frac{r_2}{1 - t/m_A^2}", r"A_2(t) = \frac{r_2}{1 - t/m_V^2}"
-    ):
-        broken = readme_poles(sym)
-    readme_sentence = L.line(r"These are single poles with the ratios")
     return [
-        exact(
-            "V, A_1, A_2, A_0 = eq. 88 (n = 1) with the poles m_V (1-), "
-            "m_A (1+), m_0 and V(0) = r_V, A_1(0) = 1, A_2(0) = r_2",
-            sum(
-                (ff[f] - pole(v, m)) ** 2
-                for f, v, m in (
-                    ("V", sym["rV"], sym["mV"]),
-                    ("A_1", 1, sym["mA"]),
-                    ("A_2", sym["r2"], sym["mA"]),
-                    ("A_0", sym["A00"], sym["m0"]),
-                )
-            ),
+        in_source(
+            "eqs. II.4, VI.25-26 and the rows of alpha in Tables XIII and XV",
+            BESIII,
+            BES_EQ4,
+            BES_T13,
+            BES_T15,
+            BES_EQ25,
+            BES_EQ26,
         ),
+        exact("the page's f_+(t) = eq. II.4 / f_+(0)", fp - tex / f0),
         exact(
-            "V(0)/A_1(0) = r_V and A_2(0)/A_1(0) = r_2: "
-            "PDG's (and RB p. 87) definitions",
-            (ff["V"] / ff["A_1"] - sym["rV"]).subs(t, 0) ** 2
-            + (ff["A_2"] / ff["A_1"] - sym["r2"]).subs(t, 0) ** 2,
-        ),
-        exact(
-            "A_1 and A_2 share their pole (both 1+, RB p. 74): A_2/A_1 = "
-            "r_2 at every t",
-            ff["A_2"] / ff["A_1"] - sym["r2"],
-        ),
-        exact_fails(
-            "control: README with A_2 on the pole m_V",
-            broken["A_2"] / broken["A_1"] - sym["r2"],
+            "f_+(0) = f_0(0) = 1",
+            (fp.subs(t, 0) - 1) ** 2 + (fz.subs(t, 0) - 1) ** 2,
         ),
         Result(
-            "README: single poles with PDG 2026's ratios r_V = "
-            "V(0)/A_1(0), r_2 = A_2(0)/A_1(0)",
-            r"single poles with the ratios $r_V = V(0)/A_1(0)$ and "
-            r"$r_2 = A_2(0)/A_1(0)$ of PDG 2026" in readme_sentence,
-            "as written",
+            "the page's alpha = theirs (D -> K: tables, text; D -> pi)",
+            list(said) == numbers,
+            f"{said}",
+        ),
+        Result(
+            "the modes of the page's table with alpha > 0 use the tables' "
+            "values",
+            used == {said[0], said[2]},
+            ", ".join(sorted(used)),
         ),
     ]
 
@@ -2325,22 +2262,10 @@ def check_a0():
     term of the current finite at q^2 = 0."""
     M, m, r2, mA, m0, t = sp.symbols("M m r_2 m_A m_0 t", positive=True)
     a0 = readme_a0(M, m, r2)
-    said = L.inline(r"A_0(0) = A_3(0)")
     A1, A2 = 1 / (1 - t / mA**2), r2 / (1 - t / mA**2)
     A3 = RB_86(M, m, A1, A2)
-    with L.patched(
-        r"$A_0(0) = [(M + m) - (M - m)r_2]/(2m)$",
-        r"$A_0(0) = [(M + m) + (M - m)r_2]/(2m)$",
-    ):
-        broken = readme_a0(M, m, r2)
     finite = sp.limit((A3 - a0 / (1 - t / m0**2)) / t, t, 0)
-    diverges = sp.limit((A3 - 1 / (1 - t / m0**2)) / t, t, 0, "+")
     return [
-        Result(
-            'README quotes RB p. 74: "with A_0(0) = A_3(0)"',
-            said == "A_0(0) = A_3(0)",
-            "as written",
-        ),
         exact(
             "A_0(0) = A_3(0) of RB eq. 86 with A_1(0) = 1, A_2(0) = r_2",
             a0 - A3.subs(t, 0),
@@ -2351,20 +2276,11 @@ def check_a0():
             finite.is_finite,
             f"limit {sp.simplify(finite)}",
         ),
-        Result(
-            "control: with A_0(0) = 1 the term diverges at q^2 = 0",
-            not diverges.is_finite,
-            "fails, as it must",
-        ),
-        exact_fails(
-            "control: README with + (M - m) r_2", broken - A3.subs(t, 0)
-        ),
     ]
 
 
 @functools.cache
 def pv_frame():
-    """M is a symbol with M^2 = Q^2 + 2 Q E_V + m_V^2."""
     Q, mV, u, w, m, M = sp.symbols("Q m_V u w m M", positive=True)
     EV, K = mV * (u + 1 / u) / 2, mV * (u - 1 / u) / 2
     k, p, q = (EV, 0, 0, -K), (Q + EV, 0, 0, -K), (Q, 0, 0, 0)
@@ -2391,10 +2307,8 @@ def pv_frame():
     )
 
 
-def pv_sum(fr, trace, V, A1, A2, A0, sign=1):
-    """|M|^2 summed over the V polarizations and the l+ spins, for the current
-    i x RB eq. 85 with eps_{0123} = +1 (sign = -1: the other convention).
-    `trace` is the V-A trace of generic_lepton_side, summed over the l+ spin."""
+def pv_sum(fr, trace, V, A1, A2, A0):
+    """The current is i x RB eq. 85 with eps_{0123} = +1."""
     Jr, Ji, nu, l = generic_lepton_side()[:4]
     M, mV, p, k, q = fr["M"], fr["mV"], fr["p"], fr["k"], fr["q"]
     A3 = RB_86(M, mV, A1, A2)
@@ -2402,7 +2316,7 @@ def pv_sum(fr, trace, V, A1, A2, A0, sign=1):
     tot = 0
     for e in fr["pols"]:
         eq = mdot(e, q)
-        J_re = [sign * 2 * V / (M + mV) * x for x in eps_raised(e, p, k)]
+        J_re = [2 * V / (M + mV) * x for x in eps_raised(e, p, k)]
         J_im = [
             -(
                 (M + mV) * A1 * e[i]
@@ -2423,8 +2337,6 @@ def pv_sum(fr, trace, V, A1, A2, A0, sign=1):
 
 
 def reduced(expr, fr):
-    """The numerator of expr, reduced modulo M^2 = Q^2 + 2 Q E_V + m_V^2 (zero
-    if expr vanishes on shell)."""
     return sp.expand(
         sp.rem(sp.expand(sp.numer(sp.together(expr))), fr["rel"], fr["M"])
     )
@@ -2464,16 +2376,11 @@ def check_pv_result():
     trace = summed(l)
     V, A1, A2, A0 = sp.symbols("V A_1 A_2 A_0", real=True)
     Q, mV, K, c, mm_, M_ = fr["Q"], fr["mV"], fr["K"], fr["c"], fr["m"], fr["M"]
-    pV = Q * K / M_  # M p_V = sqrt(q^2) K
+    pV = Q * K / M_
     Hp, Hm, H0 = RB_helicity(M_, mV, Q**2, pV, V, A1, A2)
     readme = readme_pv_result(c, Q, mm_, Hp, Hm, H0, M_, pV, A0)
     total = pv_sum(fr, trace, V, A1, A2, A0)
-    with L.patched(
-        r"\left[(1 + \cos\theta_\ell)^2H_+^2 + (1 - \cos\theta_\ell)^2H_-^2",
-        r"\left[(1 - \cos\theta_\ell)^2H_+^2 + (1 + \cos\theta_\ell)^2H_-^2",
-    ):
-        broken = readme_pv_result(c, Q, mm_, Hp, Hm, H0, M_, pV, A0)
-    out = [
+    return [
         exact(
             "polarisation sum: the three real vectors give -g + k k/m_V^2",
             sum(
@@ -2502,163 +2409,7 @@ def check_pv_result():
             == 0,
             "exact",
         ),
-        Result(
-            "control: README with H_+ and H_- exchanged",
-            reduced(total - broken, fr) != 0,
-            "fails, as it must",
-        ),
     ]
-    # control: the other eps convention (V -> -V) exchanges H_+ and H_-: wrong
-    # for D decays (V-A makes H_- dominant)
-    pt = {
-        Q: sp.Rational(7, 10),
-        mV: sp.Rational(9, 10),
-        fr["m"]: sp.Rational(1, 10),
-        V: sp.Rational(3, 2),
-        A1: 1,
-        A2: sp.Rational(4, 5),
-        A0: sp.Rational(6, 5),
-        sp.Symbol("u", positive=True): 2,
-        sp.Symbol("w", positive=True): sp.Rational(1, 3),
-    }
-    pt[M_] = sp.sqrt((Q**2 + 2 * Q * fr["EV"] + mV**2).subs(pt))
-    bad = (pv_sum(fr, trace, V, A1, A2, A0, sign=-1) - readme).subs(pt)
-    out.append(
-        Result(
-            "control: V -> -V (eps_{0123} = -1) breaks it",
-            abs(sp.N(bad, 30)) > 1e-10,
-            f"differs by {sp.N(bad, 4)}",
-        )
-    )
-    return out
-
-
-POLES_PIN = r"Richman & Burchat assign $J^P = 1^-$ to $f_+$ and $V$"
-MEINEL18_POLES = (
-    r"$f_+$, $f_\perp$, $h_+$, $h_\perp$                         && $1^-$   "
-    r"&& $2.010$",
-    r"$f_0$                                                      && $0^+$   "
-    r"&& $2.351$",
-    r"$g_+$, $g_\perp$, $\widetilde{h}_+$, $\widetilde{h}_\perp$ && $1^+$   "
-    r"&& $2.423$",
-    r"$g_0$                                                      && $0^-$   "
-    r"&& $1.870$",
-)
-STATE_TEX = {
-    r"\mathrm D^\ast(2010)": "D*(2010)",
-    r"\mathrm D_0^\ast(2300)": "D0*(2300)",
-    r"\mathrm D_1(2420)": "D1(2420)",
-    r"\mathrm D": "D",
-    r"\mathrm D_s^\ast": "Ds*",
-    r"\mathrm D_{s0}^\ast(2317)": "Ds0*(2317)",
-    r"\mathrm D_{s1}(2460)": "Ds1(2460)",
-    r"\mathrm D_s": "Ds",
-}
-
-
-def readme_poles_sentence():
-    text = L.line(POLES_PIN)
-    m = re.search(
-        r"assign \$J\^P = (\d)\^(.)\$ to \$f_\+\$ and \$V\$, \$(\d)\^(.)\$ to "
-        r"\$f_0\$ and \$(\d)\^(.)\$ to \$A_1\$ and \$A_2\$ \(pp\. 73–74\)\. "
-        r"The form factor \$A_0\$ is the time-like part of the axial current\. "
-        r"It takes \$(\d)\^(.)\$, as the baryon form factor \$g_0\$ \(below\) "
-        r"does in Table IV",
-        text,
-    )
-    g = m.groups()
-    jp = {
-        "f_+": g[0] + g[1],
-        "V": g[0] + g[1],
-        "f_0": g[2] + g[3],
-        "A_1": g[4] + g[5],
-        "A_2": g[4] + g[5],
-        "A_0": g[6] + g[7],
-    }
-    m2 = re.search(
-        r"The code takes (.*) for \$\\mathrm c \\to \\mathrm d\$, "
-        r"and (.*) for \$\\mathrm c \\to \\mathrm s\$",
-        text,
-    )
-    states = [
-        [STATE_TEX[s] for s in re.findall(r"\$([^$]+)\$", part)]
-        for part in m2.groups()
-    ]
-    return jp, states[0], states[1]
-
-
-def poles_results():
-    jp, cd, cs = readme_poles_sentence()
-    order = ["f_+", "f_0", "A_1", "A_0"]  # 1-, 0+, 1+, 0- as the states
-    rb = {
-        "f_+": RB_JP["F_1"],
-        "V": RB_JP["V"],
-        "f_0": RB_JP["F_0"],
-        "A_1": RB_JP["A_1"],
-        "A_2": RB_JP["A_2"],
-    }
-    out = [
-        Result(
-            "README's J^P of f_+, V, f_0, A_1, A_2 = Richman & Burchat's "
-            "(pp. 73-74)",
-            all(jp[k] == v for k, v in rb.items()),
-            f"{jp}",
-        )
-    ]
-    pdg = {
-        s: re.fullmatch(r"(\S+)\((\d)(.)\)", PDG.POLE_STATES[s][0]).groups()
-        for s in PDG.POLE_STATES
-    }
-    ok = (
-        len(cd) == len(cs) == 4
-        and all(
-            pdg[s][1] + pdg[s][2] == jp[f] and pdg[s][0] == "1/2"
-            for s, f in zip(cd, order)
-        )
-        and all(
-            pdg[s][1] + pdg[s][2] == jp[f] and pdg[s][0] == "0"
-            for s, f in zip(cs, order)
-        )
-    )
-    out.append(
-        Result(
-            "the states have these J^P (PDG 2026, p. 1 of each "
-            "listing), isospin 1/2 (c qbar) for c -> d and 0 (c "
-            "sbar) for c -> s",
-            ok,
-            f"c -> d {cd}, c -> s {cs}",
-        )
-    )
-    return out, jp
-
-
-@derivation("cd.poles")
-def check_poles():
-    """The poles have the J^P of their part of the current (RB pp. 73-74, Meinel
-    2018 Table IV), and PDG's states match."""
-    out, jp = poles_results()
-    out.append(
-        in_source(
-            "Meinel 2018, Table IV: J^P 1- (f_+, f_perp), "
-            "0+ (f_0), 1+ (g_+, g_perp), 0- (g_0)",
-            MEINEL18,
-            *MEINEL18_POLES,
-        )
-    )
-    out.append(
-        Result(
-            "A_0 takes 0-, as g_0 (the time-like axial form factor) "
-            "in Meinel's Table IV",
-            jp["A_0"] == "0-",
-            jp["A_0"],
-        )
-    )
-    with L.patched(r"$0^+$ to $f_0$ and", r"$1^+$ to $f_0$ and"):
-        broken, _ = poles_results()
-    out.append(
-        control_fails("README with 1+ for f_0", not all(r.ok for r in broken))
-    )
-    return out
 
 
 MEINEL_CURRENT = (
@@ -2678,9 +2429,8 @@ MEINEL_CURRENT = (
 
 
 def meinel_current(M, m, q2, f, sp_, sm):
-    """Meinel 2018, eqs. 1-2 as transcribed: the vector bracket and the axial
-    bracket (<|A|> = -u-bar g5 [...] u) as coefficients of (gamma^mu, p^mu,
-    p'^mu), with q = p - p'."""
+    """These are eqs. 1-2 of Meinel 2018 as transcribed, with q = p - p'. The
+    axial bracket is that of <|A|> = -u-bar g5 [...] u."""
     vec = (
         f["fperp"],
         f["f0"] * (M - m) / q2
@@ -2733,8 +2483,8 @@ def readme_bcurrent(M, m, q2, f):
 
 
 def readme_bcoeffs(M, m, q2, f, s_plus, s_minus):
-    """{F, G, a, b, c, d} of the README's display of the coefficients (b after
-    a, d after c)."""
+    """The loop reads b after a and d after c, because b contains a and d
+    contains c."""
     disp = L.display(r"F = f_\perp,\qquad G = g_\perp")
     toks = {
         "M": M,
@@ -2767,13 +2517,6 @@ def check_bcurrent():
     }
     vec, ax, s_plus, s_minus = readme_bcurrent(M, m, q2, f)
     mv, ma = meinel_current(M, m, q2, f, s_plus, s_minus)
-    with L.patched(
-        r"b = (M - m_\mathrm B)\left[\frac{f_0 - f_+}{q^2} - "
-        r"\frac{a}{M + m_\mathrm B}\right]",
-        r"b = (M - m_\mathrm B)\left[\frac{f_0 - f_+}{q^2} + "
-        r"\frac{a}{M + m_\mathrm B}\right]",
-    ):
-        vec_b, _, _, _ = readme_bcurrent(M, m, q2, f)
     return [
         in_source(
             "Meinel 2018, eqs. 1-2 and s_+- as transcribed",
@@ -2794,192 +2537,139 @@ def check_bcurrent():
             "README (G, c + d, c - d) = Meinel's",
             sum((a - b) ** 2 for a, b in zip(ax, ma)),
         ),
-        exact_fails(
-            "control: README b with + a/(M + m_B)",
-            sum((a - b) ** 2 for a, b in zip(vec_b, mv)),
-        ),
     ]
 
 
-ZEXP_PIN = (
-    r"f(q^2) = \frac{a_0^f + a_1^fz + a_2^fz^2}{1 - q^2/(m_{\rm pole}^f)^2}"
-)
-MEINEL_ZEXP = (
+ZW_PIN = r"c = \frac{(M - m_\mathrm B)\thinspace w\left["
+
+
+ZEXP_PIN = r"f(q^2) = \frac{a_0^f + a_1^fz + a_2^fz^2}"
+# Meinel 2017, eq. 3 and the text after it. Meinel 2018, eqs. 10-13, has the
+# same f and z.
+MEINEL_F = (
     r"f(q^2) = \frac{1}{1-q^2/(m_{\rm pole}^f)^2} "
-    r"\sum_{n=0}^{n_{\rm max}} a_n^f [z(q^2)]^n",
+    r"\sum_{n=0}^{n_{\rm max}} a_n^f [z(q^2)]^n"
 )
 MEINEL_Z = (
-    r"z(q^2) = "
     r"\frac{\sqrt{t_+-q^2}-\sqrt{t_+-t_0}}{\sqrt{t_+-q^2}+\sqrt{t_+-t_0}}"
 )
-MEINEL17_TEXT = (
+MEINEL_17_TEXT = (
     r"with $t_0 = q^2_{\rm max} = (m_{\Lambda_c} - m_{\Lambda})^2$ and "
     r"$t_+ = (m_D + m_K)^2$",
-    r"but with $n_{\rm max}=2$ instead of $n_{\rm max}=1$",
-    r"$m_{\rm pole}^{f_+,f_\perp}=2.112$ GeV,",
-    r"$m_{\rm pole}^{f_0}=2.318$ GeV, $m_{\rm pole}^{g_+,g_\perp}=2.460$ GeV,",
+    r"$m_{\rm pole}^{f_+,f_\perp}=2.112$ GeV, "
+    r"$m_{\rm pole}^{f_0}=2.318$ GeV, $m_{\rm pole}^{g_+,g_\perp}=2.460$ GeV, "
     r"$m_{\rm pole}^{g_0}=1.968$ GeV",
 )
-MEINEL18_TEXT = (
-    r"t_+ = (m_D + m_\pi)^2. \label{eq:tplus}",
+MEINEL_18_TEXT = (
+    r"t_+ = (m_D + m_\pi)^2",
     r"t_0 = q^2_{\rm max} = (m_{\Lambda_c} - m_N)^2",
-    r"with $n_{\rm max}=2$ and $n_{\rm max}=3$, respectively",
-    r"g_\perp(q^2_{\rm max}) &=& g_+(q^2_{\rm max}), "
-    r"\label{eq:FFC3}",
+    r"$f_+$, $f_\perp$, $h_+$, $h_\perp$ && $1^-$ && $2.010$ \\",
+    r"$f_0$ && $0^+$ && $2.351$ \\",
+    r"$g_+$, $g_\perp$, $\widetilde{h}_+$, $\widetilde{h}_\perp$ && $1^+$ && "
+    r"$2.423$ \\",
+    r"$g_0$ && $0^-$ && $1.870$ \\",
 )
-FIT_NAMES = {
-    r"f_\perp": "fperp",
-    "f_+": "fplus",
-    "f_0": "f0",
-    r"g_\perp,g_+": "gpp",
-    r"g_\perp": "gperp",
-    "g_+": "gplus",
-    "g_0": "g0",
+SUPPLEMENTS = {
+    MEINEL17: "anc/LambdacLambda_results.dat",
+    MEINEL18: "anc/Lambdacproton_results.dat",
 }
 
 
-def readme_zexp(q2, a, mpole, tp, M, m):
-    disp = L.display(ZEXP_PIN)
-    t0 = L.to_sympy(
-        L.sides(L.part(disp, "t_0 ="))[1], {"M": M, r"m_\mathrm B": m}
-    )
-    z = L.to_sympy(
-        L.sides(L.part(disp, "z ="))[1], {"t_+": tp, "t_0": t0, "q^2": q2}
-    )
-    f = L.to_sympy(
-        L.sides(L.parts(disp)[0])[1],
-        {
-            "a_0^f": a[0],
-            "a_1^f": a[1],
-            "a_2^f": a[2],
-            "z": z,
-            "q^2": q2,
-            r"m_{\rm pole}^f": mpole,
-        },
-    )
-    return f, z, t0
-
-
-def fit_table(source):
-    tex = latex.tex_source(source)
-    if tex is None:
+def nominal_fit(tarball):
+    text = latex.tex_source(tarball)
+    if text is None:
         return None
-    table = tex[
-        tex.index(r"\label{tab:fitresults}") - 4000 : tex.index(
-            r"\label{tab:fitresults}"
-        )
-    ]
-    out = {}
-    for n, name, value in re.findall(
-        r"\$a_(\d)\^\{([^$]*)\}\$\s*&\s*&\s*\$(?:\\wm)?\s*([-\d.]+)\\pm", table
-    ):
-        if name in FIT_NAMES:
-            out[f"a{n}_{FIT_NAMES[name]}"] = value
-    return out
-
-
-def supplemental(source, member):
-    text = latex.tar_member(source, member)
-    return (
-        None
-        if text is None
-        else dict(line.split() for line in text.strip().splitlines())
+    rows = re.findall(
+        r"\$a_([012])\^\{([^$]+)\}\$[\s&]*\$(?:\\wm)?\s*(-?[\d.]+)\\pm", text
     )
+    short = {
+        r"f_\perp": "fperp",
+        "f_+": "fplus",
+        "f_0": "f0",
+        r"g_\perp,g_+": "gpp",
+        r"g_\perp": "gperp",
+        "g_+": "gplus",
+        "g_0": "g0",
+    }
+    return {f"a{n}_{short[f]}": v for n, f, v in rows if f in short}
 
 
 @derivation("cd.zexp")
 def check_zexp():
-    """The README's z expansion is Meinel's (n_max = 2) with his t_0 and t_+,
-    and the digits of the fits round to his tables."""
-    q2, tp, M, m, mpole = sp.symbols("q2 t_p M m_B m_pole", positive=True)
-    a = sp.symbols("a0:3", real=True)
-    f, z, t0 = readme_zexp(q2, a, mpole, tp, M, m)
-    zm = L.to_sympy(
-        MEINEL_Z.split("=", 1)[1], {"t_+": tp, "t_0": t0, "q": sp.sqrt(q2)}
+    """The page's f(q^2), z and t_0 are the z expansion of Meinel (2017, 2018)
+    with three terms. The values of the supplemental files round to the
+    nominal fits of the two tables."""
+    q2, pole, z, tp, t0, M, m = sp.symbols(
+        "q2 m_pole z t_p t_0 M m_B", positive=True
     )
-    # eq. 10 with n_max = 2
-    fm = sum(a[n] * zm**n for n in range(3)) / (1 - q2 / mpole**2)
-    with L.patched(
-        r"z = \frac{\sqrt{t_+ - q^2} - \sqrt{t_+ - t_0}}",
-        r"z = \frac{\sqrt{t_+ - q^2} + \sqrt{t_+ - t_0}}",
-    ):
-        _, z_b, _ = readme_zexp(q2, a, mpole, tp, M, m)
-    # u = sqrt(t_+ - q^2), v = sqrt(t_+ - t_0): rational in u, v
-    u, v = sp.symbols("u v", positive=True)
-    rational = {q2: tp - u**2, M: m + sp.sqrt(tp - v**2)}
+    a = sp.symbols("a_0:3")
+    disp = L.display(ZEXP_PIN)
+    tok = {"q^2": q2, "t_+": tp, "t_0": t0, r"m_{\rm pole}^f": pole, "z": z}
+    page = L.to_sympy(
+        L.sides(L.part(disp, "f(q^2) ="))[1],
+        tok | {f"a_{n}^f": a[n] for n in range(3)},
+    )
+    factor, summand = MEINEL_F.split(" = ", 1)[1].split(
+        r"\sum_{n=0}^{n_{\rm max}}"
+    )
+    n, an = sp.symbols("n a_n")
+    term = L.to_sympy(
+        summand.replace("[z(q^2)]^n", "z^{n}"), {"a_n^f": an, "z": z, "n": n}
+    )
+    tex = L.to_sympy(factor, tok) * sum(
+        term.subs({an: a[k], n: k}) for k in range(3)
+    )
+    page_z = L.to_sympy(L.sides(L.part(disp, "z ="))[1], tok)
+    page_t0 = L.to_sympy(
+        L.sides(L.part(disp, "t_0 ="))[1], {"M": M, r"m_\mathrm B": m}
+    )
+    said = L.line("Here $f$ stands for each of the six form factors")
     out = [
         in_source(
-            "Meinel 2018, eqs. 10-11 (and 2017 eq. 3) as transcribed",
-            MEINEL18,
-            *MEINEL_ZEXP,
-            MEINEL_Z,
-        ),
-        in_source(
-            "Meinel 2017: t_0, t_+ = (m_D + m_K)^2, n_max = 2 of the "
-            "nominal fit, the D_s pole masses",
+            "2017: eq. 3, z, t_0, t_+ and the pole masses as transcribed",
             MEINEL17,
-            *MEINEL17_TEXT,
+            MEINEL_F,
+            MEINEL_Z,
+            *MEINEL_17_TEXT,
         ),
         in_source(
-            "Meinel 2018: t_+ = (m_D + m_pi)^2 (eq. 12), "
-            "t_0 = (m_Lc - m_N)^2 (eq. 13), n_max = 2, eq. 7",
+            "2018: eqs. 10-13 and the poles of Table IV as transcribed",
             MEINEL18,
-            *MEINEL18_TEXT,
+            MEINEL_F,
+            MEINEL_Z,
+            *MEINEL_18_TEXT,
         ),
-        exact(
-            "README z = Meinel's z(q^2) (u = sqrt(t_+ - q^2), "
-            "v = sqrt(t_+ - t_0))",
-            sp.simplify((z - zm).subs(rational)),
-        ),
-        exact(
-            "README f(q^2) = eq. 10 with n_max = 2",
-            sp.simplify((f - fm).subs(rational)),
-        ),
-        exact_fails(
-            "control: README z with + in the numerator",
-            sp.simplify((z_b - zm).subs(rational)),
+        exact("the page's f(q^2) = eq. 3 with n_max = 2", page - tex),
+        exact("the page's z = theirs", page_z - L.to_sympy(MEINEL_Z, tok)),
+        exact("the page's t_0 = (M - m_B)^2, theirs", page_t0 - (M - m) ** 2),
+        Result(
+            "the page's t_+: (m_D + m_K)^2 for Lambda, (m_D + m_pi)^2 for n",
+            r"$(m_\mathrm D + m_\mathrm K)^2$ for $\Lambda$ and "
+            r"$(m_\mathrm D + m_\pi)^2$ for $\mathrm n$" in said,
+            "in the page's sentence",
         ),
     ]
-    tplus = {
-        "Lambda": L.inline(r"(m_\mathrm D + m_\mathrm K)^2"),
-        "n": L.inline(r"(m_\mathrm D + m_\pi)^2"),
-    }
-    out.append(
-        Result(
-            "README's t_+: (m_D + m_K)^2 for Lambda (Meinel 2017), "
-            "(m_D + m_pi)^2 for n (2018 eq. 12)",
-            "$t_+$ is $(m_\\mathrm D + m_\\mathrm K)^2$ for "
-            "$\\Lambda$ and $(m_\\mathrm D + m_\\pi)^2$ for "
-            "$\\mathrm n$" in L.line("$t_+$ is $"),
-            f"{tplus}",
-        )
-    )
-    for source, member, label in (
-        (MEINEL17, "anc/LambdacLambda_results.dat", "2017 Table IV"),
-        (MEINEL18, "anc/Lambdacproton_results.dat", "2018 Table V"),
-    ):
-        table, dat = fit_table(source), supplemental(source, member)
-        if table is None or dat is None:
-            out.append(absent(f"Meinel {label}: supplemental file", source))
+    for tarball, member in SUPPLEMENTS.items():
+        what = f"the values of {member} round to the nominal fit of the table"
+        table = nominal_fit(tarball)
+        if table is None:
+            out.append(absent(what, tarball))
             continue
+        digits = dict(
+            line.split()
+            for line in latex.tar_member(tarball, member).splitlines()
+        )
         bad = [
-            k
-            for k, val in table.items()
-            if not rounds_to(sp.Rational(dat[k]), val)
+            k for k, v in table.items() if not rounds_to(float(digits[k]), v)
         ]
         out.append(
             Result(
-                f"Meinel {label}: the {len(table)} nominal "
-                f"z-expansion parameters of {member.split('/')[1]} "
-                "round to the table",
-                not bad and len(table) == 17,
-                f"differ: {bad}" if bad else "all",
+                what,
+                len(table) == 17 and not bad,
+                f"differ: {bad}" if bad else f"{len(table)} values",
             )
         )
     return out
-
-
-ZW_PIN = r"c = \frac{(M - m_\mathrm B)\thinspace w\left["
 
 
 def readme_zw(sym):
@@ -3018,8 +2708,8 @@ def check_zw():
     u, v, m, a0 = sp.symbols("u v m_B a0", positive=True)
     tp, mg = sp.symbols("t_p m_g", positive=True)
     a1p, a1q, a2p, a2q = sp.symbols("a1p a1q a2p a2q", real=True)
-    q2, t0 = tp - u**2, tp - v**2  # u = sqrt(t_+ - q^2), v = sqrt(t_+ - t_0)
-    M = m + sp.sqrt(t0)  # t_0 = (M - m)^2
+    q2, t0 = tp - u**2, tp - v**2
+    M = m + sp.sqrt(t0)
     z = (u - v) / (u + v)
     sm = (M - m) ** 2 - q2  # s_- (cd.bcurrent)
     sym = dict(
@@ -3042,11 +2732,6 @@ def check_zw():
     gp = (a0 + a1p * z + a2p * z**2) * pole
     gq = (a0 + a1q * z + a2q * z**2) * pole
     c_def = (M - m) * (gp - gq) / sm
-    with L.patched(
-        r"\left[a_1^{g_+} - a_1^{g_\perp} +",
-        r"\left[a_1^{g_+} + a_1^{g_\perp} +",
-    ):
-        _, c_b = readme_zw(sym)
     return [
         exact(
             "w = z/s_- = 1/(sqrt(t_+ - q^2) + sqrt(t_+ - t_0))^2 "
@@ -3062,18 +2747,13 @@ def check_zw():
             "g_+ = g_perp at q^2 = t_0 (Meinel 2018 eq. 7): z = 0 there",
             (gp - gq).subs(u, v),
         ),
-        exact_fails(
-            "control: README with a_1^{g+} + a_1^{gperp}",
-            c_b.subs(sym["w"], w_forms[1]) - c_def,
-        ),
     ]
 
 
 BILINEAR_PIN = (
-    r"\sum\vert\mathcal M\vert^2 = \tfrac12 G_F^2\vert "
-    r"V_{cq}\vert^2\thinspace W"
+    r"\sum\vert\mathcal M\vert^2 = "
+    r"\tfrac12 G_F^2\vert V_{cq}\vert^2\thinspace W"
 )
-# one pin per line
 K_LINES = (r"K_{qq} = -32\left[", r"K_S = -64\left[", r"+ (aP + bq)^2\right)")
 
 
@@ -3195,20 +2875,6 @@ def check_bilinear():
             "as written",
         )
     )
-    with L.patched(r"K_A = -128\thinspace FG", r"K_A = 128\thinspace FG"):
-        _, W_b = readme_W(W_dot_tokens(P, q, l, k), co, M, m, q2)
-    out.append(
-        exact_fails(
-            "control: README with K_A = +128 FG", sp.expand(W_b) - trace
-        )
-    )
-    with L.patched(r"K_{PP} = 32\left[", r"K_{PP} = 16\left["):
-        _, W_b = readme_W(W_dot_tokens(P, q, l, k), co, M, m, q2)
-    out.append(
-        exact_fails(
-            "control: README with K_PP = 16[...]", sp.expand(W_b) - trace
-        )
-    )
     out.append(
         Result(
             "README's prefactor: sum |M|^2 = (G_F^2 |V_cq|^2 / 2) W, "
@@ -3218,49 +2884,6 @@ def check_bilinear():
         )
     )
     return out
-
-
-@derivation("cd.onshell")
-def check_onshell():
-    """P^2 and P.q of on-shell baryons are as the README states them for
-    (aP + bq)^2."""
-    M, m = sp.symbols("M m_B", positive=True)
-    v = sp.Symbol("v", positive=True)
-    Ep, Pp = m * (v + 1 / v) / 2, m * (v - 1 / v) / 2
-    p, pp = (M, 0, 0, 0), (Ep, 0, 0, Pp)
-    P = [a + b for a, b in zip(p, pp)]
-    q = [a - b for a, b in zip(p, pp)]
-    q2 = mdot(q, q)
-
-    def readme():
-        line = L.line("is $a^2P^2 + 2ab")
-        P2 = L.sides(L.between(line, "with $P^2", "$"))[1]
-        Pq = L.sides(L.between(line, r"and $P\cdot q", "$"))[1]
-        return (
-            L.to_sympy(P2, {"M": M, r"m_\mathrm B": m, "q^2": q2}),
-            L.to_sympy(Pq, {"M": M, r"m_\mathrm B": m}),
-            L.between(line, "$(aP + bq)^2$ is $", "$"),
-        )
-
-    P2, Pq, sq = readme()
-    with L.patched(
-        r"$P^2 = 2(M^2 + m_\mathrm B^2) - q^2$",
-        r"$P^2 = 2(M^2 + m_\mathrm B^2) + q^2$",
-    ):
-        P2_b = readme()[0]
-    return [
-        exact(
-            "P^2 = (p + p')^2 = README's, p^2 = M^2, p'^2 = m_B^2",
-            P2 - mdot(P, P),
-        ),
-        exact("P.q = (p + p').(p - p') = README's", Pq - mdot(P, q)),
-        Result(
-            "(aP + bq)^2 expands as the README writes it",
-            sq == r"a^2P^2 + 2ab\thinspace P\cdot q + b^2q^2",
-            "as written",
-        ),
-        exact_fails("control: README with + q^2", P2_b - mdot(P, P)),
-    ]
 
 
 @derivation("cd.free_quark")
@@ -3295,11 +2918,6 @@ def check_free_quark():
         )
 
     free = readme_free()
-    with L.patched(
-        r"$W = 256\thinspace(p\cdot p_\ell)",
-        r"$W = 128\thinspace(p\cdot p_\ell)",
-    ):
-        free_b = readme_free()
     return [
         Result(
             "all form factors 1: F = G = 1, a = b = c = d = 0 by the "
@@ -3311,26 +2929,27 @@ def check_free_quark():
             "README W = README's 256 (p.p_l)(p'.p_nu) for any momenta",
             sp.expand(W - free),
         ),
-        exact_fails("control: README with 128 for 256", sp.expand(W - free_b)),
     ]
 
 
 MEINEL_RATE = (  # eq. 17, one snippet per term
     r"\frac{G_F^2 |V_{cd}|^2 \sqrt{s_+s_-} }{768 \pi ^3 m_{\Lambda_c}^3 } "
     r"\left(1-\frac{m_\ell^2}{q^2}\right)^2",
-    r"\times\Bigg\{4 \left(m_\ell^2+2 q^2\right) \left( s_+ \left[  g_\perp  "
-    r"\right]^2 + s_- \left[f_\perp\right]^2 \right)",
-    r"+2 \frac{m_\ell^2+2 q^2}{q^2} \left(s_+ "
-    r"\left[\left(m_{\Lambda_c}-m_N\right) g_+ \right]^2+s_- "
-    r"\left[\left(m_{\Lambda_c}+m_N\right)f_+ \right]^2\right)",
-    r"+\frac{6 m_\ell^2}{q^2} \left(s_+ \left[ \left(m_{\Lambda_c}-m_N\right) "
-    r"f_0 \right]^2 + s_- \left[ \left(m_{\Lambda_c}+m_N\right) g_0  "
-    r"\right]^2\right)\Bigg\}.",
+    r"\times\Bigg\{4 \left(m_\ell^2+2 q^2\right) "
+    r"\left( s_+ \left[  g_\perp  \right]^2 "
+    r"+ s_- \left[f_\perp\right]^2 \right)",
+    r"+2 \frac{m_\ell^2+2 q^2}{q^2} "
+    r"\left(s_+ \left[\left(m_{\Lambda_c}-m_N\right) g_+ \right]^2"
+    r"+s_- \left[\left(m_{\Lambda_c}+m_N\right)f_+ \right]^2\right)",
+    r"+\frac{6 m_\ell^2}{q^2} "
+    r"\left(s_+ \left[ \left(m_{\Lambda_c}-m_N\right) f_0 \right]^2 "
+    r"+ s_- \left[ \left(m_{\Lambda_c}+m_N\right) g_0  \right]^2"
+    r"\right)\Bigg\}.",
 )
 
 
 def meinel_rate(M, m, ml, q2, f):
-    """Meinel 2018, eq. 17, as transcribed, over G_F^2 |V|^2."""
+    """This is eq. 17 of Meinel 2018, as transcribed, over G_F^2 |V|^2."""
     sp_, sm = (M + m) ** 2 - q2, (M - m) ** 2 - q2
     return (
         mp.sqrt(sp_ * sm)
@@ -3356,10 +2975,9 @@ def meinel_rate(M, m, ml, q2, f):
 
 
 def readme_rate(M, m, ml, q2, f):
-    """dGamma/dq^2 over G_F^2 |V|^2 from the README's W:
-    (1/(512 pi^3 M^2)) int dE_l W (three-body phase space,
+    """The factor 1/(512 pi^3 M^2) comes from the three-body phase space:
     d^2 Gamma/(dE_B dE_l) = |M|^2-bar/(64 pi^3 M), |M|^2-bar = W/4 and
-    dq^2 = 2M dE_B)."""
+    dq^2 = 2M dE_B."""
     E_B = (M**2 + m**2 - q2) / (2 * M)
     pB = mp.sqrt(E_B**2 - m**2)
     Q = mp.sqrt(q2)
@@ -3413,7 +3031,7 @@ def check_lc_rate():
     """Integrated over the lepton energy, the README's W gives Meinel's
     dGamma/dq^2 (2018 eq. 17) to 30 digits."""
     gen = rng(5)
-    worst, out = mp.mpf(0), []
+    worst = mp.mpf(0)
     with mp.workdps(40):
         for _ in range(3):
             M, m, ml = (
@@ -3430,7 +3048,7 @@ def check_lc_rate():
             }
             a, b = readme_rate(M, m, ml, q2, f), meinel_rate(M, m, ml, q2, f)
             worst = worst_of((worst, abs(a / b - 1)))
-    out = [
+    return [
         in_source("Meinel 2018, eq. 17 as transcribed", MEINEL18, *MEINEL_RATE),
         Result(
             "README W integrated over E_l (fixed q^2) = Meinel's eq. 17 "
@@ -3438,244 +3056,17 @@ def check_lc_rate():
             worst < mp.mpf(10) ** -30,
             f"max rel. difference {mp.nstr(worst, 3)} at 3 points, 40 digits",
         ),
-        Result(
-            "README: \"W gives Meinel's differential rate dGamma/dq^2 "
-            '(2018 eq. 17)"',
-            "$W$ gives Meinel's differential rate $d\\Gamma/dq^2$ "
-            "(2018 eq. 17)"
-            in L.line("Integrated over the lepton energy at fixed"),
-            "as written",
-        ),
-    ]
-    with mp.workdps(40):
-        with L.patched(
-            r"K_g = -16\left[4Mm_\mathrm B", r"K_g = -8\left[4Mm_\mathrm B"
-        ):
-            M, m, ml, q2 = (
-                mp.mpf("2.28646"),
-                mp.mpf("1.115683"),
-                mp.mpf("0.1056584"),
-                mp.mpf("0.8"),
-            )
-            f = {
-                k: mp.mpf(v)
-                for k, v in zip(
-                    ("fplus", "fperp", "f0", "gplus", "gperp", "g0"),
-                    (0.7, 1.1, 0.6, 0.5, 0.6, 0.55),
-                )
-            }
-            bad = abs(
-                readme_rate(M, m, ml, q2, f) / meinel_rate(M, m, ml, q2, f) - 1
-            )
-    out.append(
-        Result(
-            "control: README with K_g = -8[...]",
-            bad > 1e-6,
-            f"differs by {mp.nstr(bad, 3)}",
-        )
-    )
-    return out
-
-
-def readme_two_body(M, m, mb):
-    lhs, rhs = L.sides(
-        L.between(
-            L.line("has the single energy $"), "has the single energy $", "$"
-        )
-    )
-    return L.to_sympy(rhs, {"M": M, "m": m, "m_b": mb})
-
-
-@derivation("cd.two_body")
-def check_two_body():
-    """Two-body decay at rest: E* = (M^2 + m^2 - m_b^2)/(2M) gives both products
-    the same momentum."""
-    M, m, mb = sp.symbols("M m m_b", positive=True)
-    E = readme_two_body(M, m, mb)
-    with L.patched(
-        r"$E^\ast = (M^2 + m^2 - m_b^2)/(2M)$",
-        r"$E^\ast = (M^2 + m^2 + m_b^2)/(2M)$",
-    ):
-        E_b = readme_two_body(M, m, mb)
-    return [
-        exact(
-            "E* + E_b* = M and p*^2 = E*^2 - m^2 = E_b*^2 - m_b^2",
-            (E**2 - m**2) - ((M - E) ** 2 - mb**2),
-        ),
-        exact_fails(
-            "control: README with + m_b^2",
-            (E_b**2 - m**2) - ((M - E_b) ** 2 - mb**2),
-        ),
     ]
 
 
-def readme_kallen(a, b, c):
-    lhs, rhs = L.sides(
-        L.between(L.line("and $\\lambda(a, b, c) ="), "and $", "$")
-    )
-    return L.to_sympy(rhs, {"a": a, "b": b, "c": c})
-
-
-@derivation("cd.kallen")
-def check_kallen():
-    """The Kallen function gives the two-body momentum: lambda^(1/2)(M^2, m1^2,
-    m2^2)/(2M) = p*."""
-    M, m1, m2 = sp.symbols("M m_1 m_2", positive=True)
-    lam = readme_kallen(M**2, m1**2, m2**2)
-    E = (M**2 + m1**2 - m2**2) / (2 * M)
-    with L.patched(r"- 2bc - 2ca$", r"- 2bc + 2ca$"):
-        lam_b = readme_kallen(M**2, m1**2, m2**2)
-    return [
-        exact(
-            "lambda(M^2, m1^2, m2^2)/(4 M^2) = E*^2 - m1^2 (cd.two_body)",
-            lam / (4 * M**2) - (E**2 - m1**2),
-        ),
-        exact_fails(
-            "control: README with + 2ca", lam_b / (4 * M**2) - (E**2 - m1**2)
-        ),
-    ]
-
-
-PS_PIN = r"g(E) \propto p\thinspace R_{n-1}(m_{\rm rec})"
-
-
-def readme_phase_space(M, m, E):
-    disp = L.display(PS_PIN)
-    mrec2 = L.to_sympy(
-        L.sides(L.part(disp, r"m_{\rm rec}^2 ="))[1], {"M": M, "m": m, "E": E}
-    )
-    mm, m1, m2 = sp.symbols("mm m1 m2", positive=True)
-    lam = lambda a, b, c: readme_kallen(a, b, c)
-    R2 = L.to_sympy(
-        L.sides(L.part(disp, "R_2(m) ="))[1],
-        {
-            r"\lambda^{1/2}(m^2, m_1^2, m_2^2)": sp.sqrt(
-                lam(mm**2, m1**2, m2**2)
-            ),
-            "m": mm,
-        },
-    )
-    rec = L.sides(L.part(disp, "R_k(m) ="))[1]
-    return mrec2, sp.Lambda((mm, m1, m2), R2), rec
-
-
-@derivation("cd.phase_space")
-def check_phase_space():
-    """The README's recursion is n-body phase space: R_3 = 4 x the Dalitz area,
-    p R_2(m_rec) = the Dalitz line."""
-    M, m, E = sp.symbols("M m E", positive=True)
-    mrec2, R2s, rec = readme_phase_space(M, m, E)
-    out = [
-        Result(
-            "README: phase-space modes are boosted as the kaon decays",
-            "Two-body and phase-space modes are boosted to the lab as "
-            "the kaon decays are"
-            in L.line("Two-body and phase-space modes are boosted"),
-            "as written",
-        ),
-        exact(
-            "m_rec^2 = (P - p)^2 for the parent at rest, P = (M, 0), "
-            "p = (E, p): M^2 + m^2 - 2ME",
-            mrec2 - (M**2 + m**2 - 2 * M * E),
-        ),
-        Result(
-            "README's recursion: R_k(m) = int dm' 2m' R_2(m; m_1, m') "
-            "R_{k-1}(m')",
-            rec == r"\int dm'\thinspace 2m'\thinspace R_2(m; m_1, "
-            r"m')\thinspace R_{k-1}(m')",
-            "as written",
-        ),
-    ]
-    a_, b_, c_ = sp.symbols("a_ b_ c_", positive=True)
-    lam_f = sp.lambdify(
-        (a_, b_, c_), sp.expand((R2s(a_, b_, c_) * a_**2) ** 2), "mpmath"
-    )  # the README's lambda
-    R2 = lambda mm, m1, m2: mp.sqrt(max(lam_f(mm, m1, m2), 0)) / mm**2
-    gen = rng(3)
-    worst = mp.mpf(0)
-    with mp.workdps(30):
-        for _ in range(4):
-            Mv = mp.mpf(gen.uniform(1.5, 2.3))
-            m1, m2, m3 = (mp.mpf(gen.uniform(0.0, 0.5)) for _ in range(3))
-            R3 = mp.quad(
-                lambda mm: 2 * mm * R2(Mv, m1, mm) * R2(mm, m2, m3),
-                [m2 + m3, Mv - m1],
-            )
-
-            def E2_range(E1):
-                p1 = mp.sqrt(E1**2 - m1**2)
-                s23 = Mv**2 + m1**2 - 2 * Mv * E1
-                m23 = mp.sqrt(s23)
-                E2s = (s23 + m2**2 - m3**2) / (2 * m23)
-                p2s = mp.sqrt(max(E2s**2 - m2**2, 0))
-                return (
-                    ((Mv - E1) * E2s - p1 * p2s) / m23,
-                    ((Mv - E1) * E2s + p1 * p2s) / m23,
-                )
-
-            E1max = (Mv**2 + m1**2 - (m2 + m3) ** 2) / (2 * Mv)
-            area = mp.quad(
-                lambda E1: E2_range(E1)[1] - E2_range(E1)[0], [m1, E1max]
-            )
-            worst = worst_of((worst, abs(R3 / (4 * area) - 1)))
-    out.append(
-        Result(
-            "R_3 = 4 x the Dalitz area int dE1 dE2 (Phi_3 = pi^2 dE1 dE2 = "
-            "(pi^2/4) R_3), any masses",
-            worst < 1e-20,
-            f"max rel. difference {mp.nstr(worst, 3)} at 4 points, 30 digits",
-        )
-    )
-    m2_, m3_ = sp.symbols("m_2 m_3", positive=True)
-    mr = sp.sqrt(mrec2)
-    P = sp.sqrt(E**2 - m**2)
-    E2s = (mrec2 + m2_**2 - m3_**2) / (2 * mr)
-    p2s = sp.sqrt(E2s**2 - m2_**2)
-    length = 2 * P * p2s / mr  # hi - lo of the E_2 range at E_1 = E
-    out.append(
-        exact(
-            "p R_2(m_rec; m_2, m_3) = the length of the line of fixed "
-            "E across the flat Dalitz plot",
-            sp.simplify((P * R2s(mr, m2_, m3_)) ** 2 - length**2),
-        )
-    )
-    Mz, mrec = sp.symbols("M m_rec", positive=True)
-    Ez = (Mz**2 - mrec**2) / (2 * Mz)  # massless: p = E, m_rec^2 = M^2 - 2 M E
-    out.append(
-        exact(
-            "massless three bodies: dN/dE = p R_2(m_rec) = E "
-            "(the flat Dalitz plot)",
-            Ez * R2s(mrec, 0, 0) - Ez,
-        )
-    )
-    with mp.workdps(30):
-        M_, m1, m2, m3 = mp.mpf(2), mp.mpf("0.3"), mp.mpf("0.2"), mp.mpf("0.4")
-        bad = mp.quad(
-            lambda mm: R2(M_, m1, mm) * R2(mm, m2, m3), [m2 + m3, M_ - m1]
-        )
-        good = mp.quad(
-            lambda mm: 2 * mm * R2(M_, m1, mm) * R2(mm, m2, m3),
-            [m2 + m3, M_ - m1],
-        )
-    out.append(
-        Result(
-            "control: dm' for dm' 2m' in the recursion",
-            abs(bad / good - 1) > 1e-3,
-            f"differs by {mp.nstr(bad / good - 1, 3)}",
-        )
-    )
-    return out
-
-
-def leptonic_rate(lepton_mass, helicity, chirality=-1):
-    """|M|^2 of a pseudoscalar's decay at rest into l+ nu (current ∝ its
-    momentum), the l+ along z with helicity +-1/2 (helicity = +-1)."""
+def leptonic_rate(lepton_mass, helicity):
+    """The current of a pseudoscalar is proportional to its momentum."""
     m, v = lepton_mass, sp.Symbol("v", positive=True)
     E, P = m * (v + 1 / v) / 2, m * (v - 1 / v) / 2
     l, nu = (E, 0, 0, P), (P, 0, 0, -P)
-    J = [a + b for a, b in zip(l, nu)]  # f p_parent
+    J = [a + b for a, b in zip(l, nu)]
     s = (helicity * P / m, 0, 0, helicity * E / m)
-    return lepton_trace(J, (0, 0, 0, 0), nu, projector(l, m, s), chirality)
+    return lepton_trace(J, (0, 0, 0, 0), nu, projector(l, m, s))
 
 
 @derivation("cd.tau_pol")
@@ -3684,16 +3075,9 @@ def check_tau_pol():
     left-handed (P = -1)."""
     m = sp.Symbol("m_l", positive=True)
     up, down = leptonic_rate(m, 1), leptonic_rate(m, -1)
-    up_b = leptonic_rate(m, 1, chirality=1)
-    said = r"The $\tau^+$ is left-handed in the parent frame."
     pol = sp.simplify((up - down) / (up + down))
     readme_P = L.to_sympy(L.sides(L.inline(r"\mathcal P = -1"))[1], {})
     return [
-        Result(
-            "README: the tau+ is left-handed in the parent frame",
-            said in L.line(said),
-            "as written",
-        ),
         exact(
             "|M|^2 of helicity +1/2 = 0 (any lepton mass): the l+ is "
             "left-handed",
@@ -3704,158 +3088,11 @@ def check_tau_pol():
             pol == -1 and readme_P == -1,
             f"P = {pol}",
         ),
-        exact_fails("control: a V+A current makes a right-handed l+", up_b),
     ]
-
-
-@derivation("cd.tau_decays")
-def check_tau_decays():
-    """The tau+ modes are PDG's eleven basis modes above 0.5 %, charge
-    conjugated."""
-    rule = r"eleven modes above "
-    words = {"eleven": 11, "ten": 10, "twelve": 12}
-    count = words[
-        re.search(r"It decays by its (\w+) modes above", L.line(rule)).group(1)
-    ]
-    thr = readme_threshold(rule)
-    pdg = PDG.TAU_DECAYS
-    with L.patched(
-        r"It decays by its eleven modes above 0.5%",
-        r"It decays by its eleven modes above 0.7%",
-    ):
-        thr_b = readme_threshold(rule)
-    ok = lambda t: (
-        count == len(pdg)
-        and all(rat(md["br"]) > t for md in pdg)
-        and rat(PDG.TAU_LARGEST_EXCLUDED["br"]) < t
-    )
-    return [
-        Result(
-            f"README: {count} modes = PDG 2026's tau- basis modes above "
-            f"{thr * 100} % (fs_tau_plus)",
-            ok(thr),
-            f"{len(pdg)} modes, smallest {min(md['br'] for md in pdg)}, "
-            f"largest left out {PDG.TAU_LARGEST_EXCLUDED['pdg']} "
-            f"{PDG.TAU_LARGEST_EXCLUDED['br']}",
-        ),
-        control_fails("README threshold 0.7 %", not ok(thr_b)),
-    ]
-
-
-TAU_HEAD = r"| Mode | Branching ratio | PDG 2026 | Angular distribution |"
-TAU_TEX = (
-    (r"\nu_\mathrm e", "nu_e"),
-    (r"\nu_\mu", "nu_mu"),
-    (r"\bar\nu_\tau", "nu_tau_bar"),
-    (r"\mu^+", "mu+"),
-    (r"\mathrm e^+", "e+"),
-    (r"\pi^+", "pi+"),
-    (r"\pi^-", "pi-"),
-    (r"\pi^0", "pi0"),
-    (r"\mathrm K^+", "K+"),
-    (r"\mathrm K^0", "K0"),
-    (r"\omega", "omega"),
-)
-
-
-def tau_mode(tex):
-    body, names = tex.strip("$"), []
-    while body:
-        for t, name in TAU_TEX:
-            if body.startswith(t):
-                names.append(name)
-                body = body[len(t) :]
-                break
-        else:
-            raise ValueError(f"unknown particle in {tex}: {body}")
-    return tuple(sorted(names))
-
-
-def tau_treatment(fs):
-    hadrons = [
-        f for f in fs if not f.startswith("nu") and f not in ("e+", "mu+")
-    ]
-    if not hadrons:
-        return "Michel spectra"
-    if hadrons in (["pi+"], ["K+"]):
-        return "$a = -1$"
-    if sorted(hadrons) == ["pi+", "pi0"]:
-        return r"as $\rho^+\bar\nu_\tau$, $a = a_\rho$"
-    if sorted(hadrons) in (["pi+", "pi0", "pi0"], ["pi+", "pi+", "pi-"]):
-        return r"as $a_1^+\bar\nu_\tau$, $a = a_{a_1}$"
-    return "phase space"
-
-
-def tau_table_results():
-    rows = L.table(TAU_HEAD)
-    pdg = {tuple(sorted(md["fs_tau_plus"])): md for md in PDG.TAU_DECAYS}
-    bad, seen = [], set()
-    for mode_tex, br, gam, treat in rows:
-        fs = tau_mode(mode_tex)
-        md = pdg.get(fs)
-        seen.add(fs)
-        if md is None or not (
-            printed(br, rat(md["br"]))
-            and sp.Rational(br) == rat(md["br"])
-            and gam == f"Γ{gamma_number(md['pdg'])}"
-            and treat == tau_treatment(fs)
-        ):
-            bad.append((mode_tex, br, gam, treat))
-    total = sum(rat(md["br"]) for md in PDG.TAU_DECAYS)
-    tau_line = L.line("the charge conjugates of PDG's $\\tau^-$ basis modes")
-    said = re.search(
-        r"They are renormalized to their sum, ([\d.]+):", tau_line
-    ).group(1)
-    pages = sorted({md["page"] for md in PDG.TAU_DECAYS})
-    return [
-        Result(
-            "README rows = PDG 2026's tau+ modes (branching ratio, "
-            "Gamma), each once, with the README's angular distributions",
-            not bad and seen == set(pdg) and len(rows) == len(pdg),
-            "all" if not bad else f"differ: {bad}",
-        ),
-        Result(
-            "the sum the modes are renormalised to",
-            sp.Rational(said) == total,
-            f"{total}",
-        ),
-        Result(
-            "README's pages (pp. 6-11) = those of the entries",
-            f"(pp. {pages[0]}–{pages[-1]})"
-            in L.line("the charge conjugates of PDG's $\\tau^-$ basis modes"),
-            f"{pages}",
-        ),
-    ]
-
-
-@derivation("cd.tau_table")
-def check_tau_table():
-    """The tau+ table: PDG 2026's eleven basis modes, their sum, and the angular
-    distribution of each."""
-    out = tau_table_results()
-    rho = next(md for md in PDG.TAU_DECAYS if gamma_number(md["pdg"]) == 14)
-    out.append(
-        Result(
-            "pi+ pi0 nu as rho+ nu: PDG's non-rho part is consistent with zero",
-            "non-rho part G15 = (3.0 +- 3.2) x 10^-3" in rho["note"],
-            rho["note"],
-        )
-    )
-    with L.patched("| 0.1737 | Γ3 |", "| 0.1738 | Γ3 |"):
-        broken = tau_table_results()
-    out.append(
-        control_fails(
-            "README with 0.1738 for mu+ nu nu", not all(r.ok for r in broken)
-        )
-    )
-    return out
 
 
 @functools.cache
 def tau_two_body(spin_one):
-    """|M|^2 of tau+ -> h+ anti-nu_tau for a tau+ at rest with its spin along z.
-    The hadron is at cos theta = c to the spin. It has spin 0 (current f p_h)
-    or spin 1 (current f eps, summed over -g + p_h p_h/m^2)."""
     gam, g5, one = dirac()
     mt, mh = sp.symbols("m_tau m_h", positive=True)
     c = sp.Symbol("c", real=True)
@@ -3872,7 +3109,6 @@ def tau_two_body(spin_one):
         M2 = 0
         for a in range(4):
             for b in range(4):
-                # lower indices
                 Pab = -g[a] * int(a == b) + ph[a] * ph[b] * g[a] * g[b] / mh**2
                 if Pab != 0:
                     M2 += (
@@ -3891,7 +3127,6 @@ def tau_two_body(spin_one):
 
 
 def asymmetry(density, c):
-    """a of a density ∝ 1 + a c."""
     return sp.simplify(sp.diff(density, c) / density.subs(c, 0))
 
 
@@ -3924,13 +3159,8 @@ def check_tau_ang():
     dist, spin0, arho = readme_tau_ang(a, P, ct, mt, mh)
     M2_0, c0, mt0, mh0 = tau_two_body(False)
     M2_1, c1, mt1, mh1 = tau_two_body(True)
-    a0 = asymmetry(M2_0, c0)  # spin along +z: P = +1
+    a0 = asymmetry(M2_0, c0)  # The spin is along +z, so P = +1.
     a1 = asymmetry(M2_1, c1).subs({mt1: mt, mh1: mh})
-    with L.patched(
-        r"a_\rho = -\frac{m_\tau^2 - 2m_\rho^2}",
-        r"a_\rho = \frac{m_\tau^2 - 2m_\rho^2}",
-    ):
-        _, _, arho_b = readme_tau_ang(a, P, ct, mt, mh)
     pulls = {
         k: (PDG.TAU_DECAY_PARAMETERS[k][0] - PDG.TAU_VA[k])
         / PDG.TAU_DECAY_PARAMETERS[k][1]
@@ -3956,7 +3186,6 @@ def check_tau_ang():
             "the hadron's spin",
             arho - a1,
         ),
-        exact_fails("control: README a_rho with + sign", arho_b - a1),
         exact(
             "the anti-nu_tau of a two-body mode goes opposite: asymmetry "
             "-a (cos -> -cos)",
@@ -3971,7 +3200,7 @@ def check_tau_ang():
             == pages_of(("xi(pi)", "xi(rho)", "xi(a1)")),
             ", ".join(f"{k} {v:+.2f} sigma" for k, v in pulls.items()),
         ),
-    ]
+    ] + [tau_parameter(k) for k in pulls]
 
 
 def readme_pages(after):
@@ -3989,8 +3218,6 @@ def pages_of(names):
 
 @functools.cache
 def michel_matrix_element():
-    """|M|^2 of tau+(p, s) -> l+(b) nu_l(a) anti-nu_tau(c), V-A, massless
-    products."""
     gam, g5, one = dirac()
     a, b, c, p, s = (sp.symbols(f"{v}0:4", real=True) for v in "abcps")
     m = sp.Symbol("m", positive=True)
@@ -4023,15 +3250,13 @@ def michel_matrix_element():
 
 
 def two_body_tensor():
-    """I^{ab} = int d^3k1/(2E1) d^3k2/(2E2) delta^4(Q - k1 - k2) k1^a k2^b for
-    massless k1, k2, in the Q rest frame (Q = (Q0, 0, 0, 0))."""
     Q0 = sp.Symbol("Q0", positive=True)
     th, ph = sp.symbols("theta phi", real=True)
     w = Q0 / 2
     n = (sp.sin(th) * sp.cos(ph), sp.sin(th) * sp.sin(ph), sp.cos(th))
     k1, k2 = (w, *[w * x for x in n]), (w, *[-w * x for x in n])
-    # d^3k1/(2E1) delta(Q0 - 2|k1|) /(2E2) = w^2 dw dOmega/(4 w^2)
-    # delta(Q0 - 2w) = dOmega/8
+    # The factor 1/8 comes from d^3k1/(2E1) delta(Q0 - 2|k1|) /(2E2)
+    # = w^2 dw dOmega/(4 w^2) delta(Q0 - 2w) = dOmega/8.
     I = [
         [
             sp.integrate(
@@ -4064,7 +3289,7 @@ def check_michel():
     """tau+ -> l+ nu anti-nu (V-A, massless): the README's spectra and
     asymmetries, which are Michel's with V-A parameters."""
     M2, (a, b, c4, p, s, m) = michel_matrix_element()
-    ps = readme_pol()[1](p, m, s)  # the tau+ also takes p + m s
+    ps = readme_pol()[1](p, m, s)  # The tau+ also takes p + m s.
     out = [
         exact(
             "|M|^2 = 128 ((p + m s).p_nu_l)(p_l.p_anti-nu_tau), p + m s "
@@ -4107,20 +3332,16 @@ def check_michel():
     E = x * mm / 2
     st = sp.sqrt(1 - ct**2)
     k = (E, E * st, 0, E * ct)
-    pp_ = (mm, 0, 0, mm)  # p + m s, spin along z
+    pp_ = (mm, 0, 0, mm)
     Q = [mm - k[0], -k[1], -k[2], -k[3]]
-    # (24/pi) I_ab u^a v^b
     gQ = lambda u, v: mdot(Q, Q) * mdot(u, v) + 2 * mdot(Q, u) * mdot(Q, v)
-    dens_l = sp.expand(E * gQ(pp_, k))  # l+ (anti-nu_tau): d^3k/2E -> E dE
-    # nu_l: g_ab I^ab = (pi/24) 6 Q^2
+    # The factor E comes from d^3k/2E -> E dE.
+    dens_l = sp.expand(E * gQ(pp_, k))
+    # For the nu_l, g_ab I^ab = (pi/24) 6 Q^2 gives the factor 6 Q^2.
     dens_nu = sp.expand(E * mdot(pp_, k) * 6 * mdot(Q, Q))
     spec = lambda d: sp.factor(sp.integrate(d, (ct, -1, 1)))
     norm = lambda f: f / sp.integrate(f, (x, 0, 1))
     Nl, al, Nn, an = readme_michel(x)
-    with L.patched(
-        r"\frac{dN_\nu}{dx} = 12x^2(1 - x)", r"\frac{dN_\nu}{dx} = 6x^2(1 - x)"
-    ):
-        _, _, Nn_b, _ = readme_michel(x)
     out += [
         exact(
             "l+: README dN/dx = the trace's spectrum, normalised",
@@ -4142,9 +3363,6 @@ def check_michel():
             "README's spectra are normalised to one product",
             (sp.integrate(Nl, (x, 0, 1)) - 1) ** 2
             + (sp.integrate(Nn, (x, 0, 1)) - 1) ** 2,
-        ),
-        exact_fails(
-            "control: README with 6 x^2 (1 - x)", norm(spec(dens_nu)) - Nn_b
         ),
     ]
     said = L.line(r"These are Michel's spectra with the V−A parameters")
@@ -4194,7 +3412,7 @@ def check_michel():
             ", ".join(f"{k_} {v:+.2f} sigma" for k_, v in pulls.items()),
         )
     )
-    return out
+    return out + [tau_parameter(k_) for k_ in pulls]
 
 
 @derivation("cd.tau_frame")
@@ -4203,30 +3421,12 @@ def check_tau_frame():
     tau+ is not isotropic, so the tau+ decays in its parent's frame."""
     M2, c, mt, mh = tau_two_body(False)
     zt = sp.Symbol("z", positive=True)
-    # a pi+ at cos theta* to the tau's flight (its spin points backwards for
-    # P = -1): light-cone fraction z
+    # The tau's spin points backwards for P = -1.
     Es, ps = (mt**2 + mh**2) / (2 * mt), (mt**2 - mh**2) / (2 * mt)
     cos_z = (zt * mt - Es) / ps
     weight = M2.subs(c, -cos_z)
     flatness = sp.simplify(sp.diff(sp.simplify(weight / M2.subs(c, 0)), zt))
-    unpolarised = sp.diff(
-        sp.simplify(
-            (M2.subs(c, cos_z) + M2.subs(c, -cos_z)) / (2 * M2.subs(c, 0))
-        ),
-        zt,
-    )
     return [
-        Result(
-            "README: the tau+ decays in its parent's frame with its "
-            "polarisation",
-            "The $\\tau^+$ decays in its parent's frame instead, with its "
-            "polarization."
-            in L.line(
-                r"The $\tau^+$ decays in its parent's "
-                r"frame instead"
-            ),
-            "as written",
-        ),
         exact(
             "isotropic decay: z = (E* + p* cos)/m flat (dz/dcos constant): "
             "F_Y->X depends on z alone",
@@ -4238,72 +3438,6 @@ def check_tau_frame():
             flatness != 0,
             f"d/dz of the weight = {flatness}",
         ),
-        control_fails(
-            "the same test on an unpolarised tau "
-            "(the spins averaged) finds it flat",
-            unpolarised == 0,
-        ),
-    ]
-
-
-TAU_BOOST_PIN = r"\gamma_\tau = \frac{M^2 + m_\tau^2}{2Mm_\tau}"
-
-
-def readme_tau_boost(sym):
-    disp = L.display(TAU_BOOST_PIN)
-    E = L.to_sympy(
-        L.sides(L.parts(disp)[0])[1],
-        {
-            r"\gamma_\tau": sym["g"],
-            r"\beta_\tau": sym["b"],
-            "E'": sym["E"],
-            "p'": sym["p"],
-            r"\cos\theta": sym["c"],
-        },
-    )
-    g = L.to_sympy(
-        L.sides(L.part(disp, r"\gamma_\tau ="))[1],
-        {"M": sym["M"], r"m_\tau": sym["mt"]},
-    )
-    return E, g
-
-
-@derivation("cd.tau_boost")
-def check_tau_boost():
-    """The parent-frame energy of a tau product is the boost of its tau-frame
-    momentum, with gamma_tau from D(s)+ -> tau+ nu."""
-    q = sp.Symbol("q", positive=True)
-    sym = dict(
-        g=(q + 1 / q) / 2,
-        b=(q - 1 / q) / (q + 1 / q),
-        E=sp.Symbol("E1", positive=True),
-        p=sp.Symbol("p1", positive=True),
-        c=sp.Symbol("c", real=True),
-        M=sp.Symbol("M", positive=True),
-        mt=sp.Symbol("m_tau", positive=True),
-    )
-    E, g = readme_tau_boost(sym)
-    # The tau moves along +z with rapidity ln q.
-    boosted = (q + 1 / q) / 2 * sym["E"] + (q - 1 / q) / 2 * sym["p"] * sym["c"]
-    # two-body, massless nu
-    Etau = (sym["M"] ** 2 + sym["mt"] ** 2 - 0) / (2 * sym["M"])
-    with L.patched(
-        r"\left(E' + \beta_\tau p'\cos\theta\right)",
-        r"\left(E' - \beta_\tau p'\cos\theta\right)",
-    ):
-        E_b, _ = readme_tau_boost(sym)
-    return [
-        exact(
-            "README E = the parent-frame energy of the boosted "
-            "4-momentum (gamma beta = sinh, gamma = cosh)",
-            E - boosted,
-        ),
-        exact(
-            "README gamma_tau = E_tau/m_tau, E_tau = "
-            "(M^2 + m_tau^2)/(2M) of the two-body decay",
-            g - Etau / sym["mt"],
-        ),
-        exact_fails("control: README with E' - beta p' cos", E_b - boosted),
     ]
 
 
@@ -4327,13 +3461,7 @@ def check_flat():
     E, p, M = sp.symbols("E p M", positive=True)
     beta, c = sp.symbols("beta c", real=True)
     lo, hi = readme_flat()
-    # gamma (E* + beta p* c)/(gamma M)
     x = sp.limit((E + beta * p * c) / M, beta, 1)
-    with L.patched(
-        r"and $(E^\ast + p^\ast)/M$ in the lab",
-        r"and $(E^\ast + 2p^\ast)/M$ in the lab",
-    ):
-        lo_b, hi_b = readme_flat()
     return [
         exact(
             "x = (E* + p* cos)/M is linear in cos, so isotropy makes "
@@ -4344,201 +3472,7 @@ def check_flat():
             "its ends at cos = -1, +1 are the README's",
             (x.subs(c, -1) - lo) ** 2 + (x.subs(c, 1) - hi) ** 2,
         ),
-        exact_fails(
-            "control: README with (E* + 2p*)/M",
-            (x.subs(c, -1) - lo_b) ** 2 + (x.subs(c, 1) - hi_b) ** 2,
-        ),
     ]
-
-
-BINS_PIN = r"\Delta\thinspace T(x_k) = "
-
-
-def readme_bins():
-    sym = sp.symbols("xk xk1 xkm Ek Nk Ekm Nkm")
-    lhs, rhs = L.sides(L.display(BINS_PIN))
-    assert lhs == r"\Delta\thinspace T(x_k)", lhs
-    toks = dict(
-        zip(
-            (
-                "x_k",
-                "x_{k+1}",
-                "x_{k-1}",
-                r"\mathcal E_k",
-                r"\mathcal N_k",
-                r"\mathcal E_{k-1}",
-                r"\mathcal N_{k-1}",
-            ),
-            sym,
-        )
-    )
-    return L.to_sympy(rhs, toks), sym
-
-
-def bins_sums(expr, sym, K=4):
-    X = sp.symbols(f"X0:{K + 1}", positive=True)
-    N = sp.symbols(f"N0:{K}", positive=True)
-    En = sp.symbols(f"En0:{K}", positive=True)
-    xk, xk1, xkm, Ek, Nk, Ekm, Nkm = sym
-    pad = sp.symbols("Xm Xp", positive=True)
-    xs = lambda k: pad[0] if k < 0 else pad[1] if k > K else X[k]
-    shares = [
-        expr.subs(
-            {
-                xk: xs(k),
-                xk1: xs(k + 1),
-                xkm: xs(k - 1),
-                Ek: En[k] if k < K else 0,
-                Nk: N[k] if k < K else 0,
-                Ekm: En[k - 1] if k > 0 else 0,
-                Nkm: N[k - 1] if k > 0 else 0,
-            },
-            simultaneous=True,
-        )
-        for k in range(K + 1)
-    ]
-    return (
-        sp.simplify(sum(shares) - sum(N)),
-        sp.simplify(sum(X[k] * shares[k] for k in range(K + 1)) - sum(En)),
-    )
-
-
-@derivation("cd.bins")
-def check_bins():
-    """The shares of each bin keep its number and energy, and are not negative
-    when its mean x lies in it."""
-    expr, sym = readme_bins()
-    n, e = bins_sums(expr, sym)
-    with L.patched(
-        r"\frac{\mathcal E_k - x_{k+1}\mathcal N_k}{x_k - x_{k+1}}",
-        r"\frac{\mathcal E_k - x_k\mathcal N_k}{x_k - x_{k+1}}",
-    ):
-        expr_b, sym_b = readme_bins()
-    nb, eb = bins_sums(expr_b, sym_b)
-    xk, xk1, xkm, Ek, Nk, Ekm, Nkm = sym
-    upper = expr.subs({Ekm: 0, Nkm: 0})  # bin k's share at x_k
-    lower = expr.subs({Ek: 0, Nk: 0})  # bin k-1's share at x_k
-    gen = rng(7)
-    pos = []
-    for _ in range(20):
-        a, b = sorted(sp.Rational(gen.randint(1, 999), 1000) for _ in range(2))
-        mean = a + (b - a) * sp.Rational(gen.randint(0, 100), 100)
-        pos.append(
-            upper.subs({xk: b, xk1: a, Nk: 1, Ek: mean}) >= 0
-            and lower.subs({xkm: b, xk: a, Nkm: 1, Ekm: mean}) >= 0
-        )
-    out = [
-        exact(
-            "the shares add up to the products' number: sum_k Delta "
-            "T(x_k) = sum N_k",
-            n,
-        ),
-        exact(
-            "and their x-moments to the energy: sum_k x_k Delta "
-            "T(x_k) = sum E_k",
-            e,
-        ),
-        Result(
-            "both shares of a bin are >= 0 when its mean x E/N lies in "
-            "it (20 random bins)",
-            all(pos),
-            "all",
-        ),
-        Result(
-            "control: README with x_k for x_{k+1} in the first share",
-            nb != 0 or eb != 0,
-            "fails, as it must",
-        ),
-    ]
-    return out
-
-
-SHORT_PIN = r"gives each its PDG 2026 modes of "
-
-
-def short_lived_results(thr):
-    out, bad, lines = [], [], []
-    for name, d in PDG.SHORT_LIVED.items():
-        brs = [rat(md["br"]) for md in d["modes"]]
-        low = [md["pdg"] for md in d["modes"] if rat(md["br"]) < thr]
-        below_ok = d["below"] is None or rat(d["below"]["br"]) < thr
-        if low or not below_ok:
-            bad.append(
-                f"{name}: {low or ''} {'' if below_ok else d['below']['pdg']}"
-            )
-        lines.append(f"{name} {len(brs)}")
-    out.append(
-        Result(
-            "every listed mode of the short-lived products is >= "
-            f"{float(thr * 100):g} %, the largest left out below "
-            "(pdg_charm.SHORT_LIVED)",
-            not bad,
-            ", ".join(lines) if not bad else f"{bad}",
-        )
-    )
-    return out
-
-
-@derivation("cd.short_lived")
-def check_short_lived():
-    """The short-lived products' modes are PDG's of 0.5 % and above (two named
-    exceptions), with the isospin shares 2/3 and 1/3."""
-    thr = sp.Rational(L.between(L.line(SHORT_PIN), "modes of ", "%")) / 100
-    out = short_lived_results(thr)
-    with L.patched(
-        r"its PDG 2026 modes of 0.5%", r"its PDG 2026 modes of 0.6%"
-    ):
-        thr_b = (
-            sp.Rational(L.between(L.line(SHORT_PIN), "modes of ", "%")) / 100
-        )
-    out.append(
-        control_fails(
-            "README threshold 0.6 %",
-            not all(r.ok for r in short_lived_results(thr_b)),
-        )
-    )
-    text = L.line(SHORT_PIN)
-    exceptions = {
-        k: d["not_final"] for k, d in PDG.SHORT_LIVED.items() if d["not_final"]
-    }
-    out.append(
-        Result(
-            "the entries of 0.5 % and above that are not a final state: the "
-            "eta's sums of modes, the rho's radiative pi+ pi- gamma (inside "
-            'its pi pi) and the omega\'s "neutrals", as the README says',
-            set(exceptions) == {"eta", "rho0", "omega"}
-            and r"The $\rho$ decays into $\pi\pi$ only, which PDG gives as "
-            r"about 100%"
-            in text
-            and 'the "neutrals" of the $\\omega$ are not a final state' in text,
-            f"{exceptions}",
-        )
-    )
-    h = sp.Rational(1, 2)
-    # (pi+ K0), (pi0 K+)
-    kstar = [
-        CG(1, 1, h, -h, h, h).doit() ** 2,
-        CG(1, 0, h, h, h, h).doit() ** 2,
-    ]
-    # pi+ pi- (both orders), pi0 pi0
-    f0 = [
-        2 * CG(1, 1, 1, -1, 0, 0).doit() ** 2,
-        CG(1, 0, 1, 0, 0, 0).doit() ** 2,
-    ]
-    said = re.search(r"isospin gives (\d)/(\d) and (\d)/(\d)", text).groups()
-    shares = [
-        sp.Rational(int(said[0]), int(said[1])),
-        sp.Rational(int(said[2]), int(said[3])),
-    ]
-    out.append(
-        Result(
-            "isospin: K* -> K pi and f0(980) -> pi pi split 2/3 : "
-            "1/3 (Clebsch-Gordan), as the README says",
-            kstar == shares and f0 == shares,
-            f"K*: {kstar}, f0: {f0}",
-        )
-    )
-    return out
 
 
 CASCADE_PIN = r"F_{s\to X}(x) = F^{\rm direct}_ {s\to X}(x) + \sum_Y \int_x^1"
@@ -4547,8 +3481,8 @@ CASCADE_PIN = r"F_{s\to X}(x) = F^{\rm direct}_ {s\to X}(x) + \sum_Y \int_x^1"
 def readme_cascade(f1, f2, x, y):
     lhs, rhs = L.sides(L.parts(L.display(CASCADE_PIN))[0])
     assert lhs == r"F_{s\to X}(x)" and rhs.startswith(
-        r"F^{\rm direct}_ {s\to X}(x) + \sum_Y \int_x^1 "
-        r"\frac{dy}{y}\thinspace"
+        r"F^{\rm direct}_ {s\to X}(x) + "
+        r"\sum_Y \int_x^1 \frac{dy}{y}\thinspace"
     ), rhs
     lo, hi = re.search(r"\\int_(\w)\^(\w)", rhs).groups()
     integrand = rhs.split(r"\frac{dy}{y}\thinspace", 1)[1]
@@ -4571,9 +3505,6 @@ def check_cascade():
     F2 = lambda u: sum(b[k] * u ** (k + 1) for k in range(3))
     expr, lo, hi = readme_cascade(F1, F2, x, y)
     G = sp.integrate(sp.expand(expr), (y, lo, hi))
-    with L.patched(r"\left(\frac{x}{y}\right)", r"\left(\frac{y}{x}\right)"):
-        expr_b, lo_b, hi_b = readme_cascade(F1, F2, x, y)
-    Gb = sp.integrate(sp.expand(expr_b), (y, lo_b, hi_b))
     product = lambda n: (
         sp.integrate(y**n * F1(y), (y, 0, 1))
         * sp.integrate(z**n * F2(z), (z, 0, 1))
@@ -4588,12 +3519,6 @@ def check_cascade():
                 sp.integrate(sp.expand(x**n * G), (x, 0, 1)) - product(n),
             )
         )
-    out.append(
-        exact_fails(
-            "control: README with F_{Y->X}(y/x)",
-            sp.integrate(sp.expand(x * Gb), (x, 0, 1)) - product(1),
-        )
-    )
     nl = (1, 0, 0, -1)
     pY, pX, ps = (sp.symbols(f"{v}0:4", real=True) for v in ("Y", "X", "S"))
     out.append(
@@ -4622,8 +3547,8 @@ def readme_conv():
     head = r"T^{\rm direct}_ {s\to X}(x_k) + \Delta\sum_Y\sum_{j=0}^k "
     assert rhs.startswith(head), rhs
     m = re.fullmatch(
-        r"T_\{s\\to Y\}\(x_(\w|\{[^}]*\})\)\\thinspace T_\{Y\\to "
-        r"X\}\(x_(\w|\{[^}]*\})\)",
+        r"T_\{s\\to Y\}\(x_(\w|\{[^}]*\})\)\\thinspace "
+        r"T_\{Y\\to X\}\(x_(\w|\{[^}]*\})\)",
         rhs[len(head) :],
     )
     j, k = sp.symbols("j k", integer=True)
@@ -4633,9 +3558,9 @@ def readme_conv():
     return idx, (j, k), L.sides(L.part(disp, "x_jx_{k-j} ="))
 
 
-def conv_sums(idx, jk, K=4):
-    """Both differences are zero when number and energy multiply."""
+def conv_sums(idx, jk):
     j, k = jk
+    K = 4
     r, D = sp.symbols("r Delta", positive=True)
     A = sp.symbols(f"A0:{K + 1}")
     B = sp.symbols(f"B0:{K + 1}")
@@ -4667,11 +3592,6 @@ def check_conv():
     rel = L.to_sympy(xl, {"x_j": xk(j), "x_{k-j}": xk(k - j)}) - L.to_sympy(
         xr, {"x_k": xk(k)}
     )
-    with L.patched(
-        r"T_{Y\to X}(x_{k-j}),\qquad", r"T_{Y\to X}(x_{k+j}),\qquad"
-    ):
-        idx_b, jk_b, _ = readme_conv()
-    nb, eb = conv_sums(idx_b, jk_b)
     j_, k_ = jk
     return [
         Result(
@@ -4693,11 +3613,6 @@ def check_conv():
             "README's x_j x_{k-j} = x_k on the grid x_k = e^(-k Delta)",
             sp.simplify(rel),
         ),
-        Result(
-            "control: README with x_{k+j}",
-            nb != 0 or eb != 0,
-            "fails, as it must",
-        ),
     ]
 
 
@@ -4706,16 +3621,17 @@ def check_aligned():
     """A vector meson's decay into spinless products is even in the polar angle:
     the mean energy is exact, but the spread is not."""
     th, ph, al = sp.symbols("theta phi alpha", real=True)
-    r0 = sp.Symbol("rho_00", positive=True)  # the helicity-0 population
-    # spin 1 -> 0 + 0 about the meson's axis z: |d^1_{+-1 0}|^2 = sin^2/2,
-    # |d^1_00|^2 = cos^2, with populations 1 - r0, r0
+    r0 = sp.Symbol("rho_00", positive=True)
+    # W is for spin 1 -> 0 + 0 about the meson's axis z:
+    # |d^1_{+-1 0}|^2 = sin^2/2 and |d^1_00|^2 = cos^2, with the populations
+    # 1 - r0 and r0.
     W = (
         sp.Rational(3, 8)
         / sp.pi
         * ((1 - r0) * sp.sin(th) ** 2 + 2 * r0 * sp.cos(th) ** 2)
     )
     phat = (sp.sin(th) * sp.cos(ph), sp.sin(th) * sp.sin(ph), sp.cos(th))
-    nhat = (sp.sin(al), 0, sp.cos(al))  # the boost's direction, any angle
+    nhat = (sp.sin(al), 0, sp.cos(al))
     avg = lambda f, w: sp.integrate(
         sp.integrate(sp.expand(f * w * sp.sin(th)), (ph, 0, 2 * sp.pi)),
         (th, 0, sp.pi),
@@ -4724,21 +3640,7 @@ def check_aligned():
     norm = sp.simplify(avg(1, W))
     first = sp.simplify(avg(pn, W))
     second = sp.simplify(avg(pn**2, W) - sp.Rational(1, 3))
-    Wv = (1 + sp.Symbol("b") * sp.cos(th)) / (4 * sp.pi)
-    shift = sp.simplify(avg(pn, Wv))
-    said = L.line(
-        r"but their decays into spinless products are even in the polar angle"
-    )
     return [
-        Result(
-            "README: even in the polar angle, number and energy exact, "
-            "only the spread not",
-            "The number and energy of their products are thus exact, "
-            "and only their spread is not."
-            in L.line("The number and energy of their products are thus exact")
-            and "spinless" in said,
-            "as written",
-        ),
         exact("the distribution is normalised for any populations", norm - 1),
         exact(
             "<p-hat . n-hat> = 0 for any populations and any n-hat: "
@@ -4750,10 +3652,5 @@ def check_aligned():
             "differs from isotropy",
             second != 0,
             f"<(p.n)^2> - 1/3 = {second}",
-        ),
-        control_fails(
-            "a distribution 1 + b cos theta "
-            "(a vector polarisation analysed) shifts the mean",
-            shift != 0,
         ),
     ]

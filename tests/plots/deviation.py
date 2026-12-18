@@ -9,11 +9,12 @@ import matplotlib.pyplot as plt
 
 from support.compare import FLOOR, checked, two_sided
 
-# thick frames, ticks and lines, readable at the README's width
+# The frames, ticks and lines are thick, so the reader can read them at the
+# width of the README.
 plt.rcParams.update(
     {
-        "font.size": 15,  # 1.5 times matplotlib's default 10
-        # (a visible box, room for the thicker dashes)
+        "font.size": 15,
+        # The legend needs a visible box and room for the thicker dashes.
         "legend.edgecolor": "0.5",
         "legend.handlelength": 2.5,
         "axes.linewidth": 1.5,
@@ -26,8 +27,7 @@ plt.rcParams.update(
     }
 )
 
-
-IDENT = 1e-18  # where bitwise-identical values are drawn on log axes
+IDENT = 1e-18  # The log axes draw bitwise-identical values at this value.
 
 
 def rel(ref, x, E=None):

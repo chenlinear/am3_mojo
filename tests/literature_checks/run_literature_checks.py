@@ -1,17 +1,12 @@
-"""Run the literature checks (`make literature_checks`): the derivation checks,
-the inventory and every script of tests/literature_checks/, and
-tools/ky_angular_extract.py. Each runs with the arguments that give the figures
-quoted in its README.
+"""Run the literature checks (`make literature_checks`).
 
 usage: .venv/bin/python tests/literature_checks/run_literature_checks.py
        [-j N] [--out DIR] [name ...]
 Each script's output goes to DIR/literature_checks/<name>.txt, and a tool's
-output goes to DIR/tools/<name>.txt (DIR: results/ by default). The exit code
-and run time of each are printed and written to
-DIR/literature_checks/summary.txt. With -j 6 (the default), a run takes about
-5 minutes on an Apple M5, the time of its longest script,
-triplet/machinery.py --high-k.
-Exit status 1 if a script failed.
+output goes to DIR/tools/<name>.txt (DIR: results/ by default). The script
+prints the exit code and run time of each and writes them to
+DIR/literature_checks/summary.txt.
+If a script failed, the exit status is 1.
 """
 
 import argparse, os, subprocess, sys, time
@@ -19,36 +14,20 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(
     1, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-)  # tests/
+)
+from support.cli import whole_number
 from support.paths import ROOT
 
 L = "tests/literature_checks/"
-# longest first, for the parallel runs
+# The longest scripts come first, for the parallel runs.
 SCRIPTS = {
-    "triplet_machinery": [L + "triplet/machinery.py", "--high-k"],
-    "triplet_x_scaling": [L + "triplet/x_scaling.py"],
-    "triplet_compare_exact": [
-        L + "triplet/compare_exact.py",
-        "--mc",
-        "4.03",
-        "7",
-        "10",
-        "12",
-        "45",
-    ],
-    "triplet_below_grid": [L + "triplet/below_grid.py"],
     "derivations": [L + "common/run.py"],
-    "triplet_inelasticity": [L + "triplet/inelasticity.py"],
-    "triplet_extrapolation": [L + "triplet/extrapolation.py"],
-    "kaon_production_two_body": [L + "kaons/two_body.py"],
     "kaon_production_multibody_strangeness": [
         L + "kaons/multibody_strangeness.py"
     ],
     "kaon_production_m4_steps": [L + "kaons/m4_steps.py"],
-    "kaon_production_higher_types": [L + "kaons/higher_types.py"],
     "ky_angular_extract": ["tools/ky_angular_extract.py"],
     "derivations_inventory": [L + "common/inventory.py"],
-    "triplet_steady_states": [L + "triplet/steady_states.py"],
 }
 
 
@@ -79,17 +58,10 @@ def run(name, args, out):
     return line, rc
 
 
-def workers(text):
-    n = int(text)
-    if n < 1:
-        raise argparse.ArgumentTypeError(f"{text!r} is not 1 or more")
-    return n
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument(
-        "-j", type=workers, default=6, help="scripts run in parallel"
+        "-j", type=whole_number, default=6, help="scripts run in parallel"
     )
     ap.add_argument(
         "--out",

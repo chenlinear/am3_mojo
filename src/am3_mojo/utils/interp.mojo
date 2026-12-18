@@ -1,17 +1,16 @@
-"""Port of the GSL pieces AM3 uses from `gsl_spline` and
-`gsl_linalg_solve_tridiag`."""
+"""The module follows the piece of GSL that AM3 uses from `gsl_spline`."""
 
 from std.utils.numerics import nan
-from am3_mojo.utils.buffers import *
+from am3_mojo.utils.buffers import FPtr
 
 
 struct LinearSpline(Copyable, Movable):
-    """`gsl_spline` with `gsl_interp_linear` + `gsl_interp_accel`.
+    """The struct follows `gsl_spline` with `gsl_interp_linear` +
+    `gsl_interp_accel`.
 
-    Unlike GSL, which copies the arrays on `gsl_spline_init`, the spline keeps
-    raw pointers to them. The caller guarantees that the arrays outlive the
-    spline and do not change while it is used, as in AM3.
-    """
+    GSL copies the arrays on `gsl_spline_init`, but the spline keeps raw
+    pointers to them. The caller must make sure that the arrays outlive the
+    spline and do not change during its use, as in AM3."""
 
     var xa: FPtr
     var ya: FPtr
@@ -49,7 +48,6 @@ struct LinearSpline(Copyable, Movable):
         mostly move by a few cells. The cell found is the same."""
         var c = self.cache
         if x < self.xa[unsafe_offset=c]:
-            # xa[lo] <= x < xa[hi] (x >= xa[0] = xmin)
             var hi = c
             var step = 1
             var lo = max(hi - step, 0)
@@ -59,8 +57,6 @@ struct LinearSpline(Copyable, Movable):
                 lo = max(hi - step, 0)
             self.cache = self._bsearch(x, lo, hi)
         elif x >= self.xa[unsafe_offset=c + 1]:
-            # xa[lo] <= x < xa[hi], or hi = size - 1 (x <= xmax). x = xmax in
-            # the last cell stays there.
             var lo = min(c + 1, self.size - 2)
             var step = 1
             var hi = min(lo + step, self.size - 1)
@@ -78,9 +74,9 @@ struct LinearSpline(Copyable, Movable):
 
     @inline(.always)
     def eval(mut self, x: Float64) -> Float64:
-        """gsl_spline_eval. Out-of-range input is a GSL domain error (which
-        aborts the C++ program). Here, eval sets `error` and returns NaN for
-        it, as for a NaN input (which GSL lets through)."""
+        """eval follows gsl_spline_eval. Out-of-range input is a GSL domain
+        error, which aborts the C++ program. Here, eval sets `error` and returns
+        NaN for it, as for a NaN input, which GSL lets through."""
         if not (x >= self.xmin and x <= self.xmax):
             self.error = True
             return nan[DType.float64]()
@@ -93,42 +89,3 @@ struct LinearSpline(Copyable, Movable):
         if dx > 0.0:
             return y_lo + (x - x_lo) / dx * (y_hi - y_lo)
         return 0.0
-
-
-def solve_tridiag(
-    diag: FPtr,
-    abovediag: FPtr,
-    belowdiag: FPtr,
-    rhs: FPtr,
-    x: FPtr,
-    N: Int,
-    alpha: FPtr,
-    z: FPtr,
-) -> Bool:
-    """gsl_linalg_solve_tridiag.
-
-    Returns False when a zero pivot was encountered (GSL_EZERODIV).
-    """
-    var ok = True
-    alpha[unsafe_offset=0] = diag[unsafe_offset=0]
-    z[unsafe_offset=0] = rhs[unsafe_offset=0]
-    if alpha[unsafe_offset=0] == 0.0:
-        ok = False
-    for i in range(1, N):
-        var t = belowdiag[unsafe_offset=i - 1] / alpha[unsafe_offset=i - 1]
-        alpha[unsafe_offset=i] = (
-            diag[unsafe_offset=i] - t * abovediag[unsafe_offset=i - 1]
-        )
-        z[unsafe_offset=i] = rhs[unsafe_offset=i] - t * z[unsafe_offset=i - 1]
-        if alpha[unsafe_offset=i] == 0.0:
-            ok = False
-    x[unsafe_offset=N - 1] = z[unsafe_offset=N - 1] / alpha[unsafe_offset=N - 1]
-    if N >= 2:
-        var i = N - 2
-        while i >= 0:
-            x[unsafe_offset=i] = (
-                z[unsafe_offset=i]
-                - abovediag[unsafe_offset=i] * x[unsafe_offset=i + 1]
-            ) / alpha[unsafe_offset=i]
-            i -= 1
-    return ok

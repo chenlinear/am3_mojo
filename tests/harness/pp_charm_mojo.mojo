@@ -1,50 +1,55 @@
-"""Prints am3_mojo's charm production in pp collisions
-(tests/unit/test_added_processes.py), by mode:
-  kernel           per proton energy E_j of the default hadron grid, a line
-                   with E_j [GeV] and the cross section times the fraction of
-                   E_j in all charm hadrons (sig_kappa_C) [cm^2]. Then, per
-                   pair of a hadron and its antiparticle (D+-, D0 and anti-D0,
-                   Ds+-, Lambda_c+ and anti-Lambda_c-), the line holds the
-                   cross section sigma_h [cm^2] of one of them and its mean
-                   fraction <x> of E_j. These values come from the kernel from
-                   1 TeV on, and from the delta-functional term below.
-  sigma E...       pp_charm_sigma_cc [cm^2] at each proton energy E [GeV].
-  inel E...        AM3's inelastic cross section sigma_inel [cm^2] (Kafexhiu et
-                   al. 2014, eq. 1, with the pi+- threshold) at each E [GeV].
-  shape d E        the closed form's g at x_m = exp(-m d), m = 0, 1, ...
-                   (pp_charm_shape), one value per line, at E [GeV].
+"""The program prints am3_mojo's charm production in pp collisions
+(tests/unit/test_added_processes.py).
+
+Arguments: kernel [pp] | sigma E... | inel E... | shape d E, with the proton
+energy E in GeV. With `pp`, the kernel has the charm fractions measured in pp
+collisions.
 """
 
 from std.sys import argv
 
 from am3_mojo.model.arrays import AM3Arrays
-from am3_mojo.physics.proton_proton import (
-    pp_charm_sigma_cc,
+from am3_mojo.physics.decay.short_lived import at_once_tables
+from am3_mojo.physics.proton_proton.charm import (
     pp_charm_shape,
-    ProtonProton,
+    pp_charm_sigma_cc,
 )
+from am3_mojo.physics.proton_proton.proton_proton import ProtonProton
 from am3_mojo.utils.constants import C_LIGHT, MASS_PI
 
 
-def kernel():
+def kernel(pp_fractions: Bool):
     var dat = AM3Arrays()
     var pp = ProtonProton(dat, False)
-    pp.initialize_kernels(dat, 100.0, 0, 0, False, True)
+    pp.initialize_kernels(
+        dat,
+        100.0,
+        0,
+        0,
+        False,
+        False,
+        False,
+        False,
+        True,
+        pp_fractions,
+        False,
+        at_once_tables(dat, ProtonProton.at_once_species(False, False)),
+    )
     var nh = dat.nbins_had
     for j in range(nh):
         var Ej = dat.egrid_had[j]
-        var line = String(Ej, " ", pp.sig_kappa_C[j])
+        var line = String(Ej, " ", pp.charm.sig_kappa_C[j])
         for h in range(4):
             var n = 0.0
             var e = 0.0
             for i in range(nh):
-                var k = pp.KER_PP2C[h].get(i, j) / C_LIGHT
+                var k = pp.charm.KER_PP2C[h].get(i, j) / C_LIGHT
                 n += dat.dlnE * k
                 e += dat.dlnE * k * dat.egrid_had[i] / Ej
-            var l = pp.cd_l[h][j]
+            var l = pp.charm.cd_l[h][j]
             if l >= 0:
-                var w = pp.cd_w[h][j]
-                n = pp.cd_n[h][j] / C_LIGHT
+                var w = pp.charm.cd_w[h][j]
+                n = pp.charm.cd_n[h][j] / C_LIGHT
                 e = (
                     n
                     * ((1.0 - w) * dat.egrid_had[l] + w * dat.egrid_had[l + 1])
@@ -58,7 +63,7 @@ def main() raises:
     var args = argv()
     var mode = String(args[1]) if len(args) > 1 else String("kernel")
     if mode == "kernel":
-        kernel()
+        kernel(len(args) > 2)
     elif mode == "sigma":
         for k in range(2, len(args)):
             print(pp_charm_sigma_cc(Float64(String(args[k]))))

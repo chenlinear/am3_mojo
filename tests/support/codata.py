@@ -1,7 +1,7 @@
-"""The CODATA 2018 values (cgs and eV) in which the scenarios and test sources
-are written. They are in a separate module because support.units reads the
-code's constants with sympy. A benchmark process (time_scenario.py) must not
-load sympy: its peak memory is that of the simulation."""
+"""The scenarios and the test sources use these CODATA 2018 values (cgs and
+eV). They are in a separate module because support.units reads the constants
+of the code with sympy. A benchmark process (time_scenario.py) must not load
+sympy, because its peak memory must be that of the simulation."""
 
 C_CGS = 2.99792458e10
 ME_C2_EV = 510998.95

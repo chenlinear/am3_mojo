@@ -1,19 +1,18 @@
-"""The checks read their README side from the file, so that an edited equation
-is checked again. The checks assert verbatim what the parser cannot read
-(evaluation brackets, limits, min).
+"""The checks read their README side from the file, so an edited equation goes
+through its check again. The checks assert verbatim what the parser cannot
+read (evaluation brackets, limits, min).
 
-`to_sympy` fails loudly on anything left over. A symbol not in `tokens` is an
-error (`\\pi` and `e`, plain symbols to sympy, become the constants). So is a
-function neither elementary nor in `funcs` (`\\gamma(x)` is the gamma function).
-`\\ln^2 2k`, ln(k)^22 to sympy, is rewritten first. A symbol before parentheses
-(`k(S - k)`, a call to sympy) is a product unless named in `funcs`, and a/(b) c
-is (a/(b)) c. `\\log` is the natural logarithm, as parse_latex reads it (the
-check of Koers et al.'s fit substitutes the README's log10).
+In `to_sympy`, a function that is neither elementary nor in `funcs` is an
+error (`\\gamma(x)` is the gamma function). `normalise` first rewrites
+`\\ln^2 2k`, which is ln(k)^22 to sympy. Unless `funcs` names it, a symbol
+before parentheses (`k(S - k)`, a call to sympy) is a product. `\\log` is the
+natural logarithm, as parse_latex reads it (the check of the fit of Koers et
+al. substitutes the log10 of the README).
 
-The folder knowledge/papers/ is git-ignored, and without a paper's tarball,
-`in_paper` returns None. Sources without TeX (scans, books) are transcribed in
-the paper's notation, with page and equation numbers, in the module that uses
-them.
+The folder knowledge/papers/ is git-ignored. Without the tarball of a paper,
+`in_paper` returns None. The module that uses a source without TeX (a scan, a
+book) transcribes it in the notation of the paper, with page and equation
+numbers.
 """
 
 import csv, gzip, importlib, io, re, sys, tarfile, warnings
@@ -34,19 +33,40 @@ warnings.filterwarnings("ignore", message=".*antlr4.*")
 from sympy.parsing.latex import parse_latex
 
 ROOT = Path(__file__).resolve().parents[3]
-PROCESSES = ("annihilation", "triplet", "neutron_decay", "kaons", "charm")
+PROCESSES = (
+    "slow_compton",
+    "annihilation",
+    "triplet",
+    "magnetic_pairs",
+    "double_pairs",
+    "gamma_gamma",
+    "gamma_gamma_hadrons",
+    "target_gas",
+    "gas_annihilation",
+    "pp_low_energy",
+    "pion_dalitz",
+    "pp_neutrons",
+    "neutron_decay",
+    "kaons",
+    "eta",
+    "hyperons",
+    "charm",
+    "bottom",
+    "neutrino_oscillation",
+)
 FILES = {
     p: ROOT / "tests" / "literature_checks" / p / "README.md" for p in PROCESSES
 }
 PAPERS = ROOT / "knowledge" / "papers"
 HEPDATA = ROOT / "knowledge" / "HEPData"
 LEE = "arXiv-2010.15430v1.tar.gz"  # Lee, Lyubyakin & Stotsky
-LIPARI = "arXiv-0704.0718v1.tar.gz"  # Lipari, Lusignoli & Meloni
-HUEMMER = "arXiv-1002.1310v3.tar.gz"  # Hümmer et al.
+VURM = "arXiv-0807.2540v2.tar.gz"  # Vurm & Poutanen
 HAYEN = "arXiv-1709.07530v2.tar.gz"  # Hayen et al.
+HUEMMER = "arXiv-1002.1310v3.tar.gz"  # Hümmer et al.
 KOERS = "arXiv-hep-ph0611219v1.tar.gz"  # Koers et al.
 KELNER = "arXiv-astro-ph0606058v1.tar.gz"  # Kelner et al.
 NA49 = "arXiv-1004.1889v1.tar.gz"  # Anticic et al. (NA49)
+LIPARI = "arXiv-0704.0718v1.tar.gz"  # Lipari, Lusignoli & Meloni
 ELEMENTARY = (
     sp.log,
     sp.exp,
@@ -66,41 +86,15 @@ ELEMENTARY = (
 PLACEHOLDER = "\\Omega_{%d}"
 FUNCTION = "\\Phi_{%d}"
 
-_OVERRIDE = {}
 LINK = re.compile(r"\[([^\]]*)\]\([^)\s]*\)")
 
 
 def text(file):
-    """In Markdown, links are reduced to their text, so that citation links do
-    not break the pins (no link stands inside the mathematics)."""
-    if file in _OVERRIDE:
-        return _OVERRIDE[file]
+    """In Markdown, this function reduces links to their text, so that citation
+    links do not break the pins. No link stands inside the mathematics."""
     path = FILES.get(file, file)
     t = path.read_text()
     return LINK.sub(r"\1", t) if path.suffix == ".md" else t
-
-
-class patched:
-    """For the controls: a broken equation must fail the check that the real one
-    passes."""
-
-    def __init__(self, old, new, file):
-        self.old, self.new, self.file = old, new, file
-
-    def __enter__(self):
-        t = text(self.file)
-        if t.count(self.old) != 1:
-            raise LookupError(
-                f"{self.file}: found {t.count(self.old)} times: {self.old}"
-            )
-        self.outer = _OVERRIDE.get(self.file)
-        _OVERRIDE[self.file] = t.replace(self.old, self.new)
-
-    def __exit__(self, *exc):
-        if self.outer is None:
-            del _OVERRIDE[self.file]
-        else:
-            _OVERRIDE[self.file] = self.outer
 
 
 def line(pin, file):
@@ -139,8 +133,6 @@ def table(head, file):
 
 
 def after(prefix, file):
-    """The inline math after the prefix (which ends with
-    $) on the prefix's line."""
     return between(line(prefix, file), prefix, "$")
 
 
@@ -171,9 +163,6 @@ class page:
     def after(self, prefix, file=None):
         return after(prefix, self.file if file is None else file)
 
-    def patched(self, old, new, file=None):
-        return patched(old, new, self.file if file is None else file)
-
 
 def tex_source(name):
     path = PAPERS / name
@@ -186,7 +175,7 @@ def tex_source(name):
                 for m in tar.getmembers()
                 if m.isfile() and m.name.endswith(".tex")
             )
-    except tarfile.ReadError:  # a single gzipped .tex file
+    except tarfile.ReadError:  # The paper is one gzipped .tex file.
         return gzip.open(path).read().decode("latin-1")
 
 
@@ -246,6 +235,27 @@ def hepdata(ins):
     return out
 
 
+def hepdata_yaml(ins, table):
+    """This function is for the HEPData records on file as YAML only."""
+    files = sorted(HEPDATA.glob(f"HEPData-{ins}-v*yaml.tgz"))
+    if not files:
+        return None
+    with tarfile.open(files[-1]) as tar:
+        (member,) = [
+            m for m in tar.getmembers() if m.name.endswith(f"/{table}.yaml")
+        ]
+        values, _, bins = (
+            tar.extractfile(member)
+            .read()
+            .decode()
+            .partition("independent_variables:")
+        )
+    cells = re.findall(r"symerror: ([^}]+)\}\s+value: (\S+)", values)
+    edges = re.findall(r"\{high: ([^,]+), low: ([^}]+)\}", bins)
+    assert len(cells) == len(edges) > 0, (ins, table)
+    return tuple((lo, hi, v, e) for (e, v), (hi, lo) in zip(cells, edges))
+
+
 def _depths(tex):
     depth, out = 0, []
     for ch in tex:
@@ -300,13 +310,12 @@ def instantiate(tex, sign):
 
 
 def normalise(tex):
-    """Rewrites what parse_latex reads wrongly."""
     tex = re.sub(
         r"\\(thinspace|thickspace|negthinspace|textstyle|displaystyle|[,;!])",
         " ",
         tex,
     )
-    # physics package: \qty(...) is (...)
+    # In the physics package, \qty(...) is (...).
     tex = re.sub(r"\\qty\s*(?=[(\[])", "", tex)
     tex = re.sub(r"\\mathrm\{\\?log\}", r"\\ln", tex)
     tex = re.sub(r"\{([^{}]*)\\over([^{}]*)\}", r"\\frac{\1}{\2}", tex)
@@ -347,9 +356,9 @@ def _slash_groups(tex):
 
 
 def _replace_token(tex, token, repl, call=False):
-    """A letter token (m, p_+) is replaced unless it is inside a command name
-    (the c of \\cdot). Next to other letters, it is replaced too
-    (mc^2 is m c^2)."""
+    """This function does not replace a letter token (m, p_+) inside a command
+    name (the c of \\cdot). It replaces a token next to other letters (mc^2 is
+    m c^2)."""
     out, i, count, n = [], 0, 0, len(token)
 
     def fits(j):
@@ -379,6 +388,14 @@ def _replace_token(tex, token, repl, call=False):
     return "".join(out), count
 
 
+@lru_cache(None)
+def _parsed(tex):
+    """The derivation checks parse most of their strings more than once, and
+    parse_latex took half of their run time. Its results are immutable SymPy
+    objects, so the checks can share them."""
+    return parse_latex(tex, strict=True)
+
+
 def to_sympy(tex, tokens, funcs=None, sign=None):
     funcs = funcs or {}
     if sign is not None:
@@ -395,14 +412,15 @@ def to_sympy(tex, tokens, funcs=None, sign=None):
             targets[sp.Symbol(PLACEHOLDER.replace("\\", "") % n)] = sp.sympify(
                 tokens[token]
             )
-    # a symbol before parentheses multiplies them: n (a/b)^{1/2} is not the call
-    # n(a/b), square-rooted
-    tex = re.sub(r"(\\Omega_\{\d+\})\s*\(", r"\1\\cdot(", tex)
+    # A symbol before parentheses multiplies them: n (a/b)^{1/2} is not the call
+    # n(a/b), square-rooted. So does pi: pi (a/b)^2 is not the call pi(a/b),
+    # squared.
+    tex = re.sub(r"(\\Omega_\{\d+\}|\\pi(?![A-Za-z]))\s*\(", r"\1\\cdot(", tex)
     # A comma or full stop at the end belongs to the sentence. Anything else
     # left unparsed is an error. (The lenient parser drops what follows the
     # first complete expression, for example a dangling sign.)
     tex = re.sub(r"(?<!\\)[,.]\s*$", "", tex)
-    expr = parse_latex(tex, strict=True)
+    expr = _parsed(tex)
     for f in sorted(expr.atoms(AppliedUndef), key=lambda f: -sp.count_ops(f)):
         name = f.func.__name__
         if name in calls:
@@ -447,8 +465,8 @@ def to_sympy(tex, tokens, funcs=None, sign=None):
 
 def _evaluated(e):
     """parse_latex builds unevaluated expressions (an exponent -1/2 stays
-    Mul(-1, 1/2)). Rebuilt node by node with evaluation on, they take sympy's
-    canonical form."""
+    Mul(-1, 1/2)). This function rebuilds them node by node with evaluation on,
+    so they take the canonical form of sympy."""
     return e if e.is_Atom else e.func(*[_evaluated(a) for a in e.args])
 
 
@@ -460,9 +478,7 @@ PLAIN = standard_transformations + (
 
 
 def plain(tex, tokens):
-    """Parses a formula of a code docstring: plain text, ^ for powers, implicit
-    products, [ ] as brackets, and ln, exp, sqrt and pi. A digit can precede a
-    token: 2k is 2 k."""
+    """A digit can precede a token: 2k is 2 k."""
     names = {"ln": sp.log, "exp": sp.exp, "sqrt": sp.sqrt, "pi": sp.pi}
     for n, token in enumerate(sorted(tokens, key=len, reverse=True)):
         tex, count = re.subn(

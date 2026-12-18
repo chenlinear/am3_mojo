@@ -1,52 +1,60 @@
-"""Published NLO charm production in pp collisions, as data: the spectra that
-the closed form of tests/literature_checks/charm/README.md ("Production in pp
-collisions") is fitted to, the charm-pair cross section and the fragmentation
-inputs. tests/literature_checks/charm/charm_production.py (cpp.*) refits the
-closed form to these spectra and derives that page's numbers from them.
-tests/unit/test_added_processes.py compares the code with them.
+"""Published NLO charm production in pp collisions, as data: the spectra, the
+charm-pair cross section and the fragmentation inputs.
+tests/literature_checks/charm/README.md ("Production in pp collisions") fits its
+closed form to the spectra. tests/literature_checks/charm/charm_production.py
+(cpp.*) refits the closed form to these spectra and derives that page's numbers
+from them. tests/unit/test_added_processes.py compares the code with them.
 
-Every curve was digitized from the vector paths of the figure in the arXiv
-source (a PDF inside the tarball), not from a rendered image.
-The tables are read from the LaTeX sources. tools/charm_pp_extract.py
+Every curve comes from the vector paths of the figure in the arXiv source (a
+PDF inside the tarball), not from a rendered image.
+The tables come from the LaTeX sources. tools/charm_pp_extract.py
 regenerates the block below (between the "generated" markers) from the tarballs
 in knowledge/papers/. Its docstring has the method.
 
 BERSS15_FIG2
     Bhattacharya, Enberg, Reno, Sarcevic & Stasto 2015 (JHEP 06 (2015) 110,
     arXiv:1502.01076v2), Fig. 2: dsigma/dx_c [pb] of the charm quark in pN
-    collisions against x_c = E_c/E_p (lab frame), for E_p = 1e3, 1e6, 1e9 GeV
-    (legends "10^3 GeV", "10^6 GeV", "10^9 GeV") and an isoscalar nucleon
-    target, CT10 PDFs, m_c = 1.27 GeV, (M_F, mu_R) = (2.1, 1.6) m_T, over
-    0.01 <= x_c <= 0.6. As printed, its level is 1/0.697 times that of the same
-    calculation replotted in BERSS16_FIG12 (curve "BERSS"). The closed form is
-    fitted to it at the replotted level.
+    collisions against x_c = E_c/E_p (lab frame), over 0.01 <= x_c <= 0.6. The
+    curves are for E_p = 1e3, 1e6, 1e9 GeV (legends "10^3 GeV", "10^6 GeV",
+    "10^9 GeV"). The calculation has an isoscalar nucleon target, CT10 PDFs,
+    m_c = 1.27 GeV and (M_F, mu_R) = (2.1, 1.6) m_T. As printed, its level is
+    1/0.697 times that of the same calculation replotted in BERSS16_FIG12
+    (curve "BERSS"). The charm page fits the closed form to it at the replotted
+    level.
 BERSS16_FIG12
     Bhattacharya, Enberg, Jeong, Kim, Reno, Sarcevic & Stasto 2016 (JHEP 11
-    (2016) 167, arXiv:1607.00193v2), Fig. 12 (one panel holding both energies):
-    charm-quark dsigma/dx_F [mub] in NLO QCD at E_p = 1e6 and 1e9 GeV (the
-    caption calls it dsigma/dx_E, and the text sets x_c = x_E ~ x_F),
-    0.01 <= x_F <= 0.6. Curves "nCTEQ15-Proton" (free-proton target, the PDFs of
-    their Table 1) and "BERSS" (the 2015 result above). Keys (curve, E_p). The
+    (2016) 167, arXiv:1607.00193v2), Fig. 12 (one panel that holds both
+    energies): the charm-quark dsigma/dx_F [mub] in NLO QCD at E_p = 1e6 and
+    1e9 GeV, over 0.01 <= x_F <= 0.6. The caption calls it dsigma/dx_E, and the
+    text sets x_c = x_E ~ x_F. The curves are "nCTEQ15-Proton" (free-proton
+    target, the PDFs of their Table 1) and "BERSS" (the 2015 result above). The
     nCTEQ15-Proton curve has its computed points (x = 10^(-2 + k/10)) as
     vertices. It ends at x = 0.501 inside the frame.
 CARPIO20_FIG7_NLO
     Carpio, Murase, Reno, Sarcevic & Stasto 2020 (PRD 102, 103001,
     arXiv:2007.07945v2), Fig. 7, curve "NLO QCD":
     x_E dsigma/dx_E [mub] of pp -> D0 X (D0 only) at E_p = 1e11 GeV against
-    x_E = E_D0/E_p, 1e-6 <= x_E <= 0.72:
-    NLO charm quarks (m_c = 1.3 GeV) times the Kniehl-Kramer D0 fragmentation
-    function of their Table I.
+    x_E = E_D0/E_p, over 1e-6 <= x_E <= 0.72. The curve is the NLO charm quarks
+    (m_c = 1.3 GeV) times the Kniehl-Kramer D0 fragmentation function of their
+    Table I.
+BERSS16_FIG3_BB
+    BERSS 2016 Fig. 3 (left): the NLO sigma(pp -> b bbar X) [mub] against E_p
+    [GeV] for a free proton target (nCTEQ15-01) at the central scales
+    (M_F, M_R) = (2.1, 1.6) m_b, m_b = 4.5 GeV. The data are the vertices of the
+    curve, which joins them by straight lines. The figure cuts the curve at its
+    lower frame edge (1 mub), so the first vertex lies on that edge. The bottom
+    page (tests/literature_checks/bottom/README.md) takes its table from here,
+    and extends the first line to 1e4 GeV.
 BERSS16_TABLE1
     BERSS 2016 Table 1: NLO sigma(pp -> c cbar X) and sigma(pA -> c cbar X)/A
     (nitrogen) [mub] for the scale factors (N_F, N_R) = (2.1, 1.6) times m_T or
-    m_c, nCTEQ15-01 (free nucleons) and nCTEQ15-14 (nitrogen) PDFs,
-    m_c = 1.27 GeV. Columns (pp m_T, pp m_c, pA/A m_T, pA/A m_c, ratio m_T,
-    ratio m_c). E_p = 1e2 ... 1e10 GeV.
+    m_c, at E_p = 1e2 ... 1e10 GeV. The calculation has the nCTEQ15-01 (free
+    nucleons) and nCTEQ15-14 (nitrogen) PDFs and m_c = 1.27 GeV.
 CARPIO20_TABLE1
     Carpio et al. Table I: (N, epsilon) of
     D_c^h(z) = N z (1-z)^2 / [(1-z)^2 + epsilon z]^2, with Kniehl & Kramer's LO
-    epsilon and N rescaled to their fragmentation fractions. Their D0 curve is
-    made with the epsilon of KK06_TABLE1_LO_C.
+    epsilon and N rescaled to their fragmentation fractions. Their D0 curve
+    uses the epsilon of KK06_TABLE1_LO_C.
 LISOVYI16_TABLE12
     Lisovyi, Verbytskyi & Zenaiev 2016 (EPJC 76, 397, arXiv:1509.01061v4),
     Table 12 (the global average of e+e-, ep and pp data), middle column
@@ -61,8 +69,8 @@ KK06_TABLE1_LO_C
     Sec. 3.2). The charm page takes epsilon from here and the normalization from
     LISOVYI16_TABLE12.
 
-Units: energies in GeV, cross sections as each comment says (mub = microbarn,
-pb = picobarn).
+Units: the energies are in GeV, and the cross sections are as each comment says
+(mub = microbarn, pb = picobarn).
 """
 
 # --- generated by tools/charm_pp_extract.py ---
@@ -1028,49 +1036,49 @@ BERSS16_FIG12 = {  # (curve, E_p [GeV]): [(x_F, dsigma/dx_F [mub])]
 }
 # (x_E, x_E dsigma/dx_E [mub]), pp -> D0 X at E_p = 1e11 GeV, NLO QCD
 CARPIO20_FIG7_NLO = [
-    (1.1e-06, 5067.6),
-    (1.3e-06, 5155.4),
-    (1.5e-06, 5249.9),
-    (1.8e-06, 5335.6),
-    (2.1e-06, 5392.2),
-    (2.5e-06, 5402.5),
-    (3e-06, 5367.8),
-    (3.5e-06, 5315),
-    (4.1e-06, 5284.6),
-    (4.8e-06, 5308),
-    (5.6e-06, 5384),
-    (6.6e-06, 5483.9),
-    (7.8e-06, 5568.5),
-    (9.1e-06, 5610.9),
-    (1.07e-05, 5612.2),
-    (1.26e-05, 5591),
-    (1.48e-05, 5567.8),
-    (1.74e-05, 5549),
-    (2.04e-05, 5526.7),
-    (2.4e-05, 5489.6),
-    (2.82e-05, 5433.1),
-    (3.31e-05, 5366.4),
-    (3.89e-05, 5308.4),
-    (4.57e-05, 5277.4),
-    (5.37e-05, 5278.2),
-    (6.31e-05, 5297.2),
-    (7.41e-05, 5312.1),
-    (8.71e-05, 5305.1),
-    (0.0001023, 5278.9),
-    (0.0001202, 5254.1),
-    (0.0001413, 5254.5),
-    (0.000166, 5288.9),
-    (0.000195, 5340.7),
-    (0.0002291, 5376.7),
-    (0.0002692, 5364.5),
-    (0.0003162, 5295.1),
-    (0.0003715, 5188.9),
-    (0.0004365, 5079.4),
-    (0.0005129, 4992.4),
-    (0.0006026, 4930.5),
-    (0.0007079, 4880.3),
-    (0.0008318, 4826.3),
-    (0.0009772, 4761),
+    (1.122e-06, 5067.6),
+    (1.3183e-06, 5155.4),
+    (1.5488e-06, 5249.9),
+    (1.8197e-06, 5335.6),
+    (2.138e-06, 5392.2),
+    (2.5119e-06, 5402.5),
+    (2.9512e-06, 5367.8),
+    (3.4674e-06, 5315),
+    (4.0738e-06, 5284.6),
+    (4.7863e-06, 5308),
+    (5.6234e-06, 5384),
+    (6.6069e-06, 5483.9),
+    (7.7625e-06, 5568.5),
+    (9.1201e-06, 5610.9),
+    (1.0715e-05, 5612.2),
+    (1.2589e-05, 5591),
+    (1.4791e-05, 5567.8),
+    (1.7378e-05, 5549),
+    (2.0417e-05, 5526.7),
+    (2.3988e-05, 5489.6),
+    (2.8184e-05, 5433.1),
+    (3.3113e-05, 5366.4),
+    (3.8904e-05, 5308.4),
+    (4.5709e-05, 5277.4),
+    (5.3703e-05, 5278.2),
+    (6.3096e-05, 5297.2),
+    (7.4131e-05, 5312.1),
+    (8.7096e-05, 5305.1),
+    (0.00010233, 5278.9),
+    (0.00012023, 5254.1),
+    (0.00014125, 5254.5),
+    (0.00016596, 5288.9),
+    (0.00019498, 5340.7),
+    (0.00022909, 5376.7),
+    (0.00026915, 5364.5),
+    (0.00031623, 5295.1),
+    (0.00037153, 5188.9),
+    (0.00043652, 5079.4),
+    (0.00051286, 4992.4),
+    (0.00060256, 4930.5),
+    (0.00070795, 4880.3),
+    (0.00083176, 4826.3),
+    (0.00097724, 4761),
     (0.0011481, 4688.7),
     (0.001349, 4618.7),
     (0.0015849, 4558),
@@ -1125,6 +1133,16 @@ BERSS16_TABLE1 = {
     1e09: (26700.0, 24400.0, 23500.0, 21100.0, 0.88, 0.86),
     1e10: (56600.0, 46700.0, 49400.0, 39100.0, 0.87, 0.84),
 }
+# (E_p [GeV], sigma(pp -> b bbar X) [mub]), free proton, central scales
+BERSS16_FIG3_BB = [
+    (12822.6, 1),
+    (100002, 8.8112),
+    (999972, 49.307),
+    (9.99858e06, 190.21),
+    (1.00009e08, 598.98),
+    (1.00005e09, 1650.9),
+    (9.99931e09, 4087.3),
+]
 CARPIO20_TABLE1 = {  # hadron: (N, epsilon)
     "D+": (0.238, 0.104),
     "D0": (0.577, 0.101),

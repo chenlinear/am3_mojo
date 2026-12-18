@@ -1,6 +1,6 @@
 """Simulation scenarios shared by the tests, checks, figures and benchmark.
 
-Each drives an `AM3()` object through the public Python API only, so the same
+Each scenario uses only the public Python API of an `AM3()` object, so the same
 code runs with am3_mojo and with the C++ AM3.
 """
 
@@ -27,14 +27,22 @@ def evolve(am3, n_steps, every, after=None):
         yield done
 
 
+def set_target_gas(am3, density):
+    """The target gas is ionized hydrogen, so it has as many electrons as
+    protons. The C++ AM3 has only the protons (the target of its pp
+    collisions)."""
+    am3.set_pp_target_proton_density(density)
+    if hasattr(am3, "set_target_electron_density"):
+        am3.set_target_electron_density(density)
+
+
 def set_processes(am3, **switches):
-    """set_process_<name>(on) for every name=on, in this order."""
     for name, on in switches.items():
         getattr(am3, "set_process_" + name)(on)
 
 
 def blazar_switches(am3):
-    """The switches of the blazar model of AM3's example notebook."""
+    """The switches are those of the blazar model of AM3's example notebook."""
     am3.set_verbosity_level(False)
     set_processes(
         am3,
@@ -61,7 +69,7 @@ def blazar_switches(am3):
 
 
 def blazar_simple(am3, n_steps=800, every=100):
-    """The proton-synchrotron blazar model of AM3's example notebook
+    """This is the proton-synchrotron blazar model of AM3's example notebook
     (docs/examples/blazar_simple_example.ipynb)."""
     blazar_switches(am3)
     am3.init_kernels()
@@ -100,8 +108,6 @@ def blazar_simple(am3, n_steps=800, every=100):
 
 
 def leptohadronic_switches(am3):
-    """Every process on. The e+/- kernel of the quantum synchrotron depends on
-    B, and the next step rebuilds it."""
     am3.set_verbosity_level(False)
     set_processes(
         am3,
@@ -116,16 +122,17 @@ def leptohadronic_switches(am3):
     )
 
 
-def leptohadronic_params(am3, bfield=300.0, time_step_frac=3e-3):
-    """A dense source in a strong field, in which every hadronic
+def leptohadronic_params(am3):
+    """The source is dense and its field is strong, so that every hadronic
     process matters."""
     radius = 3e14
     volume = sphere_volume(radius)
-    am3.set_mag_field(bfield)
+    am3.set_mag_field(300.0)
     am3.set_escape_timescale(radius / C_CGS)
     am3.set_expansion_timescale(3 * radius / C_CGS)
-    am3.set_pp_target_proton_density(1e8)
-    am3.set_solver_time_step(time_step_frac * radius / C_CGS)
+    set_target_gas(am3, 1e8)
+    dt = 3e-3 * radius / C_CGS
+    am3.set_solver_time_step(dt)
     am3.set_powerlaw_injection_parameters_electrons(
         volume,
         3e41,
@@ -146,24 +153,21 @@ def leptohadronic_params(am3, bfield=300.0, time_step_frac=3e-3):
         2.0,
         1.0,
     )
-    return time_step_frac * radius / C_CGS
+    return dt
 
 
 def leptohadronic_all(am3, n_steps=300, every=50):
-    """Every process on. The time step (3e-3 R/c) is too long for converged
-    spectra. A tenth of that time step gives 1.8 times the e+- at 0.6 MeV and
-    17 % fewer photons at 1e16 eV. The comparison with the C++ AM3 only checks
-    that both codes solve the same equations."""
+    """The time step (3e-3 R/c) is too long for converged spectra. A tenth of
+    that time step gives 1.8 times the e+- at 0.6 MeV and 13 % fewer photons at
+    1e16 eV. The comparison with the C++ AM3 only checks that both codes solve
+    the same equations."""
     leptohadronic_switches(am3)
     am3.init_kernels()
     leptohadronic_params(am3)
     yield from evolve(am3, n_steps, every)
 
 
-def ssc_external(am3, n_steps=400, every=100):
-    """Leptonic SSC + external black-body photon field (as in the TDE example):
-    no hadronic processes, merged e+/-, no SED parsing, max-energy estimate,
-    user escape/extra-cooling arrays, reduced energy grid."""
+def ssc_external_switches(am3):
     am3.set_verbosity_level(False)
     am3.update_energy_grid(1e-6, 1e2, 1e17)
     set_processes(
@@ -175,6 +179,12 @@ def ssc_external(am3, n_steps=400, every=100):
     )
     am3.set_estimate_max_energies(True)
     am3.set_lep_optimizer_on()
+
+
+def ssc_external(am3, n_steps=400, every=100):
+    """This scenario covers the code paths of a leptonic SSC model with an
+    external black-body photon field (as in the TDE example)."""
+    ssc_external_switches(am3)
     am3.init_kernels()
     radius = 1e16
     volume = sphere_volume(radius)
@@ -193,7 +203,7 @@ def ssc_external(am3, n_steps=400, every=100):
         1.0,
     )
     eg = am3.get_egrid_photons()
-    kT = 10.0  # eV
+    kT = 10.0
     bb = eg**3 / np.expm1(np.minimum(eg / kT, 700.0)) / 1e30
     am3.set_injection_rate_photons(bb * 1e-8)
     am3.set_t_pair_extra_cooling(np.full(am3.get_grid_size_lep(), 1e9))
@@ -203,10 +213,7 @@ def ssc_external(am3, n_steps=400, every=100):
     yield from evolve(am3, n_steps, every)
 
 
-def exotic(am3, n_steps=200, every=50):
-    """Rarely used code paths: full gamma-gamma pair kernel, pp QGSJET/Geant4
-    models with pi0 into the cascade, RK4 source integration in the solver,
-    user-set arrays and a field change mid-run."""
+def exotic_switches(am3):
     am3.set_verbosity_level(False)
     am3.update_energy_grid(1e-2, 1e3, 3e14)
     set_processes(am3, parse_sed=True, annihilation=True)
@@ -218,8 +225,24 @@ def exotic(am3, n_steps=200, every=50):
     am3.set_process_pp_emission_pi0_into_cascade(True)
     am3.set_solver_simpleqintegration(True)
     am3.set_had_optimizer_on()
-    # (set_had_optimizer_on switches it off)
+    # This call comes after set_had_optimizer_on, which switches this cooling
+    # off.
     am3.set_process_bethe_heitler_cooling(True)
+
+
+def exotic(am3, n_steps=200, every=50):
+    """This scenario covers rarely used code paths. They are the full
+    gamma-gamma pair kernel and the QGSJET model of the pp pions, with their
+    pi0 in the cascade. It also covers user-set arrays and a field change
+    mid-run.
+
+    Two calls of exotic_switches change no result. The Geant4 model of the pp
+    photons (set_pp_model_neutral_pions(2)) does not act, because the pi0 go
+    into the cascade. With the RK4 source integral of the solver
+    (set_solver_simpleqintegration) off, all getters but its own give the
+    same bits. test_pp_photon_models_follow_kafexhiu_2014 tests the photon
+    models, and tests/unit/test_fixes.py tests the RK4 integral."""
+    exotic_switches(am3)
     am3.init_kernels()
     radius = 1e14
     volume = sphere_volume(radius)
@@ -227,7 +250,7 @@ def exotic(am3, n_steps=200, every=50):
     am3.set_escape_timescale(radius / C_CGS)
     am3.set_escape_fraction_neutral_particles(0.5)
     am3.set_escape_fraction_charged_particles(0.1)
-    am3.set_pp_target_proton_density(1e9)
+    set_target_gas(am3, 1e9)
     am3.set_solver_time_step(1e-2 * radius / C_CGS)
     am3.set_powerlaw_injection_parameters_electrons(
         volume,

@@ -1,27 +1,23 @@
-"""Inventory of the equations of the process pages (the README.md of each
-process folder of tests/literature_checks/). It gives the source of each
-equation, how the equation relates to that source, the checks that cover it and
-its derivation check.
-
-Each derivation module lists the entries of its equations (INVENTORY, of
-verify.Entry, and ALSO). Each entry pins a piece of the equation's LaTeX, copied
-from its page (the entry's file, a key of latex.FILES). The pin must occur
-exactly once in that page.
-A display equation (a formula line between two lines holding only $$) with
-several relations has one entry. ALSO pins its other relations to that entry,
-whose derivation check covers them too. Run from the repository root:
+"""This script prints the inventory of the equations of the process pages (the
+README.md of each process folder of tests/literature_checks/). Run from the
+repository root:
   .venv/bin/python tests/literature_checks/common/inventory.py
-It prints the table with each equation's page and line. It fails in these
-cases. First, a relation of a display equation on a page of latex.FILES holds
-no pin of that page. (A relation is a part of the formula, as latex.parts
-splits it.) Second, a pin or an ALSO pin no longer occurs exactly once in its
-page (the equation was edited: recheck the entry and its derivation check).
-Third, an equation has no derivation check. It also fails on a duplicate id,
-an unknown relation, and an ALSO entry or a derivation check whose id is not
-in the inventory.
-A line holding only $$...$$ counts as a display equation too. For a model or
-standard entry, the derivation check derives what follows from it: a count, a
-conservation law, a limit, a continuity, the kinematics.
+
+The script reads the entries of each derivation module (INVENTORY, of
+verify.Entry, and ALSO). Each entry pins a piece of the LaTeX of its
+equation, copied from its page (the file of the entry, a key of latex.FILES).
+A display equation is a formula line between two lines that hold only $$, or
+a line that holds only $$...$$. A display equation with several relations has
+one entry. (A relation is a part of the formula, as latex.parts splits it.)
+ALSO pins the other relations to that entry, because the derivation check of
+the entry covers them too.
+
+If a pin or an ALSO pin does not occur exactly once in its page, someone
+edited the equation. Then examine the entry and its derivation check again.
+
+The script fails in three cases. A relation of a display equation has no pin
+on its page. A pin does not occur exactly once. A rearranged, derived or
+corrected equation has no derivation check.
 
 Relations:
   transcribed  the source's equation in the README's notation (units, symbols)
@@ -50,11 +46,13 @@ RELATIONS = (
     "model",
     "standard",
 )
+# The equations of these relations need no derivation check. They are copies of
+# the source's equations, textbook kinematics and definitions, and choices of
+# the code.
+UNCHECKED = ("transcribed", "standard", "model")
 
 
 def gather():
-    """Importing the modules registers their derivation checks
-    (verify.CHECKS)."""
     entries, problems = [], []
     for module in verify.load_modules():
         ids = [e.id for e in module.INVENTORY]
@@ -112,7 +110,6 @@ def main():
             if text.count(p) != 1
         ]
     for page in L.FILES:
-        # (only a pin of the page itself covers its relation)
         pins = [
             p.strip("$")
             for e in entries
@@ -133,20 +130,17 @@ def main():
     problems += [
         f"{e.id}: an equation without a derivation check"
         for e in entries
-        if e.id not in checks
+        if e.id not in checks and e.relation not in UNCHECKED
     ]
 
-    print(
-        "| id | line | relation | source | local copy | existing checks | "
-        "derivation check |"
-    )
-    print("|---|---|---|---|---|---|---|")
+    print("| id | line | relation | source | local copy | derivation check |")
+    print("|---|---|---|---|---|---|")
     for e in entries:
         derived = checks.get(e.id)
         where = lines.get(e.id, "(absent)")
         print(
             f"| {e.id} | {e.file}:{where} | {e.relation} | {e.source} | "
-            f"{e.paper or '—'} | {e.checks or '—'} | "
+            f"{e.paper or '—'} | "
             f"{derived.__module__ + '.py' if derived else '—'} |"
         )
     n = {r: sum(e.relation == r for e in entries) for r in RELATIONS}
@@ -156,7 +150,7 @@ def main():
     )
     print(
         f"{sum(e.id in checks for e in entries)} of them have a "
-        "derivation check"
+        "derivation check (the " + ", ".join(UNCHECKED) + " ones need none)"
     )
     if problems:
         print("\nPROBLEMS:\n  " + "\n  ".join(problems))

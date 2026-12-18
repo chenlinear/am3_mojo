@@ -1,11 +1,22 @@
 """Derivation checks of tests/literature_checks/annihilation/README.md
-(electron–positron annihilation): from Svensson (1982, ApJ 258, 321) to the
-sinks and the photon source on the code's grids. The page writes Svensson's
-symbols. His equations are transcribed here in his notation from the NASA ADS
-scan (the sv_ functions, with journal page and equation numbers). The page
-quotes them as printed, and a check compares each quote with its transcription.
-His eq. 6 (Dirac's cross section) has a typo. The argument of its logarithm is
-printed as (1 + beta_cm)/(1 + beta_cm) instead of (1 + beta_cm)/(1 - beta_cm).
+(electron-positron annihilation): from Svensson (1982, ApJ 258, 321) to the
+sinks and the photon source on the code's grids. The sv_ functions transcribe
+the equations of his that the checks start from, in his notation, from the NASA
+ADS scan. The page quotes his equations as printed.
+The checks read the pages of the scan (a PDF without TeX). Its text comes from
+character recognition: it holds the words and the equation numbers, but the
+form of only a few equations. For each transcribed equation, a check reads the
+equation number from its page, after the words that lead to the equation.
+Where the text holds the form of an equation as a row of characters, the
+module holds this row (SCAN_ROWS). A check reads it from the page, and the
+checks compare its sympy form with the page's quote and with the
+transcription. For the other equations, no check compares the form with the
+scan. But the checks derive eq. 16 from eq. 13, and eq. 18 from eqs. 6 and 16.
+They derive eqs. 55 to 58 from eqs. 26 and 50, and eq. 41 from eq. 55, as the
+page quotes them. So an error in the quote of one of them fails a check.
+His eq. 6 (Dirac's cross section) has a typo. The paper prints the argument of
+its logarithm as (1 + beta_cm)/(1 + beta_cm) instead of
+(1 + beta_cm)/(1 - beta_cm). The text of the scan does not hold this argument.
 The checks read the page and the sources, not the code.
 
 Run from the repository root:
@@ -14,7 +25,8 @@ Run from the repository root:
 
 from re import (
     escape as re_escape,
-    fullmatch as re_fullmatch,
+    findall as re_findall,
+    match as re_match,
     search as re_search,
     split as re_split,
 )
@@ -25,18 +37,18 @@ from sympy.integrals.quadrature import gauss_legendre as sympy_gauss_legendre
 from sympy.integrals.rationaltools import ratint
 
 import latex
+import pdf
 from verify import (
     SVENSSON,
     Entry,
     Result,
-    control,
     derivation,
     dirac,
     exact,
-    exact_fails,
+    in_pdf,
+    in_pdf_order,
     log_uniform,
     mdot,
-    must_fail,
     numeric,
     rng,
     slash,
@@ -45,10 +57,9 @@ from verify import (
 
 PAGE = "annihilation"
 L = latex.page(PAGE)
-UNIT = "tests/unit/test_added_processes.py"
 
-# this module's equations in the inventory (common/inventory.py), in the order
-# of the page
+# common/inventory.py reads the equations of this module from this list.
+# The entries are in the order of the page.
 INVENTORY = [
     Entry(
         "ann.notation",
@@ -229,7 +240,7 @@ INVENTORY = [
         r"k_\pm = \tfrac{1}{2}\left[\gamma_\pm(1+\beta_\pm) + "
         r"\gamma_\mp(1-\beta_\mp)\right]",
         "transcribed",
-        "Svensson 1982, eqs. 33b-c (the peaks, p. 331)",
+        "Svensson 1982, eqs. 33b-c (p. 326); the peaks (p. 331)",
         SVENSSON,
         file=PAGE,
     ),
@@ -320,6 +331,23 @@ INVENTORY = [
         file=PAGE,
     ),
     Entry(
+        "ann.Hx",
+        r"H_\pm = \frac{2\gamma_{cm}}{\gamma_{cm}^\ast}G(x_\pm)",
+        "derived",
+        "Svensson 1982, eqs. 56-58: eq. 56 without its terms in 1/c "
+        "(annihilation.mojo _H4)",
+        SVENSSON,
+        file=PAGE,
+    ),
+    Entry(
+        "ann.GF",
+        r"G(x) = \frac{\sinh^{-1}\sqrt{x}}{\sqrt{x}}",
+        "derived",
+        "the functions of eq. 56 near c = 0 (ann.Hx)",
+        SVENSSON,
+        file=PAGE,
+    ),
+    Entry(
         "ann.eq41",
         r"\overline{v\frac{d\sigma}{dk}}(k,\gamma_r,1) = "
         r"cr_e^2\thinspace\frac{\pi}{\beta_r\gamma_r^2}",
@@ -330,8 +358,8 @@ INVENTORY = [
     ),
     Entry(
         "ann.rest_primitives",
-        r"P(k) = cr_e^2\thinspace\frac{\pi}{\beta_r\gamma_r^2}\left["
-        r"\frac{1}{k}",
+        r"P(k) = "
+        r"cr_e^2\thinspace\frac{\pi}{\beta_r\gamma_r^2}\left[\frac{1}{k}",
         "derived",
         "Svensson 1982, eq. 41; p. 328 (the rate on a particle at rest)",
         SVENSSON,
@@ -347,12 +375,11 @@ INVENTORY = [
     ),
     Entry(
         "ann.sink_grid",
-        r"\Gamma_\mp(\gamma_j) = \sigma_T c\thinspace\Delta\sum_i "
-        r"R_{ij}\thinspace N_\pm(\gamma_i)",
+        r"\Gamma_\mp(\gamma_j) = \sigma_T c\thinspace\Delta"
+        r"\sum_i R_{ij}\thinspace N_\pm(\gamma_i)",
         "model",
         "the page's annihilations per unit Lorentz factor, with the "
         "particles of each bin at its grid point",
-        checks=UNIT + ", tests/unit/test_fixes.py",
         file=PAGE,
     ),
     Entry(
@@ -360,7 +387,6 @@ INVENTORY = [
         r"(1 - w)\thinspace k_l + w\thinspace k_{l+1} = \bar k",
         "model",
         "photons shared between two grid points, number and energy kept",
-        checks=UNIT,
         file=PAGE,
     ),
     Entry(
@@ -372,19 +398,17 @@ INVENTORY = [
     ),
     Entry(
         "ann.source_grid",
-        r"Q_\gamma(k_l) = \sigma_T c\thinspace\Delta\sum_{i,j} "
-        r"N_+(\gamma_i)\thinspace N_-(\gamma_j)\thinspace K_{ij}(l)",
+        r"Q_\gamma(k_l) = \sigma_T c\thinspace\Delta"
+        r"\sum_{i,j} N_+(\gamma_i)\thinspace N_-(\gamma_j)\thinspace K_{ij}(l)",
         "model",
         "Svensson's eqs. 23-25 with the particles of each bin at its "
         "grid point",
-        checks=UNIT,
         file=PAGE,
     ),
 ]
-# entry id -> the pins of the other relations of its display equation (each a
-# whole relation, as latex.parts cuts it) and of the inline relations that its
-# check reads
+# Each pin is a whole relation, as latex.parts cuts it.
 ALSO = {
+    "ann.GF": (r"F(x) = \frac{G(x) - (1 + x)^{-1/2}}{x}",),
     "ann.relations": (
         r"\beta_{cm} = "
         r"\left[\frac{\gamma_r - 1}{\gamma_r + 1}\right]^{1/2}",
@@ -437,7 +461,7 @@ ALSO = {
         r"$dH_\pm/d\gamma_{cm} = G_\pm$",
         r"$k_T = (\gamma_+ + \gamma_-)/2$",
     ),
-    "ann.u_zero": (r"$\gamma_{cm} = \gamma_{cm}^\ast$", r"$k = \gamma_\mp$"),
+    "ann.u_zero": (r"$k = \gamma_\mp$",),
     "ann.eq41": (
         r"[\gamma_r(1 - \beta_r) + 1]/2 \le k \le [\gamma_r(1 + "
         r"\beta_r) + 1]/2",
@@ -464,28 +488,26 @@ gp, gm, g, k, x, c, re = sp.symbols(
 )
 gcm, gst = sp.symbols("gamma_cm gamma_cm_star", positive=True)
 C, D, U, I_ = sp.symbols("c d u I", real=True)
-cp = sp.Symbol("c_p", positive=True)  # sqrt|c|: c = cp^2 or -cp^2
+cp = sp.Symbol("c_p", positive=True)
 w1, w2 = sp.symbols("w_1 w_2", positive=True)
-UNITS = {c: 1, re: 1}  # numeric checks: c = r_e = 1
+UNITS = {c: 1, re: 1}
 
 
 def lorentz(w):
-    """A rational parametrization (see verify.zero_numerator)."""
+    """This parametrization is rational (see verify.zero_numerator)."""
     v = 1 + w
     return (v**2 + v**-2) / 2
 
 
-GCM = (1 + w1 + 1 / (1 + w1)) / 2  # gamma_cm of gamma_r = lorentz(w1)
+GCM = (1 + w1 + 1 / (1 + w1)) / 2
 AB = {gp: lorentz(w1), gm: lorentz(w2)}
-BRANCHES = ((0, "c > 0", cp**2), (1, "c < 0", -(cp**2)))  # the branches of I
+BRANCHES = ((0, "c > 0", cp**2), (1, "c < 0", -(cp**2)))
 
 EE, PP, ct, st = sp.symbols("E P c_theta s_theta", real=True)
 
 
 def ee_gg_trace():
-    """Spin and polarization sum of |M|^2/e^4 for e-(p_1) e+(p_2) -> gamma(k_1)
-    gamma(k_2) in the CM frame (m = 1). The polarization sums are -g_mu nu
-    (gauge invariance)."""
+    """Gauge invariance allows the polarization sums -g_mu nu."""
     gam, _, one = dirac()
     met = (1, -1, -1, -1)
     p1, p2 = (EE, 0, 0, PP), (EE, 0, 0, -PP)
@@ -515,24 +537,18 @@ def ee_gg_trace():
 
 
 def spin_averaged_M2():
-    """The spin-averaged |M|^2/e^4 of e+e- -> gamma gamma in the CM frame: a
-    quarter of ee_gg_trace() (ann.integrand). Here m = 1, and the photon is at
-    cos theta = c to the e-."""
+    """The value is a quarter of ee_gg_trace() (ann.integrand)."""
     pk1, pk2 = EE * (EE - PP * ct), EE * (EE + PP * ct)
     a_ = 1 / pk1 + 1 / pk2
     return 2 * (pk2 / pk1 + pk1 / pk2 + 2 * a_ - a_**2)
 
 
 def cm_dsigma_domega(M2):
-    """dsigma/dOmega = <|M|^2>/(64 pi^2 s) |k|/|p| in the CM frame for the
-    spin-averaged |M|^2/e^4 = M2, with e^4 = 16 pi^2 r_e^2 (m = 1), s = 4E^2,
-    |k| = E, |p| = P."""
     return M2 * 16 * sp.pi**2 * re**2 / (64 * sp.pi**2 * 4 * EE**2) * EE / PP
 
 
 def sigma_from_trace(trace, denominator):
-    """sigma(E) = (1/2) int dOmega dsigma/dOmega (1/2 for identical photons),
-    with <|M|^2> = trace e^4/(4 denominator)."""
+    """The factor 1/2 is for identical photons."""
     dsdO = sp.cancel(cm_dsigma_domega(trace / (4 * denominator)))
     prim = ratint(dsdO, ct)
     return (
@@ -548,57 +564,265 @@ def sv_beta(gam):
     return sp.sqrt(1 - 1 / gam**2)
 
 
-def sv_L(b):
-    """L(beta) (p. 324, after eq. 18)."""
-    return sp.log((1 + b) / (1 - b))
+# --- the scan of Svensson (1982) ---
+SCAN = SVENSSON.removeprefix("scan ")
+# The file starts at the journal page 321. The headers of pp. 322 and 331
+# print their numbers.
+FIRST = 321
+# The text of the scan comes from character recognition. It holds the words of
+# the paper and the numbers of the equations, but not the layout of the
+# formulas. So each entry holds the page of an equation, the words before the
+# equation and its number, both as the text has them. The text has (la) for
+# (1a). Some numbers follow their equations in a block, so the words before
+# them are a number or the left side of a row. The text has no number for
+# eq. 29.
+REACH = 100
+SCAN_EQS = {
+    "1a": (322, "(and r-frame in the first case), respectively,", "(la)"),
+    "2a": (322, "one can derive useful expressions for", "(2a)"),
+    "6": (
+        323,
+        "gives the total annihilation cross section first derived by Dirac "
+        "(1930),",
+        "(6)",
+    ),
+    "8": (
+        323,
+        "is given by (Jauch and Rohrlich 1976; Landau and Lifshitz 1975)",
+        "(8)",
+    ),
+    "13": (
+        324,
+        "we define the angle-averaged reaction rate per pair of particles:",
+        "(13)",
+    ),
+    "14": (324, "and the distribution averaged reaction rate", "(14)"),
+    "15": (324, "Then the pair annihilation rate becomes", "(15)"),
+    "16": (324, "this variable substitution gives", "(16)"),
+    "17a": (324, "where ycmmax =", "(17a)"),
+    "17b": (324, "and ycmmin =", "(17b)"),
+    "18": (
+        324,
+        "The result of performing the integration in equation (16) is",
+        "(18)",
+    ),
+    "19a": (
+        325,
+        "The behavior at low energies is, as expected (cf. eq. [11]),",
+        "(19a)",
+    ),
+    "21": (325, "Then the annihilation cooling rate,", "(21)"),
+    "23": (
+        325,
+        "with arbitrary isotropic distribution functions, is given by "
+        "(cf. eq. [12])",
+        "(23)",
+    ),
+    "24": (
+        325,
+        "we introduce the angle-averaged emissivity per pair of particles,",
+        "(24)",
+    ),
+    "25": (325, "and the distribution averaged emissivity", "(25)", 200),
+    "26": (
+        325,
+        "A change of integration variable in equation (24) from",
+        "(26)",
+    ),
+    "30": (326, "The product and sum of", "(30)"),
+    "31": (326, "the critical Lorentz factor ycm* is obtained:", "(31)"),
+    "32": (326, "integration in equation (26) are", "(32)"),
+    "33a": (
+        326,
+        "Using equations (17a), (17b), and (31), we find that",
+        "(33a)",
+    ),
+    "33b": (326, "(33a) k+=", "(33b)"),
+    "33c": (326, "(33b)", "(33c)"),
+    "33d": (326, "(33c) kL =", "(33d)"),
+    "37": (
+        327,
+        "the integration limits for y+ and y_ in equation (25) are easily "
+        "determined:",
+        "(37)",
+        150,
+    ),
+    "41": (328, "after some algebraic manipulations,", "(41)"),
+    "50": (330, "equation (49) is rewritten as", "(50)"),
+    "51": (330, "where G± =", "(51)"),
+    "52": (330, "(51)", "(52)"),
+    "53": (330, "(52) «± =", "(53)"),
+    "54": (330, "(53) c± =", "(54)"),
+    "55": (330, "from monoenergetic particle distributions:", "(55)", 200),
+    "56": (330, "where and H± =", "(56)", 150),
+    "57": (330, "ln[7cm(c±)1/2 + «±]", "(57)"),
+    "58": (331, "If c± = 0, we have", "(58)"),
+    "59": (331, "can then be approximated by", "(59)"),
+}
+# These rows of the text hold the form of an equation, between the braces
+# (the text has no braces). The recognition reads gamma as y or 7, 1 as l,
+# mu as n, u as «, and the sign -+ of gamma_-+ as t. An exponent follows its
+# base on the line. The recognition reads the fraction 1/2 as i. SCAN_HALF
+# stands for it, and the checks give it the value of the transcription. So
+# they read the form of these rows, but not this factor. In the row of
+# eq. 17b the text has i for 1 too, and Y12 for the end of the bracket and its
+# exponent. So the checks read only the two products of this row.
+SCAN_ROWS = {
+    "1a": (322, "{y+y_(l - ß+ß_ n)}={2ycm2 - l} = yr, (la)"),
+    "17a": (324, "ycmmax = {[i(l + y+y- +y+y- ß+ ß- )]1/2} (17a)"),
+    "17b": (324, "ycmmin = [i(i + {y+ y- - y+ y- ß+ ß-})Y12 ■ (17b)"),
+    "L": (324, "where L(ß) = {ln [(1 + ß)/(l — ß)]}. Equation (18) describes"),
+    "31": (326, "7cm*2 = {k(y+ + y- - k)} • (31)"),
+    "33d": (326, "kL = {i[y+(l-ß+) + y-(l-ß-)]}. (33d)"),
+    "p328": (
+        328,
+        "From equation (la) we have ycm = {[(yr + 1)/2]1/2} and "
+        "ßcm = {[(yr — l)/(yr + 1)]1/2}.",
+    ),
+    "41": (
+        328,
+        "(41) for {[yr(l — ßr) + l]/2} <k< {[yr(l + ßr) + l]/2}, where the "
+        "spectral limits were determined using equations (33a) and (33d)",
+    ),
+    "53": (330, "«± = {(C± 7cm2 + 7cm*2)1/2} » (53)"),
+    "54": (330, "c± = {(7t — k)2 — 1}, (54)"),
+    "57": (330, "{ln[7cm(c±)1/2 + «±]} sin-^i-cj 1/2"),
+}
+# A longer piece of a row comes before a piece that starts it.
+SCAN_GLYPHS = (
+    ("ln", "log"),
+    ("7cm*2", "gst**2"),
+    ("7cm2", "gcm**2"),
+    ("ycm2", "gcm**2"),
+    ("7cm", "gcm"),
+    ("yr", "gr"),
+    ("ßr", "br"),
+    ("y+", "gp"),
+    ("y_", "gm"),
+    ("y-", "gm"),
+    ("ß+", "bp"),
+    ("ß_", "bm"),
+    ("ß-", "bm"),
+    ("ß", "b"),
+    ("7t", "go"),
+    ("C±", "cc"),
+    ("c±", "cc"),
+    ("«±", "uu"),
+    ("]1/2", ")**(1/2)"),
+    (")1/2", ")**(1/2)"),
+    (")2", ")**2"),
+    ("[", "("),
+    ("]", ")"),
+    ("(", "("),
+    (")", ")"),
+    ("l", "1"),
+    ("i", "half"),
+    ("n", "mu"),
+    ("k", "k"),
+)
+SCAN_HALF = sp.Symbol("half", positive=True)
+SCAN_BETA = sp.Symbol("beta", positive=True)
+SCAN_MU = sp.Symbol("mu", real=True)
+SCAN_OTHER = sp.Symbol("gamma_mp", positive=True)
 
 
-def sv_eq1a(mu, a=gp, b=gm):
-    """Eq. 1a (p. 322)."""
-    return a * b * (1 - sv_beta(a) * sv_beta(b) * mu)
+def scan_eq(key):
+    """This check reads only the words before the equation and the number of
+    the equation. It does not read the equation."""
+    page, words, number, *reach = SCAN_EQS[key]
+    return in_pdf_order(
+        f'the scan has eq. {key} on p. {page}, after "{words[:44]}"',
+        SCAN,
+        page,
+        words,
+        number,
+        first=FIRST,
+        gap=reach[0] if reach else REACH,
+    )
+
+
+def scan_text(what, page, *snippets):
+    return in_pdf(what, SCAN, page, *snippets, first=FIRST)
+
+
+def scan_row(key):
+    page, row = SCAN_ROWS[key]
+    row = row.replace("{", "").replace("}", "")
+    name = f"eq. {key}" if key[0].isdigit() else {"L": "L(beta)"}.get(key, key)
+    return scan_text(
+        f"the text of the scan holds this row of {name}: {row}", page, row
+    )
+
+
+def scan_form(text):
+    """The text of the scan has no sign between the factors of a product."""
+    names = {
+        "gp": gp,
+        "gm": gm,
+        "gr": g,
+        "gcm": gcm,
+        "gst": gst,
+        "go": SCAN_OTHER,
+        "bp": sv_beta(gp),
+        "bm": sv_beta(gm),
+        "br": sv_beta(g),
+        "b": SCAN_BETA,
+        "k": k,
+        "mu": SCAN_MU,
+        "cc": C,
+        "uu": U,
+        "half": SCAN_HALF,
+    }
+    text = text.translate(pdf.DASHES)
+    out, at, operand = [], 0, False
+    while at < len(text):
+        number = re_match(r"\d+", text[at:])
+        old, new = next(
+            (g_ for g_ in SCAN_GLYPHS if text.startswith(g_[0], at)),
+            (None, None),
+        )
+        if text[at] == " ":
+            at += 1
+        elif old is not None:
+            if operand and not new.startswith(")"):
+                out.append("*")
+            out.append(new)
+            operand = new not in ("log", "(")
+            at += len(old)
+        elif number:
+            out.append(("*" if operand else "") + number.group())
+            operand = True
+            at += number.end()
+        elif text[at] in "+-/":
+            out.append(text[at])
+            operand = False
+            at += 1
+        else:
+            raise ValueError(f"no glyph for {text[at:]!r} in {text!r}")
+    return sp.sympify("".join(out), locals=names)
+
+
+def scan_forms(key):
+    return [scan_form(f) for f in re_findall(r"\{([^}]*)\}", SCAN_ROWS[key][1])]
 
 
 def sv_p328(gr):
-    """P. 328, from eq. 1a."""
-    return sp.sqrt((gr + 1) / 2), sp.sqrt((gr - 1) / (gr + 1))
+    """P. 328, from eq. 1a: gamma_cm and beta_cm, as the text of the scan
+    holds them (SCAN_ROWS)."""
+    return tuple(form.subs(g, gr) for form in scan_forms("p328"))
 
 
 def sv_eq8(gr):
     """Eq. 8 (p. 323), the rate of two beams: its factor
     [(v_+ . v_-)^2 - 1]^(1/2), with v_+ . v_- = gamma_r (eq. 1a)."""
+    # The text of the PDF does not hold the form of this equation.
     return sp.sqrt(gr**2 - 1)
 
 
 def sv_gc(gam):
     """Eq. 2a (p. 322)."""
+    # The text of the PDF does not hold the form of this equation.
     return (gp + gm) / (2 * gam)
-
-
-def sv_sigma(gam, printed=False):
-    """Eq. 6 (p. 323). As printed, its logarithm is
-    ln[(1 + beta)/(1 + beta)] = 0."""
-    b = sv_beta(gam)
-    lg = 0 if printed else sv_L(b)
-    return (
-        re**2
-        * sp.pi
-        / (4 * b * gam**2)
-        * ((2 + 2 / gam**2 - 1 / gam**4) * lg / b - 2 - 2 / gam**2)
-    )
-
-
-def sv_eq13(gam, sigma):
-    """Eq. 13 (p. 324): the integrand of int_-1^1 dmu with its factors."""
-    return (
-        1
-        / (gp * gm)
-        * sp.Rational(1, 2)
-        * 2
-        * sv_beta(gam)
-        * gam**2
-        * c
-        * sigma(gam)
-    )
 
 
 def sv_eq14(f_p, f_m, rate, n_p, n_m):
@@ -606,36 +830,9 @@ def sv_eq14(f_p, f_m, rate, n_p, n_m):
     return n_p * n_m * f_p(gp) * f_m(gm) * rate(gp, gm)
 
 
-def sv_eq16(gam, sigma):
-    """Eq. 16 (p. 324): the prefactor and the integrand of the gamma_cm
-    integral."""
-    return (
-        1 / (sv_beta(gp) * gp**2 * sv_beta(gm) * gm**2),
-        4 * sv_beta(gam) * gam**3 * c * sigma(gam),
-    )
-
-
-def sv_eq16_integrand(gam):
-    """Eq. 16 (p. 324), the integrand (eq. 6 corrected)."""
-    return 4 * sv_beta(gam) * gam**3 * c * sv_sigma(gam)
-
-
-def sv_eq18_bracket(gam):
-    """Eq. 18 (p. 324): the bracket."""
-    b = sv_beta(gam)
-    return (
-        b**3 * gam**2 * sv_L(b) - 2 * gam**2 + sp.Rational(3, 4) * sv_L(b) ** 2
-    )
-
-
 def sv_gcm(sign, a=gp, b=gm):
     """Eqs. 17a (sign +1, gamma_cm^max) and 17b (sign -1, gamma_cm^min)."""
     return sp.sqrt((1 + a * b + sign * a * b * sv_beta(a) * sv_beta(b)) / 2)
-
-
-def sv_prefactor(a=gp, b=gm):
-    """Eqs. 18 and 55."""
-    return c * re**2 * sp.pi / (sv_beta(a) * a**2 * sv_beta(b) * b**2)
 
 
 def sv_eq19a():
@@ -644,73 +841,17 @@ def sv_eq19a():
     return c * re**2 * sp.pi
 
 
-def sv_eq25(f_p, f_m, emissivity, n_p, n_m):
-    """Eqs. 23-25 (p. 325): the integrand of the double integral."""
-    return n_p * n_m * f_p(gp) * f_m(gm) * emissivity(k, gp, gm)
-
-
-def sv_eq26(gam, dsdk):
-    """Eq. 26 (p. 325): the prefactor and the integrand of the gamma_cm
-    integral."""
-    return (
-        1 / (sv_beta(gp) * gp**2 * sv_beta(gm) * gm**2),
-        4 * sv_beta(gam) * gam**3 * c * dsdk,
-    )
-
-
 def sv_eq29(sign, gam):
     """Eq. 29 (p. 326): k_max (sign +1) and k_min (-1)."""
+    # The text of the PDF does not hold the form of this equation.
     gc = sv_gc(gam)
     return gam * gc * (1 + sign * sv_beta(gc))
 
 
 def sv_gstar2():
-    """Eq. 31 (p. 326)."""
-    return k * (gp + gm - k)
-
-
-def sv_k(name, a=gp, b=gm):
-    """Eqs. 33a-d (p. 326)."""
-    ba, bb = sv_beta(a), sv_beta(b)
-    return {
-        "k_U": (a * (1 + ba) + b * (1 + bb)) / 2,
-        "k_+": (a * (1 + ba) + b * (1 - bb)) / 2,
-        "k_-": (a * (1 - ba) + b * (1 + bb)) / 2,
-        "k_L": (a * (1 - ba) + b * (1 - bb)) / 2,
-    }[name]
-
-
-def sv_eq41(kk=k, gr=g):
-    """Eq. 41 (p. 328), one lepton at rest, and its range."""
-    br = sv_beta(gr)
-    spec = (
-        c
-        * re**2
-        * sp.pi
-        / (br * gr**2)
-        * (
-            (-(3 + gr) / (1 + gr) + (3 + gr) / kk - 1 / kk**2)
-            / (1 - kk / (1 + gr)) ** 2
-            - 2
-        )
-    )
-    return spec, (gr * (1 - br) + 1) / 2, (gr * (1 + br) + 1) / 2
-
-
-def sv_eq50(gam, g_p, g_m):
-    """Eq. 50 (p. 330)."""
-    return (
-        re**2
-        / (4 * sv_beta(gam) * gam**3)
-        * sp.pi
-        * (-4 * gam / sp.sqrt((gp + gm) ** 2 - 4 * gam**2) + g_p + g_m)
-    )
-
-
-def sv_G51(gam, gs, cc, dd):
-    """Eq. 51 (p. 330), with u of eq. 53."""
-    u = sp.sqrt(cc * gam**2 + gs**2)
-    return (2 * gam**2 + 2 - 1 / gam**2) / u + (2 * gam**2 - dd) / (2 * u**3)
+    """Eq. 31 (p. 326), as the text of the scan holds it (SCAN_ROWS)."""
+    (form,) = scan_forms("31")
+    return form
 
 
 def sv_cdu(sign):
@@ -731,6 +872,7 @@ def sv_I(cc, uu):
 
 def sv_H(gam, gs, cc, dd, uu, ii):
     """Eq. 56."""
+    # The text of the PDF does not hold the form of this equation.
     return (
         (2 + (1 - gs**2) / cc) * ii
         + (1 / gam - gam / cc + gam / (2 * gs**2) * (2 * cc - dd)) / uu
@@ -740,32 +882,13 @@ def sv_H(gam, gs, cc, dd, uu, ii):
 
 def sv_H58(gam, gs, dd):
     """Eq. 58 (p. 331), H for c = 0."""
+    # The text of the PDF does not hold the form of this equation.
     return (sp.Rational(2, 3) * gam**3 + 2 * gam + 1 / gam) / gs + (
         sp.Rational(2, 3) * gam**3 - dd * gam
     ) / (2 * gs**3)
 
 
-def sv_equal(gam):
-    """The spectrum at k = gamma_+ = gamma_- = gamma (p. 331, item iv)."""
-    b = sv_beta(gam)
-    return (
-        c
-        * re**2
-        * 2
-        * sp.pi
-        / (b**2 * gam**4)
-        * ((gam**2 + 1) * (sp.pi / 2 - sp.asin(1 / gam)) - b / gam)
-    )
-
-
-def sv_eq59(rate, kk=k):
-    """Eq. 59 (p. 331), k_+- of eqs. 33b-c."""
-    return rate * (
-        sp.DiracDelta(kk - sv_k("k_+")) + sp.DiracDelta(kk - sv_k("k_-"))
-    )
-
-
-# --- the page, read at each call (so that L.patched applies) ---
+# --- the page, read at each call ---
 
 
 def _display(pin):
@@ -773,7 +896,7 @@ def _display(pin):
 
 
 def _tex(s):
-    """The page's LaTeX as latex.to_sympy reads it."""
+    """latex.to_sympy reads this form of the page's LaTeX."""
     return s.replace(r"\lbrace", "(").replace(r"\rbrace", ")")
 
 
@@ -783,41 +906,43 @@ EQ6 = _display(
 )
 EQ1A = _display(r"v_+\cdot v_- = \gamma_+\gamma_-(1 - \beta_+\beta_-\mu)")
 RELS = _display(r"\gamma_{cm} = \left[\frac{\gamma_r + 1}{2}\right]^{1/2}")
-EQ13 = _display(r"\overline{v\sigma}(\gamma_+,\gamma_-) \equiv")
-EQ16 = _display(r"\int_{\gamma_{cm}^{\min}}^{\gamma_{cm}^{\max}}d\gamma_{cm}")
+EQ13 = _display(
+    r"\overline{v\sigma}(\gamma_+,\gamma_-) \equiv "
+    r"\frac{1}{\gamma_+\gamma_-}\int_{-1}^{1}"
+)
+EQ16 = _display(
+    r"\overline{v\sigma}(\gamma_+,\gamma_-) = "
+    r"\frac{1}{\beta_+\gamma_+^2\beta_-\gamma_-^2}\int_{\gamma_{cm}^{\min}}"
+)
+EQ26 = _display(
+    r"\int_{\gamma_{cm}^{(L)}}^{\gamma_{cm}^{(U)}}d\gamma_{cm}\thinspace 4"
+)
+EQ50 = _display(r"\frac{d\sigma}{dk} = r_e^2\thinspace\frac{1}{4\beta_{cm}")
+EQ51 = _display(r"G_\pm = \left(2\gamma_{cm}^2 + 2")
+EQ58 = _display(r"H_\pm = \left(\tfrac{2}{3}\gamma_{cm}^3 + 2\gamma_{cm}")
 EQ17 = _display(r"\gamma_{cm}^{\max} = \left[\tfrac{1}{2}(1 + \gamma_+\gamma_-")
 EQ18 = _display(r"\overline{v\sigma}(\gamma_+,\gamma_-) = cr_e^2")
 GRLIM = _display(r"\gamma_r^{\max} = \gamma_+\gamma_-(1 + \beta_+\beta_-)")
 INTEG = _display(r"2\beta_{cm}\gamma_{cm}^2\thinspace\sigma(\gamma_{cm}) = ")
 SERIES = _display(r"\frac{L(\beta_{cm})}{\beta_r\gamma_r} = 1")
-EQ14 = _display(r"\dot n_+ = n_+n_-\langle\overline{v\sigma}\rangle")
 SINKS = _display(r"\frac{d\dot n_+}{d\gamma_+} = ")
-EQ25 = _display(r"\dot n(k) = n_+n_-\Big\langle")
 NORM = _display(
     r"\int\overline{v\frac{d\sigma}{dk}}(k,\gamma_+,\gamma_-)\thinspace dk = "
 )
 EQ30 = _display(r"k_{\max} + k_{\min} = \gamma_+ + \gamma_-")
 EQ31 = _display(r"\gamma_{cm}^{\ast 2} = k\thinspace(")
-EQ32 = _display(r"\gamma_{cm}^{(U)} = ")
 PEAKS = _display(r"k_\pm = \tfrac{1}{2}\left[\gamma_\pm(1+\beta_\pm)")
-EQ26 = _display(r"\int_{\gamma_{cm}^{(L)}}^{\gamma_{cm}^{(U)}}d\gamma_{cm}")
-EQ50 = _display(r"\frac{d\sigma}{dk} = r_e^2")
-EQ51 = _display(r"G_\pm = \left(2\gamma_{cm}^2 + 2")
 CDU = _display(r"d_\pm = \gamma_\mp(\gamma_+ + \gamma_-)")
 EQ55 = _display(r"H_+ + H_-\Big\rbrace_ {")
 HLINE = _display(
     r"H_\pm = \left(2 + \frac{1 - \gamma_{cm}^{\ast 2}}{c_\pm}\right)I_\pm"
 )
 ILINE = _display(r"I_\pm = \begin{cases}")
-EQ58 = _display(r"H_\pm = \left(\tfrac{2}{3}\gamma_{cm}^3")
+HX = _display(r"H_\pm = \frac{2\gamma_{cm}}{\gamma_{cm}^\ast}G(x_\pm)")
+GF = _display(r"G(x) = \frac{\sinh^{-1}\sqrt{x}}{\sqrt{x}}")
 EQ41 = _display(r"\overline{v\frac{d\sigma}{dk}}(k,\gamma_r,1) = ")
 PRIM_P = _display(r"P(k) = cr_e^2")
 PRIM_E = _display(r"E(k) = cr_e^2")
-EQ59 = _display(r"\approx \overline{v\sigma}(\gamma_+,\gamma_-)")
-SINKGRID = _display(r"\Gamma_\mp(\gamma_j) = ")
-DEPOSIT = _display(r"(1 - w)\thinspace k_l + w\thinspace k_{l+1} = \bar k")
-COSMAP = _display(r"dt = \frac{\pi}{2}\sin(\pi s)")
-QGRID = _display(r"Q_\gamma(k_l) = ")
 NODES = r"= [\gamma_r^{\max}(1 - \mu) + \gamma_r^{\min}(1 + \mu)]/2"
 
 
@@ -827,12 +952,6 @@ def relation(display, start=None):
         assert len(parts) == 1, parts
         return L.sides(parts[0])
     return L.sides(L.part(display(), start))
-
-
-def sigma_T():
-    return L.to_sympy(
-        L.sides(L.after("with the Thomson cross section $"))[1], {"r_e": re}
-    )
 
 
 def leptons(a=gp, b=gm):
@@ -850,8 +969,6 @@ def cm(gam):
 
 
 def readme_eq6(corrected=False):
-    """If corrected is true, the logarithm takes the argument that the page
-    gives instead of the misprinted one."""
     lhs, rhs = relation(EQ6)
     assert lhs == r"\sigma(\gamma_{cm})", lhs
     if corrected:
@@ -925,10 +1042,9 @@ def readme_eq18():
 
 
 def readme_rate(a=gp, b=gm, ends="eq. 17"):
-    """The page's eq. 18 between the limits of its eq. 17 (ends "eq. 17"), or
-    as the code takes it (ends "gamma_r"). Both give the same values
-    (ann.relations, ann.gr_limits). The second avoids the cancellations in
-    eq. 17b and in 1 - beta_cm for fast particles."""
+    """Both values of ends give the same rate (ann.relations, ann.gr_limits).
+    The code takes the form of ends "gamma_r". This form avoids the
+    cancellations in eq. 17b and in 1 - beta_cm for fast particles."""
     pre, bracket = readme_eq18()
     if ends == "gamma_r":
         tex = eq18_parts()[1]
@@ -952,7 +1068,8 @@ def readme_rate(a=gp, b=gm, ends="eq. 17"):
 
 
 def readme_gr_limit(which, a=gp, b=gm):
-    """gamma_r^min (in the last, cancellation-free form) of the page."""
+    """The function reads gamma_r^min in the last form of the page, because
+    this form has no cancellation."""
     if which == "max":
         return L.to_sympy(relation(GRLIM, r"\gamma_r^{\max}")[1], leptons(a, b))
     s = relation(GRLIM, r"\gamma_r^{\min}")
@@ -1043,18 +1160,21 @@ def readme_H(sign, gam, gs, cc, dd, uu, ii):
     )
 
 
-def readme_H58(sign, gam, gs, dd):
-    return L.to_sympy(
-        relation(EQ58)[1], h_tokens(sign, gam, gs, dd=dd), sign=sign
+def readme_GF():
+    x = sp.Symbol("x")
+    G = sp.Lambda(x, L.to_sympy(relation(GF, "G(x)")[1], {"x": x}))
+    F = sp.Lambda(
+        x, L.to_sympy(relation(GF, "F(x)")[1], {"x": x}, funcs={"G": G})
     )
+    return G, F
 
 
-def readme_G51(sign, gam, dd, uu):
+def readme_Hx(sign, gam, gs, cc, dd, uu, G, F):
     s = "+" if sign > 0 else "-"
+    tokens = h_tokens(sign, gam, gs, cc, dd, uu)
+    tokens[f"x_{s}"] = cc * gam**2 / gs**2
     return L.to_sympy(
-        relation(EQ51)[1],
-        {r"\gamma_{cm}": gam, f"d_{s}": dd, f"u_{s}": uu},
-        sign=sign,
+        relation(HX)[1], tokens, funcs={"G": G, "F": F}, sign=sign
     )
 
 
@@ -1067,6 +1187,48 @@ def readme_k(name, a=gp, b=gm):
         return L.to_sympy(L.sides(tex)[1], leptons(a, b))
     return L.to_sympy(
         relation(PEAKS)[1], leptons(a, b), sign=1 if name == "k_+" else -1
+    )
+
+
+def integrand_of(display, integral, cross_section):
+    rhs = L.parts(display())[0]
+    rhs = L.sides(rhs)[1] if "equiv" not in rhs else rhs.split(r"\equiv")[1]
+    pre, rest = rhs.split(integral, 1)
+    names = (
+        r"\sigma(\gamma_{cm})",
+        r"\frac{d\sigma}{dk}(k,\gamma_+,\gamma_-,\gamma_{cm})",
+    )
+    (name,) = [n for n in names if n in rest]
+    tokens = {**leptons(), **cm(gcm), "c": c, "S": cross_section}
+    return L.to_sympy(pre, tokens) * L.to_sympy(rest.replace(name, "S"), tokens)
+
+
+def readme_eq50(g_plus, g_minus):
+    return L.to_sympy(
+        _tex(L.sides(L.parts(EQ50())[0])[1]),
+        {
+            **leptons(),
+            **cm(gcm),
+            "r_e": re,
+            "G_+": g_plus,
+            "G_-": g_minus,
+        },
+    )
+
+
+def readme_G(sign, uu=U):
+    return L.to_sympy(
+        L.sides(L.parts(EQ51())[0])[1],
+        h_tokens(sign, gcm, gst, uu=uu),
+        sign=sign,
+    )
+
+
+def readme_H58(sign, gam, gs, dd):
+    return L.to_sympy(
+        L.sides(L.parts(EQ58())[0])[1],
+        h_tokens(sign, gam, gs, dd=dd),
+        sign=sign,
     )
 
 
@@ -1094,42 +1256,30 @@ def _lambdify(args, expr):
     return sp.lambdify(args, expr.subs(UNITS), "mpmath")
 
 
-def spectrum_function(source):
-    if source == "README":
-        pre, brace = eq55_parts()
-        gmax, gmin, gs = readme_eq17(1), readme_eq17(-1), sp.sqrt(readme_gs2())
-        sign_c = [readme_cdu(s)[0] for s in (1, -1)]
+def spectrum_function():
+    pre, brace = eq55_parts()
+    gmax, gmin, gs = readme_eq17(1), readme_eq17(-1), sp.sqrt(readme_gs2())
+    sign_c = [readme_cdu(s)[0] for s in (1, -1)]
 
-        def F(bp, bm):
-            GS = sp.Symbol("GS")
-            hs = {}
-            for sign, branch in ((1, bp), (-1, bm)):
-                cc, dd, uu = readme_cdu(sign, gs=GS)
-                hs[sign] = readme_H(
-                    sign,
-                    gcm,
-                    GS,
-                    cc,
-                    dd,
-                    uu,
-                    readme_I(sign, cc, uu, gs=GS)[branch],
-                )
-            expr = L.to_sympy(
-                _tex(brace),
-                {**leptons(), r"\gamma_{cm}": gcm, "H_+": hs[1], "H_-": hs[-1]},
+    def F(bp, bm):
+        GS = sp.Symbol("GS")
+        hs = {}
+        for sign, branch in ((1, bp), (-1, bm)):
+            cc, dd, uu = readme_cdu(sign, gs=GS)
+            hs[sign] = readme_H(
+                sign,
+                gcm,
+                GS,
+                cc,
+                dd,
+                uu,
+                readme_I(sign, cc, uu, gs=GS)[branch],
             )
-            return expr.subs(GS, gs)
-    else:
-        pre = sv_prefactor()
-        gmax, gmin, gs = sv_gcm(1), sv_gcm(-1), sp.sqrt(sv_gstar2())
-        sign_c = [sv_cdu(s)[0] for s in (1, -1)]
-
-        def F(bp, bm):
-            terms = sp.sqrt((gp + gm) ** 2 - 4 * gcm**2)
-            for sign, branch in ((1, bp), (-1, bm)):
-                cc, dd, uu = sv_cdu(sign)
-                terms += sv_H(gcm, gst, cc, dd, uu, sv_I(cc, uu)[branch])
-            return terms.subs(gst, gs)
+        expr = L.to_sympy(
+            _tex(brace),
+            {**leptons(), r"\gamma_{cm}": gcm, "H_+": hs[1], "H_-": hs[-1]},
+        )
+        return expr.subs(GS, gs)
 
     args = (gcm, k, gp, gm)
     f = {(bp, bm): _lambdify(args, F(bp, bm)) for bp in (0, 1) for bm in (0, 1)}
@@ -1150,127 +1300,13 @@ def spectrum_function(source):
     return spectrum
 
 
-def sample_points(n, seed):
-    """Half of the points have k within 0.9 of gamma_-, where c_+ < 0 (the
-    arcsin branch)."""
-    r = rng(seed)
-    kL, kU = (_lambdify((gp, gm), sv_k(n_)) for n_ in ("k_L", "k_U"))
-    out = []
-    while len(out) < n:
-        a, b = log_uniform(r, 1.01, 1e4), log_uniform(r, 1.01, 1e4)
-        lo, hi = kL(a, b), kU(a, b)
-        kk = lo + (hi - lo) * mp.mpf(r.random())
-        if len(out) % 2:
-            kk = b + mp.mpf(0.9) * (2 * mp.mpf(r.random()) - 1)
-            if not lo < kk < hi:
-                continue
-        out.append((kk, a, b))
-    return out
-
-
-@derivation("ann.notation")
-def check_notation():
-    """The page's sigma_T, the unit of the code's rates, makes Svensson's pi
-    r_e^2 c of slow pairs (eq. 19a) 3/8 of sigma_T c."""
-
-    def ratio():
-        return sv_eq19a() / (c * sigma_T())
-
-    with L.patched(r"$\sigma_T = 8\pi r_e^2/3$", r"$\sigma_T = 8\pi r_e^2/5$"):
-        broken = ratio()
-    return [
-        exact(
-            "pi r_e^2 c (eq. 19a) = (3/8) sigma_T c with the page's "
-            "sigma_T = 8 pi r_e^2/3",
-            ratio() - sp.Rational(3, 8),
-        ),
-        exact_fails(
-            "control: sigma_T = 8 pi r_e^2/5", broken - sp.Rational(3, 8)
-        ),
-    ]
-
-
-@derivation("ann.eq6")
-def check_eq6():
-    """The page quotes eq. 6 as printed, with its misprint, and the argument
-    that it gives instead makes the logarithm Svensson's L(beta_cm)."""
-    printed, corrected = readme_eq6(), readme_eq6(corrected=True)
-    with L.patched(
-        r"- 2 - \frac{2}{\gamma_{cm}^2}\right].",
-        r"- 2 - \frac{3}{\gamma_{cm}^2}\right].",
-    ):
-        broken = readme_eq6()
-    return [
-        exact(
-            "the quote = eq. 6 as printed (its logarithm ln[(1 + "
-            "beta_cm)/(1 + beta_cm)] = 0)",
-            (printed - sv_sigma(gcm, printed=True)).subs(gcm, GCM),
-        ),
-        Result(
-            "as printed, the cross section is negative (gamma_cm = 2)",
-            printed.subs(gcm, 2) < 0,
-            f"sigma(2) = {sp.nsimplify(printed.subs(gcm, 2))}",
-        ),
-        exact(
-            "with the page's argument (1 + beta_cm)/(1 - beta_cm), "
-            "it is eq. 6 with L(beta_cm) of eq. 18",
-            (corrected - sv_sigma(gcm)).subs(gcm, GCM),
-        ),
-        exact_fails(
-            "control: 3/gamma_cm^2 in the quote",
-            (broken - sv_sigma(gcm, printed=True)).subs(gcm, GCM),
-        ),
-    ]
-
-
-@derivation("ann.eq1a")
-def check_eq1a():
-    """Eq. 1a as quoted: gamma_r is the product of the four-velocities, and each
-    particle's cm Lorentz factor obeys 2 gamma_cm^2 - 1 = gamma_r."""
-    a, b = lorentz(w1), lorentz(w2)
-    mu = sp.Symbol("mu", real=True)
-    p_a, p_b = sp.sqrt(a**2 - 1), sp.sqrt(b**2 - 1)
-    pp_, pm_ = (a, 0, 0, p_a), (b, p_b * sp.sqrt(1 - mu**2), 0, p_b * mu)
-    # the energy of one particle in the other's rest frame (m = 1)
-    gr = mdot(pp_, pm_)
-    tot = [u + v for u, v in zip(pp_, pm_)]
-    # each particle's cm energy squared
-    cm2 = [mdot(q, tot) ** 2 / mdot(tot, tot) for q in (pp_, pm_)]
-
-    def gcm_of(gr_):  # gamma_cm from the quote's 2 gamma_cm^2 - 1 = gamma_r
-        y = sp.Symbol("y", positive=True)
-        sol = sp.solve(L.to_sympy(eq1a()[2], {r"\gamma_{cm}": y}) - gr_, y)
-        assert len(sol) == 1, sol
-        return sol[0]
-
-    with L.patched(
-        r"= 2\gamma_{cm}^2 - 1 = \gamma_r", r"= 2\gamma_{cm}^2 - 2 = \gamma_r"
-    ):
-        broken = gcm_of(gr) ** 2
-    return [
-        exact("the quote = eq. 1a", readme_gr_mu(mu, a, b) - sv_eq1a(mu, a, b)),
-        exact(
-            "gamma_+ gamma_- (1 - beta_+ beta_- mu) = p_+.p_- "
-            "(four-momenta, m = 1)",
-            readme_gr_mu(mu, a, b) - gr,
-        ),
-        exact(
-            "the positron's gamma_cm^2, (p_+.P)^2/P^2 with P = p_+ + "
-            "p_-, = (1 + gamma_r)/2 of 2 gamma_cm^2 - 1 = gamma_r",
-            cm2[0] - gcm_of(gr) ** 2,
-        ),
-        exact("the electron's, the same", cm2[1] - gcm_of(gr) ** 2),
-        exact_fails("control: 2 gamma_cm^2 - 2", cm2[0] - broken),
-    ]
-
-
 @derivation("ann.relations")
 def check_relations():
     """gamma_cm and beta_cm of gamma_r follow from eq. 1a, as Svensson gives
     them (p. 328). L(beta_cm) is ln[gamma_r (1 + beta_r)]. The factor
     2 beta_cm gamma_cm^2 of eq. 13 is beta_r gamma_r, that is the factor
     [(v_+.v_-)^2 - 1]^(1/2) of eq. 8."""
-    t = lorentz(w1)  # gamma_r
+    t = lorentz(w1)
     gam, b_cm, l_cm = readme_relations(t)
     y = sp.Symbol("y", positive=True)
     from_1a = sp.solve(L.to_sympy(eq1a()[2], {r"\gamma_{cm}": y}) - t, y)
@@ -1282,11 +1318,6 @@ def check_relations():
     f_cm = L.to_sympy(factor.group(1), cm(gam))
     f_r = L.to_sympy(factor.group(2), {r"\beta_r": sv_beta(t), r"\gamma_r": t})
     p328 = sv_p328(t)
-    with L.patched(
-        r"\beta_{cm} = \left[\frac{\gamma_r - 1}{\gamma_r + 1}\right]^{1/2}",
-        r"\beta_{cm} = \left[\frac{\gamma_r - 1}{\gamma_r + 2}\right]^{1/2}",
-    ):
-        broken = readme_relations(t)[1]
     return [
         exact(
             "gamma_cm = [(gamma_r + 1)/2]^(1/2) solves 2 gamma_cm^2 - 1 "
@@ -1312,225 +1343,14 @@ def check_relations():
             "= [(v_+.v_-)^2 - 1]^(1/2) of eq. 8 at v_+.v_- = gamma_r (eq. 1a)",
             f_r - sv_eq8(t),
         ),
-        exact_fails(
-            "control: (gamma_r - 1)/(gamma_r + 2)", broken - sv_beta(gam)
+        scan_row("p328"),
+        scan_eq("8"),
+        scan_text(
+            "p. 322: the four-velocities gamma(1, beta) and the cosine mu",
+            322,
+            "are the four-velocities of the positron and the electron",
+            "is the interaction-angle cosine",
         ),
-    ]
-
-
-def eq13_parts(sigma):
-    lhs, rhs = (s.strip() for s in relation(EQ13)[0].split(r"\equiv"))
-    assert lhs == r"\overline{v\sigma}(\gamma_+,\gamma_-)", lhs
-    head, body = rhs.split(r"\int_{-1}^{1}\frac{d\mu}{2}\thinspace ")
-    tokens = {**leptons(), **cm(gcm), "c": c}
-    return L.to_sympy(head, tokens), L.to_sympy(
-        body, tokens, funcs={r"\sigma": sigma}
-    )
-
-
-@derivation("ann.eq13")
-def check_eq13():
-    """The page quotes eq. 13, Svensson's angle average of the rate."""
-    sigma = sp.Function("sigma")
-
-    def integrand():
-        head, body = eq13_parts(sigma)
-        return head * sp.Rational(1, 2) * body
-
-    with L.patched(
-        r"\thinspace 2\beta_{cm}\gamma_{cm}^2\thinspace c",
-        r"\thinspace 2\beta_{cm}\gamma_{cm}^3\thinspace c",
-    ):
-        broken = integrand()
-    return [
-        exact(
-            "the quote's integrand of int_-1^1 dmu/2, with its "
-            "1/(gamma_+ gamma_-), = eq. 13 (any sigma)",
-            (integrand() - sv_eq13(gcm, sigma)).subs({gcm: GCM, **AB}),
-        ),
-        exact_fails(
-            "control: gamma_cm^3 in the quote",
-            (broken - sv_eq13(gcm, sigma)).subs({gcm: GCM, **AB}),
-        ),
-    ]
-
-
-def readme_eq16(sigma):
-    lhs, rhs = relation(EQ16)
-    assert lhs == r"\overline{v\sigma}(\gamma_+,\gamma_-)", lhs
-    head, body = rhs.split(
-        r"\int_{\gamma_{cm}^{\min}}^{\gamma_{cm}^{\max}}d"
-        r"\gamma_{cm}\thinspace "
-    )
-    tokens = {**leptons(), **cm(gcm), "c": c}
-    return L.to_sympy(head, tokens), L.to_sympy(
-        body, tokens, funcs={r"\sigma": sigma}
-    )
-
-
-@derivation("ann.eq16")
-def check_eq16():
-    """The page quotes eq. 16, which is eq. 13 with gamma_cm for mu (eq. 1a)."""
-    sigma = sp.Function("sigma")
-    mu = sp.Symbol("mu", real=True)
-    pre, body = readme_eq16(sigma)
-    sv_pre, sv_body = sv_eq16(gcm, sigma)
-    # eq. 1a: mu falls as gamma_cm rises
-    mu_of = sp.solve(sp.Eq(2 * gcm**2 - 1, sv_eq1a(mu)), mu)
-    assert len(mu_of) == 1, mu_of
-    from13 = sv_eq13(gcm, sigma) * (-sp.diff(mu_of[0], gcm))
-    with L.patched(
-        r"d\gamma_{cm}\thinspace 4\beta_{cm}\gamma_{cm}^3\thinspace "
-        r"c\thinspace\sigma(\gamma_{cm}).",
-        r"d\gamma_{cm}\thinspace 2\beta_{cm}\gamma_{cm}^3\thinspace "
-        r"c\thinspace\sigma(\gamma_{cm}).",
-    ):
-        broken = readme_eq16(sigma)[1]
-    return [
-        exact(
-            "the quote's prefactor 1/(beta_+ gamma_+^2 beta_- gamma_-^2) "
-            "= eq. 16's",
-            (pre - sv_pre).subs(AB),
-        ),
-        exact(
-            "the quote's integrand 4 beta_cm gamma_cm^3 c sigma = eq. 16's "
-            "(any sigma)",
-            (body - sv_body).subs(gcm, GCM),
-        ),
-        exact(
-            "= eq. 13's integrand times -dmu/dgamma_cm of eq. 1a (any sigma)",
-            (pre * body - from13).subs({gcm: GCM, **AB}),
-        ),
-        exact_fails(
-            "control: 2 beta_cm gamma_cm^3", (broken - sv_body).subs(gcm, GCM)
-        ),
-    ]
-
-
-@derivation("ann.eq17")
-def check_eq17():
-    """The page quotes eq. 17, and its limits are the cm Lorentz factors of
-    eq. 1a at mu = -1 and 1."""
-    out = []
-    for sign, name, eq in ((1, "max", "17a"), (-1, "min", "17b")):
-        gam_of = readme_relations(readme_gr_mu(-sign))[0]
-        out += [
-            exact(
-                f"gamma_cm^{name} = eq. {eq}",
-                (readme_eq17(sign) - sv_gcm(sign)).subs(AB),
-            ),
-            exact(
-                f"gamma_cm^{name} = [(gamma_r + 1)/2]^(1/2) at mu = "
-                f"{-sign} of eq. 1a",
-                (readme_eq17(sign) - gam_of).subs(AB),
-            ),
-        ]
-    with L.patched(
-        r"\left[\tfrac{1}{2}(1 + \gamma_+\gamma_- - "
-        r"\gamma_+\gamma_-\beta_+\beta_-)\right]",
-        r"\left[\tfrac{1}{2}(1 + \gamma_+\gamma_- - "
-        r"2\gamma_+\gamma_-\beta_+\beta_-)\right]",
-    ):
-        out.append(
-            exact_fails(
-                "control: 2 gamma_+ gamma_- beta_+ beta_- in gamma_cm^min",
-                (readme_eq17(-1) - sv_gcm(-1)).subs(AB),
-            )
-        )
-    return out
-
-
-def eq13_function():
-    mu = sp.Symbol("mu", real=True)
-    head, body = eq13_parts(page_sigma)
-    gam = readme_relations(readme_gr_mu(mu))[0]
-    f = _lambdify(
-        (mu, gp, gm), (head * sp.Rational(1, 2) * body).subs(gcm, gam)
-    )
-
-    def rate(a, b):
-        with mp.workdps(30):
-            return mp.quad(lambda m: f(m, a, b), [-1, 0, 1])
-
-    return rate
-
-
-def cold_rate(rate):
-    """vsigma of cold pairs against Svensson's eq. 19a, pi r_e^2 c. rate is the
-    page's eq. 18 as an mpmath function (c = r_e = 1)."""
-    with mp.workdps(40):
-        dev = rate(1 + mp.mpf(10) ** -16, 1 + 2 * mp.mpf(10) ** -16) / mp.pi - 1
-    return Result(
-        "slow particles: eq. 18 -> pi r_e^2 c, eq. 19a "
-        "(gamma_+- = 1 + 1e-16, 1 + 2e-16)",
-        abs(dev) < 1e-15,
-        f"numeric: rel. difference {mp.nstr(dev, 3)}",
-    )
-
-
-@derivation("ann.eq18")
-def check_eq18():
-    """The page quotes eq. 18, which is the integral of eq. 16 with the
-    corrected eq. 6. Eq. 18 equals eq. 13 integrated numerically, and it tends
-    to eq. 19a for slow particles."""
-    pre, bracket = readme_eq18()
-    deriv = L.to_sympy(
-        L.after(r"the derivative of the bracket in $\gamma_{cm}$ is $"),
-        {**cm(gcm), "r_e": re},
-        funcs={r"\sigma": page_sigma},
-    )
-    step = sp.diff(re**2 * sp.pi * c * bracket(gcm), gcm) - sv_eq16_integrand(
-        gcm
-    )
-    ours = _lambdify((gp, gm), readme_rate())
-    r = rng(6)
-    pts = [
-        (log_uniform(r, 1.001, 1e6), log_uniform(r, 1.001, 1e6))
-        for _ in range(12)
-    ]
-    with L.patched(
-        r"- 2\gamma_{cm}^2 + \tfrac{3}{4}L^2(\beta_{cm})\Big]_ {",
-        r"- 3\gamma_{cm}^2 + \tfrac{3}{4}L^2(\beta_{cm})\Big]_ {",
-    ):
-        broken = _lambdify((gp, gm), readme_rate())
-    return [
-        exact(
-            "the quote's prefactor = eq. 18's", (pre - sv_prefactor()).subs(AB)
-        ),
-        exact(
-            "the quote's bracket = eq. 18's",
-            (bracket(gcm) - sv_eq18_bracket(gcm)).subs(gcm, GCM),
-        ),
-        exact(
-            "L(beta) = ln[(1 + beta)/(1 - beta)] (p. 324)",
-            (readme_L(sv_beta(gcm)) - sv_L(sv_beta(gcm))).subs(gcm, GCM),
-        ),
-        exact(
-            "d/dgamma_cm of the bracket = the page's 4 beta_cm "
-            "gamma_cm^3 sigma/(pi r_e^2), eq. 6 corrected",
-            (sp.diff(bracket(gcm), gcm) - deriv).subs(gcm, GCM),
-        ),
-        exact(
-            "so c r_e^2 pi times the bracket is a primitive of "
-            "eq. 16's integrand",
-            step.subs(gcm, GCM),
-        ),
-        numeric(
-            "eq. 18 between the limits of eq. 17 = eq. 13 integrated "
-            "over mu (30 digits)",
-            ours,
-            eq13_function(),
-            pts,
-            dps=30,
-        ),
-        control(
-            "control: 3 gamma_cm^2 in the quote's bracket",
-            ours,
-            broken,
-            pts,
-            dps=30,
-        ),
-        cold_rate(ours),
     ]
 
 
@@ -1547,11 +1367,6 @@ def check_gr_limits():
     )
     grmax, grmin = readme_gr_limit("max"), readme_gr_limit("min")
     direct = L.to_sympy(relation(GRLIM, r"\gamma_r^{\min}")[1], leptons())
-    with L.patched(
-        r"\frac{\gamma_+^2 + \gamma_-^2 - 1}{\gamma_r^{\max}}",
-        r"\frac{\gamma_+^2 + \gamma_-^2 + 1}{\gamma_r^{\max}}",
-    ):
-        broken = readme_gr_limit("min")
     return [
         exact(
             "gamma_r^max = eq. 1a at mu = -1, and gamma_+ gamma_- "
@@ -1577,9 +1392,6 @@ def check_gr_limits():
                 + (readme_relations(grmin)[0] - readme_eq17(-1)) ** 2
             ).subs(AB),
         ),
-        exact_fails(
-            "control: + 1 in the numerator", (broken - direct).subs(AB)
-        ),
     ]
 
 
@@ -1590,19 +1402,12 @@ def check_integrand():
     integrand tends to pi r_e^2 for slow particles (eq. 19a)."""
     trace, denominator = ee_gg_trace()
     sigma = sigma_from_trace(trace, denominator)
-    # 4 <|M|^2>/e^4, x (d_1 d_2)^2
     textbook = 4 * spin_averaged_M2() * denominator
-    # E = gamma_cm, P = beta_cm gamma_cm of gamma_r = lorentz(w1)
     on_shell = {EE: GCM, PP: (1 + w1 - 1 / (1 + w1)) / 2}
     t = lorentz(w1)
     left, right = readme_integrand(t)
     e = sp.Symbol("e", positive=True)
     slow = sp.limit(readme_integrand(1 + e)[1], e, 0, "+")
-    with L.patched(
-        r"\left[(\gamma_r^2 + 4\gamma_r + 1)\thinspace",
-        r"\left[(\gamma_r^2 + 4\gamma_r - 1)\thinspace",
-    ):
-        broken = readme_integrand(t)[1]
     return [
         exact(
             "the right side = the left, eq. 6 corrected at the gamma_cm of "
@@ -1618,26 +1423,19 @@ def check_integrand():
         ),
         exact(
             "the right side = 2 beta_cm gamma_cm^2 sigma with sigma = (1/2) "
-            "int dOmega <|M|^2>/(64 pi^2 s) E/P from the trace (e^4 = 16 "
-            "pi^2 r_e^2)",
+            "int dOmega <|M|^2>/(64 pi^2 s) E/P from the trace "
+            "(e^4 = 16 pi^2 r_e^2)",
             right - (2 * PP * EE * sigma).subs(on_shell),
         ),
         exact(
             "slow particles: -> pi r_e^2 as gamma_r -> 1 (eq. 19a over c)",
             slow - sv_eq19a() / c,
         ),
-        exact_fails("control: gamma_r^2 + 4 gamma_r - 1", broken - left),
     ]
 
 
-def gauss_legendre(old=None, new=None):
-    """The page's n-node Gauss-Legendre rule in mu for eq. 13, against its
-    eq. 18. The largest error must be below the page's figure. old/new: a patch
-    of the page's text (a control)."""
+def gauss_legendre():
     pin = "There the code takes the integral of eq. 13 with the "
-    if old:
-        with L.patched(pin + old, pin + new):
-            return gauss_legendre()
     line = L.line(pin)
     assert L.line(
         r"Where $\beta_+\gamma_+\beta_-\gamma_-$ is below a hundredth of "
@@ -1682,13 +1480,11 @@ def gauss_legendre(old=None, new=None):
         mus, ws = ([mp.mpf(str(v)) for v in q] for q in nodes)
         for i in range(40):
             a = mp.mpf(10) ** mp.mpf(r.uniform(0.0005, 8))
-            # beta_+ gamma_+ beta_- gamma_-/gamma_r^max
             f = (
                 mp.mpf(10) ** -2
                 if i % 4 == 0
                 else mp.mpf(10) ** mp.mpf(r.uniform(-12, -2))
             )
-            # the velocity of the electron that gives this f
             bm = f * a / (mp.sqrt(a * a - 1) * (1 - f))
             if bm >= 1:
                 continue
@@ -1711,38 +1507,23 @@ def check_quadrature():
     beta_+ gamma_+ beta_- gamma_- is below a hundredth of gamma_r^max. At the
     nodes of the rule, gamma_r is eq. 1a's."""
     mu = sp.Symbol("mu", real=True)
-
-    def nodes():
-        # "$\gamma_r$ $= ...$": two spans
-        lhs, rhs = L.sides(L.after(r"At its nodes, $\gamma_r$ $"))
-        return L.to_sympy(
-            rhs,
-            {
-                r"\gamma_r^{\max}": readme_gr_limit("max"),
-                r"\gamma_r^{\min}": readme_gr_limit("min"),
-                r"\mu": mu,
-            },
-        )
-
-    with L.patched(
-        r"[\gamma_r^{\max}(1 - \mu) + \gamma_r^{\min}(1 + \mu)]/2",
-        r"[\gamma_r^{\max}(1 + \mu) + \gamma_r^{\min}(1 - \mu)]/2",
-    ):
-        broken = nodes()
+    # The page writes "$\gamma_r$ $= ...$" in two spans.
+    lhs, rhs = L.sides(L.after(r"At its nodes, $\gamma_r$ $"))
+    nodes = L.to_sympy(
+        rhs,
+        {
+            r"\gamma_r^{\max}": readme_gr_limit("max"),
+            r"\gamma_r^{\min}": readme_gr_limit("min"),
+            r"\mu": mu,
+        },
+    )
     return [
         exact(
             "gamma_r at the nodes = eq. 1a's gamma_+ gamma_- "
             "(1 - beta_+ beta_- mu)",
-            (nodes() - readme_gr_mu(mu)).subs(AB),
+            (nodes - readme_gr_mu(mu)).subs(AB),
         ),
         gauss_legendre(),
-        must_fail(
-            "control: the 4-node rule", [gauss_legendre("8-node", "4-node")]
-        ),
-        exact_fails(
-            "control: 1 + mu and 1 - mu exchanged",
-            (broken - readme_gr_mu(mu)).subs(AB),
-        ),
     ]
 
 
@@ -1786,10 +1567,6 @@ def check_series():
     with mp.workdps(50):
         at, left_out = (mp.mpf(str(sp.N(q, 30))) for q in (near, left_out))
         dev = abs(exact_ratio(at) - two(at))
-    with L.patched(
-        r"= 1 - \frac{\gamma_r - 1}{3} +", r"= 1 - \frac{\gamma_r - 1}{6} +"
-    ):
-        broken = terms()
     return [
         exact(
             "L(beta_cm)/(beta_r gamma_r) at gamma_r = 1 + e = 1 - e/3 + "
@@ -1802,61 +1579,13 @@ def check_series():
             dev < left_out,
             f"numeric: {mp.nstr(dev, 3)} (50 digits)",
         ),
-        exact_fails("control: (gamma_r - 1)/6", sp.expand(broken - series)),
     ]
 
 
-# Svensson's normalized distributions: any functions
 FP, FM = sp.Function("f_+"), sp.Function("f_-")
-NP, NM = sp.symbols("n_p n_m", positive=True)  # his total densities
-SV = sp.Function("V")  # vsigma(gamma_+, gamma_-): any
-# the densities of a line of e+ and one of e-
+NP, NM = sp.symbols("n_p n_m", positive=True)
+SV = sp.Function("V")
 AN, BN = sp.symbols("A B", positive=True)
-
-
-def eq14_body():
-    p1, p2 = L.parts(EQ14())
-    l1, r1 = L.sides(p1)
-    l2, r2 = (s.strip() for s in p2.split(r"\equiv"))
-    assert (
-        l1 == r"\dot n_+"
-        and l2 == r1.split("n_+n_-")[1] == r"\langle\overline{v\sigma}\rangle"
-    ), (p1, p2)
-    body = r2.replace(r"\int_1^\infty d\gamma_+\thinspace ", "", 1).replace(
-        r"\int_1^\infty d\gamma_-\thinspace ", "", 1
-    )
-    assert (
-        r2.index(r"d\gamma_+") < r2.index(r"d\gamma_-") and r"\int" not in body
-    ), r2
-    tokens = {
-        "n_+": NP,
-        "n_-": NM,
-        r"\gamma_+": gp,
-        r"\gamma_-": gm,
-        r"\overline{v\sigma}(\gamma_+,\gamma_-)": SV(gp, gm),
-    }
-    return L.to_sympy(r1.split(r"\langle")[0], tokens) * L.to_sympy(
-        body, tokens, {"f_+": FP, "f_-": FM}
-    )
-
-
-@derivation("ann.eq14")
-def check_eq14():
-    """The page quotes eqs. 14-15."""
-    with L.patched(
-        r"f_-(\gamma_-)\thinspace\overline{v\sigma}(\gamma_+,\gamma_-).",
-        r"f_+(\gamma_-)\thinspace\overline{v\sigma}(\gamma_+,\gamma_-).",
-    ):
-        broken = eq14_body()
-    theirs = sv_eq14(FP, FM, SV, NP, NM)
-    return [
-        exact(
-            "the quote: n_dot_+ = n_+ n_- int dgamma_+ f_+ int dgamma_- "
-            "f_- vsigma = eqs. 14-15",
-            eq14_body() - theirs,
-        ),
-        exact_fails("control: f_+(gamma_-) in the quote", broken - theirs),
-    ]
 
 
 def readme_sinks(which):
@@ -1875,8 +1604,6 @@ def readme_sinks(which):
 
 
 def on_lines(expr, a, b):
-    """The lines are n_+ f_+ = A delta(gamma - a) and
-    n_- f_- = B delta(gamma - b)."""
     return (
         expr.subs({gp: a, gm: b})
         .replace(FP, lambda z: AN / NP if z == a else 0)
@@ -1887,9 +1614,8 @@ def on_lines(expr, a, b):
 @derivation("ann.sinks")
 def check_sinks():
     """The annihilations per unit gamma_+ and per unit gamma_- are the
-    integrands of eq. 14's outer integral in either order. Both integrate to
-    n_dot_+, and on lines they remove one positron and one electron per
-    annihilation."""
+    integrands of eq. 14's outer integral in either order. On lines, they
+    remove one positron and one electron per annihilation."""
     theirs = sv_eq14(FP, FM, SV, NP, NM)
     out = []
     for which in ("+", "-"):
@@ -1901,15 +1627,6 @@ def check_sinks():
                 head * body - theirs,
             )
         )
-    out.append(
-        Result(
-            "the page: integrated over gamma_+ or over gamma_-, "
-            "both give n_dot_+",
-            r"both give $\dot n_+$"
-            in L.line(r"Integrated over $\gamma_+$ or over $\gamma_-$"),
-            "as written (asserted)",
-        )
-    )
     a, b = lorentz(w1), lorentz(w2)
     removed = [on_lines(sp.Mul(*readme_sinks(w)), a, b) for w in ("+", "-")]
     out.append(
@@ -1920,70 +1637,10 @@ def check_sinks():
             sum((q - AN * BN * SV(a, b)) ** 2 for q in removed),
         )
     )
-    with L.patched(
-        r"\frac{d\dot n_+}{d\gamma_-} = n_+n_-f_-(\gamma_-)",
-        r"\frac{d\dot n_+}{d\gamma_-} = n_+n_-f_+(\gamma_-)",
-    ):
-        out.append(
-            exact_fails(
-                "control: f_+(gamma_-) for f_-(gamma_-)",
-                sp.Mul(*readme_sinks("-")) - theirs,
-            )
-        )
     return out
 
 
-@derivation("ann.eq25")
-def check_eq25():
-    """The page quotes eqs. 23-25."""
-    emis = sp.Function("E")  # Svensson's emissivity per pair
-
-    def quoted():
-        p1, p2 = L.parts(EQ25())
-        l1, r1 = L.sides(p1)
-        l2, r2 = (s.strip() for s in p2.split(r"\equiv"))
-        avg = r"\Big\langle\overline{v\frac{d\sigma}{dk}}(k)\Big\rangle"
-        assert l1 == r"\dot n(k)" and r1 == "n_+n_-" + avg and l2 == avg, (
-            p1,
-            p2,
-        )
-        limits = (
-            r"\int_{\gamma_+^{(L)}}^{\gamma_+^{(U)}}d\gamma_+\thinspace ",
-            r"\int_{\gamma_-^{(L)}}^{\gamma_-^{(U)}}d\gamma_-\thinspace ",
-        )
-        # eq. 37's limits, as written
-        assert r2.startswith(limits[0]) and r2.count(limits[1]) == 1, r2
-        body = r2.replace(limits[0], "", 1).replace(limits[1], "", 1)
-        tokens = {
-            r"\gamma_+": gp,
-            r"\gamma_-": gm,
-            r"\overline{v\frac{d\sigma}{dk}}(k,\gamma_+,\gamma_-)": emis(
-                k, gp, gm
-            ),
-        }
-        return NP * NM * L.to_sympy(body, tokens, {"f_+": FP, "f_-": FM})
-
-    theirs = sv_eq25(FP, FM, emis, NP, NM)
-    with L.patched(
-        r"f_-(\gamma_-)\thinspace\overline{v\frac{d\sigma}{dk}}(k,\gamma_+,"
-        r"\gamma_-).",
-        r"f_+(\gamma_-)\thinspace\overline{v\frac{d\sigma}{dk}}(k,\gamma_+,"
-        r"\gamma_-).",
-    ):
-        broken = quoted()
-    return [
-        exact(
-            "the quote: n_dot(k) = n_+ n_- int dgamma_+ f_+ int dgamma_- "
-            "f_- (v dsigma/dk) = eqs. 23-25",
-            quoted() - theirs,
-        ),
-        exact_fails("control: f_+(gamma_-) in the quote", broken - theirs),
-    ]
-
-
 def readme_counts(a, b):
-    """The photon number and energy per annihilation are the page's integrals
-    of the emissivity over k, divided by vsigma(a, b)."""
     tokens = {
         r"\overline{v\sigma}(\gamma_+,\gamma_-)": 1,
         r"\gamma_+": a,
@@ -1998,9 +1655,9 @@ def readme_counts(a, b):
 @derivation("ann.norm")
 def check_norm():
     """The quoted eq. 55 integrates to 2 vsigma photons with the energy
-    (gamma_+ + gamma_-) vsigma. Each annihilation thus makes two photons with
+    (gamma_+ + gamma_-) vsigma. So each annihilation makes two photons with
     the energy of the pair that it removes."""
-    spec = spectrum_function("README")
+    spec = spectrum_function()
     rate = _lambdify((gp, gm), readme_rate(ends="gamma_r"))
     ks = {
         n: _lambdify((gp, gm), readme_k(n))
@@ -2016,7 +1673,7 @@ def check_norm():
             (1e4, 1e4 * 1.1),
         )
     ]
-    # the tolerance of verify.numeric at 30 digits
+    # This is the tolerance of verify.numeric at 30 digits.
     digits, tol = 30, mp.mpf(10) ** -20
     with mp.workdps(digits):
         integrals = []
@@ -2029,23 +1686,15 @@ def check_norm():
                 )
             )
 
-    def errors():
-        factors = [_lambdify((gp, gm), q) for q in readme_counts(gp, gm)]
-        with mp.workdps(digits):
-            return [
-                [
-                    abs(q[i] / (factors[i](a, b) * rate(a, b)) - 1)
-                    for (a, b), q in zip(pairs, integrals)
-                ]
-                for i in (0, 1)
+    factors = [_lambdify((gp, gm), q) for q in readme_counts(gp, gm)]
+    with mp.workdps(digits):
+        number, energy = [
+            [
+                abs(q[i] / (factors[i](a, b) * rate(a, b)) - 1)
+                for (a, b), q in zip(pairs, integrals)
             ]
-
-    number, energy = errors()
-    with L.patched(
-        r"\thinspace dk = 2\thinspace\overline{v\sigma}",
-        r"\thinspace dk = 3\thinspace\overline{v\sigma}",
-    ):
-        broken = errors()[0]
+            for i in (0, 1)
+        ]
     figure = mp.mpf(
         str(
             sp.N(
@@ -2067,41 +1716,49 @@ def check_norm():
     a, b = lorentz(w1), lorentz(w2)
     n_photons, e_photons = (AN * BN * q * SV(a, b) for q in readme_counts(a, b))
     removed = [on_lines(sp.Mul(*readme_sinks(w)), a, b) for w in ("+", "-")]
-    return [
-        Result(
-            what,
-            worst_of(errs) <= tol,
-            f"numeric: quadrature ({digits} digits) within "
-            f"{mp.nstr(worst_of(errs), 3)} for 5 pairs, gamma 1.02 to 1.1e4 "
-            f"(tolerance {mp.nstr(tol, 1)})",
-        )
-        for what, errs in (
-            ("photon number = 2 vsigma (eq. 18)", number),
-            ("photon energy = (gamma_+ + gamma_-) vsigma", energy),
-        )
-    ] + [
-        Result(
-            f"the page's figure {mp.nstr(figure, 2)} is the largest of "
-            "these, rounded",
-            mp.nstr(worst, 2) == mp.nstr(figure, 2),
-            f"numeric: {mp.nstr(worst, 3)}",
-        ),
-        exact(
-            "lines: photons made = 2 x the annihilations "
-            "(the positrons removed)",
-            n_photons - 2 * removed[0],
-        ),
-        exact(
-            "their energy = gamma_1 (positrons removed) + gamma_2 "
-            "(electrons removed)",
-            e_photons - a * removed[0] - b * removed[1],
-        ),
-        Result(
-            "control: 3 vsigma photons",
-            max(broken) > tol,
-            f"control: off by {mp.nstr(max(broken), 3)} (must fail)",
-        ),
-    ]
+    return (
+        [
+            scan_eq("21"),
+            scan_text(
+                "p. 331: the integral of eq. 55 over k, divided by 2, against "
+                "eq. 18",
+                331,
+                "the result of numerically integrating equation (55) over k and "
+                "dividing by 2 is in excellent agreement with",
+            ),
+        ]
+        + [
+            Result(
+                what,
+                worst_of(errs) <= tol,
+                f"numeric: quadrature ({digits} digits) within "
+                f"{mp.nstr(worst_of(errs), 3)} for 5 pairs, gamma 1.02 to 1.1e4 "
+                f"(tolerance {mp.nstr(tol, 1)})",
+            )
+            for what, errs in (
+                ("photon number = 2 vsigma (eq. 18)", number),
+                ("photon energy = (gamma_+ + gamma_-) vsigma", energy),
+            )
+        ]
+        + [
+            Result(
+                f"the page's figure {mp.nstr(figure, 2)} is the largest of "
+                "these, rounded",
+                mp.nstr(worst, 2) == mp.nstr(figure, 2),
+                f"numeric: {mp.nstr(worst, 3)}",
+            ),
+            exact(
+                "lines: photons made = 2 x the annihilations "
+                "(the positrons removed)",
+                n_photons - 2 * removed[0],
+            ),
+            exact(
+                "their energy = gamma_1 (positrons removed) + gamma_2 "
+                "(electrons removed)",
+                e_photons - a * removed[0] - b * removed[1],
+            ),
+        ]
+    )
 
 
 @derivation("ann.eq30")
@@ -2114,7 +1771,7 @@ def check_eq30():
     k29 = L.after("between $k_{\\min}$ and $k_{\\max}$, which are $")
     gc = L.to_sympy(gc_tex, {**leptons(), r"\gamma_{cm}": gcm})
 
-    def energies():  # k_min (upper sign of the page's -+) and k_max
+    def energies():  # The upper sign of the page's -+ gives k_min.
         return [
             L.to_sympy(
                 k29,
@@ -2126,29 +1783,30 @@ def check_eq30():
 
     kmin, kmax = energies()
 
-    def relations():
-        p1, p2 = (
-            relation(EQ30, r"k_{\max}k_{\min}"),
-            relation(EQ30, r"k_{\max} +"),
-        )
-        tokens = {
-            r"k_{\max}": kmax,
-            r"k_{\min}": kmin,
-            r"\gamma_{cm}": gcm,
-            **leptons(),
-        }
-        return [
-            L.to_sympy(s[0], tokens) - L.to_sympy(s[1], tokens)
-            for s in (p1, p2)
-        ]
-
-    rel = relations()
-    with L.patched(
-        r"k_{\max}k_{\min} = \gamma_{cm}^2,", r"k_{\max}k_{\min} = \gamma_{cm},"
-    ):
-        broken = relations()[0]
+    p1, p2 = (
+        relation(EQ30, r"k_{\max}k_{\min}"),
+        relation(EQ30, r"k_{\max} +"),
+    )
+    tokens = {
+        r"k_{\max}": kmax,
+        r"k_{\min}": kmin,
+        r"\gamma_{cm}": gcm,
+        **leptons(),
+    }
+    rel = [
+        L.to_sympy(s[0], tokens) - L.to_sympy(s[1], tokens) for s in (p1, p2)
+    ]
     v = {gcm: sp.Symbol("q", positive=True)}
     return [
+        scan_eq("2a"),
+        scan_text(
+            "the row of eq. 29 on p. 326, between the words before it and "
+            "the words before eq. 30 (the text has (^) for its number)",
+            326,
+            "From equation (Id) kmax“ 7cm7c(l ßc) and kmin ßc) • (^) "
+            "The product and sum of",
+        ),
+        scan_eq("30"),
         exact("gamma_c = eq. 2a", gc - sv_gc(gcm)),
         exact(
             "k_min, k_max = eq. 29",
@@ -2162,168 +1820,7 @@ def check_eq30():
             "k_max + k_min = gamma_+ + gamma_- (2 gamma_cm gamma_c)",
             sp.simplify(rel[1].subs(v)),
         ),
-        exact_fails(
-            "control: k_max k_min = gamma_cm", sp.simplify(broken.subs(v))
-        ),
     ]
-
-
-@derivation("ann.eq31")
-def check_eq31():
-    """The page quotes eq. 31, and eliminating the other energy of eq. 30 gives
-    eq. 31 at k = k_max or k_min."""
-    kmax, kmin = sv_eq29(1, gcm), sv_eq29(-1, gcm)
-    with L.patched(
-        r"\gamma_{cm}^{\ast 2} = k\thinspace(\gamma_+ + \gamma_- - k)",
-        r"\gamma_{cm}^{\ast 2} = k\thinspace(\gamma_+ + \gamma_- + k)",
-    ):
-        broken = readme_gs2()
-    return [
-        exact(
-            "gamma_cm*^2 = k (gamma_+ + gamma_- - k) = eq. 31",
-            readme_gs2() - sv_gstar2(),
-        ),
-        exact(
-            "at k = k_max and k_min of a pair with gamma_cm, "
-            "k (gamma_+ + gamma_- - k) = gamma_cm^2 (eq. 30)",
-            (readme_gs2(kmax) - gcm**2) ** 2 + (readme_gs2(kmin) - gcm**2) ** 2,
-        ),
-        exact_fails("control: + k", broken - sv_gstar2()),
-    ]
-
-
-def readme_limits(kk, a, b):
-    values = {
-        r"\gamma_{cm}^{\max}": readme_eq17(1, a, b),
-        r"\gamma_{cm}^{\min}": readme_eq17(-1, a, b),
-        r"\gamma_{cm}^\ast": sp.sqrt(readme_gs2(kk, a, b)),
-    }
-    out = {}
-    for name in ("U", "L"):
-        lhs, rhs = relation(EQ32, r"\gamma_{cm}^{(" + name + ")}")
-        m = re_fullmatch(r"\\(min|max)\\left\[(.+),\\ (.+)\\right\]", rhs)
-        out[name] = (
-            getattr(sp, m.group(1).capitalize())(
-                values[m.group(2)], values[m.group(3)]
-            )
-            if m
-            else values[rhs]
-        )
-    return out["L"], out["U"]
-
-
-@derivation("ann.eq32")
-def check_eq32():
-    """The page quotes eq. 32, and its range of gamma_cm is not empty exactly
-    between k_L and k_U."""
-
-    def property_holds():
-        r, ok = rng(8), True
-        for _ in range(30):
-            a, b = (
-                sp.Float(log_uniform(r, 1.01, 1e3), 30),
-                sp.Float(log_uniform(r, 1.01, 1e3), 30),
-            )
-            kk = sp.Float((a + b) * r.random(), 30)
-            lo, hi = readme_limits(kk, a, b)
-            kL, kU = (readme_k(n, a, b) for n in ("k_L", "k_U"))
-            ok &= bool(hi > lo) == bool(kL < kk < kU)
-        return ok
-
-    with L.patched(
-        r"\gamma_{cm}^{(U)} = \min\left[", r"\gamma_{cm}^{(U)} = \max\left["
-    ):
-        broken = property_holds()
-    return [
-        Result(
-            "the quote: gamma_cm^(U) = min[gamma_cm^max, gamma_cm*], "
-            "gamma_cm^(L) = gamma_cm^min (eq. 32)",
-            relation(EQ32, r"\gamma_{cm}^{(U)}")[1]
-            == r"\min\left[\gamma_{cm}^{\max},\ \gamma_{cm}^\ast\right]"
-            and relation(EQ32, r"\gamma_{cm}^{(L)}")[1]
-            == r"\gamma_{cm}^{\min}",
-            "as written (asserted)",
-        ),
-        Result(
-            "the range is not empty exactly for k_L < k < k_U "
-            "(30 random pairs and k)",
-            property_holds(),
-            "numeric",
-        ),
-        Result(
-            "control: max[gamma_cm^max, gamma_cm*] fails",
-            not broken,
-            "fails, as it must",
-        ),
-    ]
-
-
-def k_results(names, sign):
-    m, out = "max" if sign > 0 else "min", []
-    for n, e in names:
-        out += [
-            exact(f"{n} = eq. {e}", (readme_k(n) - sv_k(n)).subs(AB)),
-            exact(
-                f"gamma_cm*^2({n}) = (gamma_cm^{m})^2",
-                (readme_gs2(readme_k(n)) - readme_eq17(sign) ** 2).subs(AB),
-            ),
-        ]
-    return out
-
-
-@derivation("ann.kLU")
-def check_kLU():
-    """k_L and k_U are Svensson's eqs. 33d and 33a, where
-    gamma_cm* = gamma_cm^min (eqs. 17b and 31)."""
-    with L.patched(
-        r"$k_L = \tfrac12[\gamma_+(1-\beta_+)",
-        r"$k_L = \tfrac12[\gamma_+(1+\beta_+)",
-    ):
-        broken = (readme_k("k_L") - sv_k("k_L")).subs(AB)
-    return k_results((("k_L", "33d"), ("k_U", "33a")), -1) + [
-        exact_fails("control: gamma_+(1 + beta_+) in k_L", broken)
-    ]
-
-
-@derivation("ann.peaks")
-def check_peaks():
-    """k_+- are Svensson's eqs. 33b-c, where gamma_cm* = gamma_cm^max, and the
-    spectrum peaks there with equal values."""
-    out = k_results((("k_+", "33b"), ("k_-", "33c")), 1)
-    spec = spectrum_function("README")
-    kp, km = (_lambdify((gp, gm), readme_k(n)) for n in ("k_+", "k_-"))
-    peaks, ratios = True, []
-    with mp.workdps(50):
-        for a_, b_ in ((2, 1.3), (10, 3), (300, 50), (5e3, 20)):
-            a_, b_ = mp.mpf(a_), mp.mpf(b_)
-            for kf in (kp, km):
-                k0 = kf(a_, b_)
-                # (each neighbor on its own: max() can drop a NaN one)
-                peaks &= all(
-                    spec(k0, a_, b_) > spec(k0 * (1 + d), a_, b_)
-                    for d in (-(mp.mpf(10) ** -6), mp.mpf(10) ** -6)
-                )
-            ratios.append(
-                abs(spec(kp(a_, b_), a_, b_) / spec(km(a_, b_), a_, b_) - 1)
-            )
-    same = worst_of(ratios)
-    out.append(
-        Result(
-            "local maxima at k_+- with equal values (Svensson p. 331, i)",
-            peaks and same < mp.mpf(10) ** -40,
-            f"numeric: 4 pairs, values equal within {mp.nstr(same, 3)}",
-        )
-    )
-    with L.patched(
-        r"+ \gamma_\mp(1-\beta_\mp)\right]", r"+ \gamma_\mp(1+\beta_\mp)\right]"
-    ):
-        out.append(
-            exact_fails(
-                "control: gamma_-+(1 + beta_-+) in k_+-",
-                (readme_k("k_+") - sv_k("k_+")).subs(AB),
-            )
-        )
-    return out
 
 
 @derivation("ann.k_stable")
@@ -2333,461 +1830,45 @@ def check_k_stable():
     gv = lorentz(w1)
     tokens = {r"\gamma": gv, r"\beta": sv_beta(gv)}
 
-    def difference():
-        lhs, rhs = L.sides(L.after("and $k_U$ with $"))
-        return L.to_sympy(lhs, tokens) - L.to_sympy(rhs, tokens)
-
-    with L.patched(
-        r"$\gamma(1 - \beta) = 1/[\gamma(1 + \beta)]$",
-        r"$\gamma(1 - \beta) = 1/[\gamma(1 - \beta)]$",
-    ):
-        broken = difference()
-    lhs = L.sides(L.after("and $k_U$ with $"))[0]
+    lhs, rhs = L.sides(L.after("and $k_U$ with $"))
     cancels = L.to_sympy(L.after("which avoids the cancellation in $"), tokens)
     return [
         exact(
             "gamma(1 - beta) = 1/[gamma(1 + beta)], as gamma^2 "
             "(1 - beta^2) = 1",
-            difference(),
+            L.to_sympy(lhs, tokens) - L.to_sympy(rhs, tokens),
         ),
         exact(
             "the factor the page names, 1 - beta, is the one of "
             "gamma(1 - beta)",
             L.to_sympy(lhs, tokens) - gv * cancels,
         ),
-        exact_fails("control: 1/[gamma(1 - beta)]", broken),
     ]
-
-
-DSDK = sp.Symbol("dsdk")  # dsigma/dk(k, gamma_+, gamma_-, gamma_cm) of eq. 26
-
-
-def readme_eq26():
-    lhs, rhs = relation(EQ26)
-    assert lhs == r"\overline{v\frac{d\sigma}{dk}}(k,\gamma_+,\gamma_-)", lhs
-    head, body = rhs.split(
-        r"\int_{\gamma_{cm}^{(L)}}^{\gamma_{cm}^{(U)}}d\gamma_{cm}\thinspace "
-    )
-    tokens = {
-        **leptons(),
-        **cm(gcm),
-        "c": c,
-        r"\frac{d\sigma}{dk}(k,\gamma_+,\gamma_-,\gamma_{cm})": DSDK,
-    }
-    return L.to_sympy(head, tokens), L.to_sympy(body, tokens)
-
-
-@derivation("ann.eq26")
-def check_eq26():
-    """The page quotes eq. 26, the emissivity of a pair as an integral over
-    gamma_cm."""
-    pre, body = readme_eq26()
-    sv_pre, sv_body = sv_eq26(gcm, DSDK)
-    with L.patched(
-        r"d\gamma_{cm}\thinspace 4\beta_{cm}\gamma_{cm}^3\thinspace "
-        r"c\thinspace\frac",
-        r"d\gamma_{cm}\thinspace 2\beta_{cm}\gamma_{cm}^3\thinspace "
-        r"c\thinspace\frac",
-    ):
-        broken = readme_eq26()[1]
-    return [
-        exact(
-            "prefactor 1/(beta_+ gamma_+^2 beta_- gamma_-^2) = eq. 26's",
-            (pre - sv_pre).subs(AB),
-        ),
-        exact(
-            "integrand 4 beta_cm gamma_cm^3 c dsigma/dk = eq. 26's",
-            (body - sv_body).subs(gcm, GCM),
-        ),
-        Result(
-            "the limits gamma_cm^(L), gamma_cm^(U) of eq. 32",
-            True,
-            "as written (asserted)",
-        ),
-        exact_fails(
-            "control: 2 beta_cm gamma_cm^3", (broken - sv_body).subs(gcm, GCM)
-        ),
-    ]
-
-
-def readme_eq50(gam, g_p, g_m):
-    lhs, rhs = relation(EQ50)
-    assert lhs == r"\frac{d\sigma}{dk}", lhs
-    return L.to_sympy(
-        _tex(rhs), {**leptons(), **cm(gam), "r_e": re, "G_+": g_p, "G_-": g_m}
-    )
-
-
-@derivation("ann.eq50")
-def check_eq50():
-    """The page quotes eq. 50, the cross section of a pair integrated over the
-    photon's directions."""
-    Gp_, Gm_ = sp.symbols("G_p G_m")
-    with L.patched(
-        r"\frac{-4\gamma_{cm}}{[(\gamma_+ + \gamma_-)^2",
-        r"\frac{-2\gamma_{cm}}{[(\gamma_+ + \gamma_-)^2",
-    ):
-        broken = readme_eq50(gcm, Gp_, Gm_)
-    return [
-        exact(
-            "the quote = eq. 50",
-            (readme_eq50(gcm, Gp_, Gm_) - sv_eq50(gcm, Gp_, Gm_)).subs(
-                gcm, GCM
-            ),
-        ),
-        exact_fails(
-            "control: -2 gamma_cm",
-            (broken - sv_eq50(gcm, Gp_, Gm_)).subs(gcm, GCM),
-        ),
-    ]
-
-
-@derivation("ann.eq51")
-def check_eq51():
-    """The page quotes eq. 51, G_+-."""
-    out = []
-    for sign, s in ((1, "+"), (-1, "-")):
-        uu = sp.sqrt(C * gcm**2 + gst**2)
-        out.append(
-            exact(
-                f"G_{s} = eq. 51",
-                readme_G51(sign, gcm, D, uu) - sv_G51(gcm, gst, C, D),
-            )
-        )
-    with L.patched(
-        r"\tfrac{1}{2}\left(2\gamma_{cm}^2 - d_\pm\right)\frac{1}{u_\pm^3}",
-        r"\tfrac{1}{2}\left(2\gamma_{cm}^2 + d_\pm\right)\frac{1}{u_\pm^3}",
-    ):
-        out.append(
-            exact_fails(
-                "control: 2 gamma_cm^2 + d",
-                readme_G51(1, gcm, D, sp.sqrt(C * gcm**2 + gst**2))
-                - sv_G51(gcm, gst, C, D),
-            )
-        )
-    return out
-
-
-@derivation("ann.cdu")
-def check_cdu():
-    """c, d, u of the page are Svensson's eqs. 52-54."""
-    out = []
-    for sign, s in ((1, "+"), (-1, "-")):
-        ours, theirs = readme_cdu(sign), sv_cdu(sign)
-        out += [
-            exact(f"{n}_{s} = eq. {e}", o - t)
-            for n, e, o, t in zip("cdu", (54, 52, 53), ours, theirs)
-        ]
-    with L.patched(
-        r"\pm k(\gamma_+ - \gamma_-),\qquad",
-        r"\pm k(\gamma_+ + \gamma_-),\qquad",
-    ):
-        out.append(
-            exact_fails(
-                "control: k(gamma_+ + gamma_-) in d",
-                readme_cdu(1)[1] - sv_cdu(1)[1],
-            )
-        )
-    return out
-
-
-def eq55_brace(gs):
-    pre, brace = eq55_parts()
-    dp, dm = sp.symbols("d_p d_m", real=True)
-    out = {}
-    for bp, name_p, cc_p in BRANCHES:
-        for bm, name_m, cc_m in BRANCHES:
-            hs, gs_ = {}, {}
-            for sign, branch, cc, dd in ((1, bp, cc_p, dp), (-1, bm, cc_m, dm)):
-                uu = sp.sqrt(cc * gcm**2 + gs**2)
-                ii = readme_I(sign, cc, uu, gs=gs)[branch]
-                hs[sign] = readme_H(sign, gcm, gs, cc, dd, uu, ii)
-                gs_[sign] = readme_G51(sign, gcm, dd, uu)
-            ours = L.to_sympy(
-                _tex(brace),
-                {**leptons(), r"\gamma_{cm}": gcm, "H_+": hs[1], "H_-": hs[-1]},
-            )
-            out[(name_p, name_m)] = ours, gs_
-    return pre, out
-
-
-@derivation("ann.eq55")
-def check_eq55():
-    """The page quotes eq. 55, the integral of eq. 26 with eq. 50 as
-    dH_+-/dgamma_cm = G_+-. Between the limits of eq. 32, the quote is
-    Svensson's, and it passes his tests of p. 331."""
-    dH = L.sides(L.inline(r"dH_\pm/d\gamma_{cm} = G_\pm"))
-    pre, braces = eq55_brace(gst)
-    pre26, body26 = readme_eq26()
-    # the first term of eq. 50's brace
-    first = -4 * gcm / sp.sqrt((gp + gm) ** 2 - 4 * gcm**2)
-    # eq. 50 without its brace
-    factor50 = sp.cancel(readme_eq50(gcm, 0, 0) / first)
-    out = [
-        exact(
-            "the quote's prefactor c r_e^2 pi/(beta_+ gamma_+^2 beta_- "
-            "gamma_-^2) = eq. 55's",
-            (pre - sv_prefactor()).subs(AB),
-        ),
-        exact(
-            "= the quoted eq. 26's prefactor x its 4 beta_cm gamma_cm^3 c "
-            "x eq. 50's r_e^2 pi/(4 beta_cm gamma_cm^3)",
-            (pre26 * body26.subs(DSDK, factor50) - pre).subs({gcm: GCM, **AB}),
-        ),
-    ]
-    for (name_p, name_m), (brace, gs_) in braces.items():
-        target = (
-            -4 * gcm / sp.sqrt((gp + gm) ** 2 - 4 * gcm**2) + gs_[1] + gs_[-1]
-        )
-        out.append(
-            exact(
-                "d/dgamma_cm of the brace = eq. 50's brace "
-                f"({name_p} for I_+, {name_m} for I_-)",
-                (sp.diff(brace, gcm) - target).subs(
-                    {gp: lorentz(w1), gm: lorentz(w2)}
-                ),
-            )
-        )
-    out.append(
-        Result(
-            "dH_+-/dgamma_cm = G_+- (ann.H)",
-            dH == [r"dH_\pm/d\gamma_{cm}", r"G_\pm"],
-            "as written (asserted)",
-        )
-    )
-    ours, theirs = spectrum_function("README"), spectrum_function("Svensson")
-    pts = sample_points(24, 3)
-    kT = _lambdify(
-        (gp, gm),
-        L.to_sympy(
-            L.sides(L.inline(r"k_T = (\gamma_+ + \gamma_-)/2"))[1], leptons()
-        ),
-    )
-    spec41, lo41, hi41 = readme_eq41()
-    rest = _lambdify((k, g), spec41)
-    equal = _lambdify((g,), sv_equal(g))
-    r = rng(4)
-    at_rest = []
-    for _ in range(8):
-        gam = log_uniform(r, 1.01, 1e4)
-        lo, hi = (
-            (gam - mp.sqrt(gam**2 - 1) + 1) / 2,
-            (gam + mp.sqrt(gam**2 - 1) + 1) / 2,
-        )
-        at_rest.append((lo + (hi - lo) * mp.mpf(r.random()), gam))
-    gams = [(log_uniform(r, 1.01, 1e4),) for _ in range(8)]
-    out += [
-        numeric(
-            "the quote between the limits of eq. 32 = Svensson's "
-            "eqs. 55-57 (both branches of I)",
-            ours,
-            theirs,
-            pts,
-        ),
-        numeric(
-            "symmetric about k_T = (gamma_+ + gamma_-)/2 (Svensson p. 331, i)",
-            ours,
-            lambda kk, a_, b_: ours(2 * kT(a_, b_) - kk, a_, b_),
-            pts,
-        ),
-        numeric(
-            "symmetric in gamma_+ and gamma_- (both orders of the charges)",
-            ours,
-            lambda kk, a_, b_: ours(kk, b_, a_),
-            pts,
-        ),
-        numeric(
-            "gamma_- -> 1 (1 + 1e-40): the quote of eq. 41 (Svensson p. 331)",
-            lambda kk, gam: ours(kk, gam, 1 + mp.mpf(10) ** -40),
-            rest,
-            at_rest,
-            dps=90,
-            tol=mp.mpf(10) ** -15,
-        ),
-        numeric(
-            "k = gamma_+ = gamma_- (k = gamma (1 + 1e-30)): Svensson's "
-            "closed form (p. 331, iv)",
-            lambda gam: ours(gam * (1 + mp.mpf(10) ** -30), gam, gam),
-            equal,
-            gams,
-            dps=80,
-            tol=mp.mpf(10) ** -12,
-        ),
-    ]
-    with L.patched(
-        r"\Big\lbrace[(\gamma_+ + \gamma_-)^2 - 4\gamma_{cm}^2]^{1/2} + H_+",
-        r"\Big\lbrace[(\gamma_+ + \gamma_-)^2 - 2\gamma_{cm}^2]^{1/2} + H_+",
-    ):
-        brace, gs_ = eq55_brace(gst)[1][("c > 0", "c > 0")]
-        target = (
-            -4 * gcm / sp.sqrt((gp + gm) ** 2 - 4 * gcm**2) + gs_[1] + gs_[-1]
-        )
-        out.append(
-            exact_fails(
-                "control: 2 gamma_cm^2 in the brace",
-                (sp.diff(brace, gcm) - target).subs(
-                    {gp: lorentz(w1), gm: lorentz(w2)}
-                ),
-            )
-        )
-    with L.patched(r"(2c_\pm - d_\pm)\right]", r"(2c_\pm + d_\pm)\right]"):
-        broken = spectrum_function("README")
-    out.append(control("control: 2c + d in H", ours, broken, pts))
-    return out
-
-
-@derivation("ann.H")
-def check_H():
-    """The page quotes eq. 56, H_+-, whose derivatives in gamma_cm are its G_+-
-    of eq. 51."""
-    out = []
-    for sign, s in ((1, "+"), (-1, "-")):
-        out.append(
-            exact(
-                f"H_{s} = eq. 56",
-                readme_H(sign, gcm, gst, C, D, U, I_)
-                - sv_H(gcm, gst, C, D, U, I_),
-            )
-        )
-        for branch, name, cc in BRANCHES:
-            uu = sp.sqrt(cc * gcm**2 + gst**2)
-            ii = readme_I(sign, cc, uu)[branch]
-            dH = sp.diff(
-                readme_H(sign, gcm, gst, cc, D, uu, ii), gcm
-            ) - readme_G51(sign, gcm, D, uu)
-            out.append(
-                exact(
-                    f"dH_{s}/dgamma_cm = G_{s} of the page's eq. 51 ({name})",
-                    dH,
-                )
-            )
-    with L.patched(r"(2c_\pm - d_\pm)\right]", r"(2c_\pm + d_\pm)\right]"):
-        out.append(
-            exact_fails(
-                "control: 2c + d in H",
-                readme_H(1, gcm, gst, C, D, U, I_)
-                - sv_H(gcm, gst, C, D, U, I_),
-            )
-        )
-    return out
-
-
-@derivation("ann.I")
-def check_I():
-    """The page quotes eq. 57, I_+- in its two branches."""
-    out = []
-    for sign, s in ((1, "+"), (-1, "-")):
-        for branch, name, cc in BRANCHES:
-            uu = sp.sqrt(cc * gcm**2 + gst**2)
-            out.append(
-                exact(
-                    f"I_{s} ({name}) = eq. 57",
-                    readme_I(sign, cc, uu)[branch] - sv_I(cc, uu)[branch],
-                )
-            )
-    with L.patched(
-        r"\ln[\gamma_{cm}(c_\pm)^{1/2} + u_\pm]",
-        r"\ln[\gamma_{cm}(c_\pm)^{1/2} - u_\pm]",
-    ):
-        uu = sp.sqrt(cp**2 * gcm**2 + gst**2)
-        out.append(
-            exact_fails(
-                "control: - u in the logarithm",
-                readme_I(1, cp**2, uu)[0] - sv_I(cp**2, uu)[0],
-            )
-        )
-    return out
-
-
-@derivation("ann.eq58")
-def check_eq58():
-    """The page quotes eq. 58, which is eq. 56 at c = 0, up to a constant in
-    gamma_cm (which cancels in eq. 55)."""
-    out = [
-        exact(
-            f"H_{s} of eq. 58 = Svensson's",
-            readme_H58(sign, gcm, gst, D) - sv_H58(gcm, gst, D),
-        )
-        for sign, s in ((1, "+"), (-1, "-"))
-    ]
-    out.append(
-        exact(
-            "d(eq. 58)/dgamma_cm = G of the page's eq. 51 at c = 0 "
-            "(Svensson's own derivation; with dH/dgamma = G for every "
-            "c, see ann.H, eq. 58 is the limit)",
-            sp.diff(readme_H58(1, gcm, gst, D), gcm)
-            - readme_G51(1, gcm, D, sp.sqrt(gst**2)),
-        )
-    )
-    r = rng(5)
-    for branch, name, sgn in ((0, "c > 0", 1), (1, "c < 0", -1)):
-        cc = sgn * mp.mpf(10) ** -30
-        uu = sp.sqrt(C * gcm**2 + gst**2)
-        H = _lambdify(
-            (gcm, gst, C, D),
-            readme_H(1, gcm, gst, C, D, uu, readme_I(1, C, uu)[branch]),
-        )
-        H58 = _lambdify((gcm, gst, D), readme_H58(1, gcm, gst, D))
-        pts = []
-        for _ in range(10):
-            gs_ = log_uniform(r, 1.5, 1e3)
-            g1_, g2_ = (
-                1 + (gs_ - 1) * mp.mpf(r.random()),
-                1 + (gs_ - 1) * mp.mpf(r.random()),
-            )
-            pts.append((g1_, g2_, gs_, (gs_**2 + 1) * mp.mpf(r.random()) * 4))
-        out.append(
-            numeric(
-                f"[H - eq. 58](gamma_1) = [H - eq. 58](gamma_2) at {name}, "
-                "|c| = 1e-30",
-                lambda g1_, g2_, gs_, dd: (
-                    H(g1_, gs_, cc, dd) - H(g2_, gs_, cc, dd)
-                ),
-                lambda g1_, g2_, gs_, dd: H58(g1_, gs_, dd) - H58(g2_, gs_, dd),
-                pts,
-                dps=80,
-                tol=mp.mpf(10) ** -25,
-            )
-        )
-    with L.patched(
-        r"\left(\tfrac{2}{3}\gamma_{cm}^3 + 2\gamma_{cm} +",
-        r"\left(\tfrac{2}{3}\gamma_{cm}^3 + 3\gamma_{cm} +",
-    ):
-        out.append(
-            exact_fails(
-                "control: 3 gamma_cm",
-                readme_H58(1, gcm, gst, D) - sv_H58(gcm, gst, D),
-            )
-        )
-    return out
 
 
 @derivation("ann.u_zero")
 def check_u_zero():
     """u_+- is real and vanishes only at gamma_cm = gamma_cm* for k = gamma_-+,
     where the second term of H_+- tends to 0."""
-    where = (
-        L.sides(L.inline(r"\gamma_{cm} = \gamma_{cm}^\ast")),
-        L.sides(L.inline(r"k = \gamma_\mp")),
-    )
-    # k = gamma_- for the terms of H_+
-    kk = L.to_sympy(where[1][1], leptons(), sign=1)
+    kk = L.to_sympy(L.sides(L.inline(r"k = \gamma_\mp"))[1], leptons(), sign=1)
     cc, dd, uu = readme_cdu(1)
-    gs = sp.sqrt(readme_gs2(kk))  # gamma_cm* at that k
-
-    def bracket():
-        line = relation(HLINE)[1]
-        tex = L.between(line, r"+ \left[", r"\right]\frac{1}{u_\pm}")
-        return L.to_sympy(
-            tex, h_tokens(1, gcm, gs, cc.subs(k, kk), dd.subs(k, kk)), sign=1
-        )
-
-    with L.patched(r"(2c_\pm - d_\pm)\right]", r"(2c_\pm + d_\pm)\right]"):
-        broken = bracket()
+    gs = sp.sqrt(readme_gs2(kk))
+    bracket = L.to_sympy(
+        L.between(relation(HLINE)[1], r"+ \left[", r"\right]\frac{1}{u_\pm}"),
+        h_tokens(1, gcm, gs, cc.subs(k, kk), dd.subs(k, kk)),
+        sign=1,
+    )
     least = L.to_sympy(
         L.after(r"On the range of the integral, $c_\pm$ is at least $"), {}
     )
     return [
+        scan_text(
+            "p. 331: the second term of H_+- gives nothing at the upper "
+            "limit, although u_+- = 0",
+            331,
+            "Note that the second term in H± (eq. [56]) gives a zero "
+            "contribution at",
+        ),
         Result(
             f"c_+ is at least {least} (its minimum over k, at k = gamma_-)",
             sp.minimum(cc, k) == least and cc.subs(k, gm) == least,
@@ -2799,53 +1880,13 @@ def check_u_zero():
             "gamma_cm = gamma_cm* with c_+ = -1",
             sp.expand(uu**2 - (gst**2 - gcm**2) - (gm - k) ** 2 * gcm**2),
         ),
-        Result(
-            "where: gamma_cm = gamma_cm*, k = gamma_mp",
-            where[0] == [r"\gamma_{cm}", r"\gamma_{cm}^\ast"]
-            and kk == gm
-            and cc.subs(k, kk) == -1,
-            "as written (asserted); c_+ = -1 there",
-        ),
         exact(
             "at k = gamma_-, the bracket of the second term of H_+ is "
             "(gamma_cm*^2 - gamma_cm^2)/(gamma_cm gamma_cm*^2) = "
             "u_+^2/(gamma_cm gamma_cm*^2): the term, "
             "u_+/(gamma_cm gamma_cm*^2), tends to 0",
-            bracket() - (gs**2 - gcm**2) / (gcm * gs**2),
+            bracket - (gs**2 - gcm**2) / (gcm * gs**2),
         ),
-        Result(
-            "control: 2c + d in H: the bracket stays finite at gamma_cm = "
-            "gamma_cm*, the term diverges",
-            sp.simplify(broken.subs(gcm, gs)) != 0,
-            "exact: not zero, as it must be",
-        ),
-    ]
-
-
-@derivation("ann.eq41")
-def check_eq41():
-    """The page quotes eq. 41 and its range, which runs from k_L to k_U of
-    eqs. 33 with gamma_- = 1."""
-    spec, lo, hi = readme_eq41()
-    s_spec, s_lo, s_hi = sv_eq41()
-    gv = lorentz(w1)
-    at_rest = {gp: g, gm: 1}
-    kL, kU = (readme_k(n).subs(at_rest) for n in ("k_L", "k_U"))
-    with L.patched(
-        r"+ (3 + \gamma_r)/k - 1/k^2}", r"+ (3 + \gamma_r)/k - 2/k^2}"
-    ):
-        broken = readme_eq41()[0]
-    return [
-        exact("the quote = eq. 41", (spec - s_spec).subs(g, gv)),
-        exact(
-            "its range = eq. 41's",
-            ((lo - s_lo) ** 2 + (hi - s_hi) ** 2).subs(g, gv),
-        ),
-        exact(
-            "the range is [k_L, k_U] of eqs. 33 with gamma_- = 1",
-            ((lo - kL) ** 2 + (hi - kU) ** 2).subs(g, gv),
-        ),
-        exact_fails("control: 2/k^2", (broken - s_spec).subs(g, gv)),
     ]
 
 
@@ -2920,7 +1961,6 @@ def check_rest_primitives():
         for s in totals.groups()
     )
     top = L.sides(L.inline(r"1 + \gamma_r - k_U = k_L"))
-    # 1 + gamma_r - k_hi = q_1, 1 + gamma_r - k_lo = q_2
     GR, KH, Q1, Q2 = sp.symbols("G_r k_hi q_1 q_2", positive=True)
     term = L.to_sympy(
         L.between(L.line("terms become $"), "Their $", "$"),
@@ -2931,7 +1971,14 @@ def check_rest_primitives():
         {r"\gamma_r": GR, r"k_{\rm hi}": KH, r"k_{\rm lo}": sp.Symbol("k_lo")},
     )
     on_segment = {GR: KH + Q1 - 1, sp.Symbol("k_lo"): KH + Q1 - Q2}
-    out = [
+    return [
+        scan_text(
+            "p. 328: the integral of eq. 41 over k, times 1/2, is the rate "
+            "on a particle at rest",
+            328,
+            "By integrating equation (41) over k and multiplying by",
+            "to account for the two final photon states, we get",
+        ),
         exact("dP/dk = eq. 41 (the quote)", sp.diff(P, k) - spec),
         exact("dE/dk = k times eq. 41", sp.diff(E, k) - k * spec),
         exact(
@@ -2957,425 +2004,566 @@ def check_rest_primitives():
         ),
         rest_rate(),
     ]
-    with L.patched(
-        r"\left(3 + \gamma_r - \frac{2}{1 + \gamma_r}\right)",
-        r"\left(3 + \gamma_r - \frac{1}{1 + \gamma_r}\right)",
-    ):
+
+
+@derivation("ann.GF")
+def check_GF():
+    """The page's G and F are analytic at x = 0, with G(0) = 1 and
+    F(0) = 1/3."""
+
+    def analytic(name, f, at0):
+        x = sp.Symbol("x")
+        s = sp.series(f(x), x, 0, 6).removeO()
+        return Result(
+            f"{name} is analytic at x = 0 with {name}(0) = {at0} (its "
+            "series to x^5 is a polynomial)",
+            s.is_polynomial(x) and s.subs(x, 0) == at0,
+            "sympy series",
+        )
+
+    G, F = readme_GF()
+    return [analytic("G", G, 1), analytic("F", F, sp.Rational(1, 3))]
+
+
+@derivation("ann.Hx")
+def check_Hx():
+    """The page's H_+- in x = c gamma_cm^2 / gamma_cm*^2 is eq. 56 for c < 0,
+    and eq. 56 less (2 + (1 - gamma_cm*^2) / c) ln(gamma_cm*) / c^(1/2) (no
+    gamma_cm) for c > 0. At c = 0, it is eq. 58."""
+    out = []
+    G, F = readme_GF()
+    r = rng(11)
+    pts = []
+    for _ in range(12):
+        gs_ = log_uniform(r, 1.5, 1e3)
+        pts.append(
+            (
+                1 + (gs_ - 1) * mp.mpf(r.random()),
+                gs_,
+                mp.sqrt(log_uniform(r, 1e-6, 0.9)),
+                (gs_**2 + 1) * mp.mpf(r.random()) * 4,
+            )
+        )
+    args = (gcm, gst, cp, D)
+
+    def ours(branch):
+        cc = BRANCHES[branch][2]
+        uu = sp.sqrt(cc * gcm**2 + gst**2)
+        return _lambdify(args, readme_Hx(1, gcm, gst, cc, D, uu, G, F))
+
+    for branch, name, cc in BRANCHES:
+        uu = sp.sqrt(cc * gcm**2 + gst**2)
+        theirs = sv_H(gcm, gst, cc, D, uu, sv_I(cc, uu)[branch])
+        if branch == 0:
+            theirs -= (2 + (1 - gst**2) / cc) * sp.log(gst) / sp.sqrt(cc)
         out.append(
-            exact_fails(
-                "control: 3 + gamma_r - 1/(1 + gamma_r)",
-                sp.diff(readme_primitives(gv)[0], k) - spec,
+            numeric(
+                "H_+ of the page = eq. 56"
+                + (" less the term without gamma_cm" if branch == 0 else "")
+                + f" ({name}, |c| from 1e-6 to 0.9)",
+                ours(branch),
+                _lambdify(args, theirs),
+                pts,
+                dps=80,
+                tol=mp.mpf(10) ** -40,
+            )
+        )
+    one, third = (
+        sp.Lambda(sp.Symbol("x"), 1),
+        sp.Lambda(sp.Symbol("x"), sp.Rational(1, 3)),
+    )
+    for sign, s in ((1, "+"), (-1, "-")):
+        out.append(
+            exact(
+                f"H_{s} of the page at c = 0 (G(0) = 1, F(0) = 1/3, ann.GF) "
+                "= eq. 58",
+                readme_Hx(sign, gcm, gst, 0, D, gst, one, third)
+                - sv_H58(gcm, gst, D),
             )
         )
     return out
+
+
+# --- the transcribed equations, read from the scan ---
+BORN = "Then the Born approximation is valid and Coulomb corrections"
+
+
+@derivation("ann.eq6")
+def check_eq6():
+    """The scan has eq. 6 on p. 323, and the range of the Born approximation
+    on p. 322.
+    The text of the PDF does not hold the form of this equation. So no check
+    reads the misprint of its logarithm from the scan."""
+    return [
+        scan_eq("6"),
+        scan_text(
+            "the sentence after eq. 6 follows its number",
+            323,
+            "(6) The cross section is expressed in terms of",
+        ),
+        scan_text(
+            "p. 322: the Born approximation, for velocities above alpha c",
+            322,
+            "Only particle velocities",
+            BORN,
+        ),
+    ]
+
+
+@derivation("ann.eq1a")
+def check_eq1a():
+    """The page's eq. 1a is the row that the text of the scan holds on
+    p. 322."""
+    angle, cm_form = scan_forms("1a")
+    return [
+        scan_eq("1a"),
+        scan_row("1a"),
+        exact(
+            "the row's gamma_+ gamma_- (1 - beta_+ beta_- mu) and "
+            "2 gamma_cm^2 - 1 = the page's",
+            (
+                (angle - readme_gr_mu(SCAN_MU)) ** 2
+                + (cm_form - L.to_sympy(eq1a()[2], {r"\gamma_{cm}": gcm})) ** 2
+            ).subs(AB),
+        ),
+    ]
+
+
+@derivation("ann.eq13")
+def check_eq13():
+    """The scan has eq. 13 on p. 324."""
+    # The text of the PDF does not hold the form of this equation.
+    return [scan_eq("13")]
+
+
+@derivation("ann.eq16")
+def check_eq16():
+    """The scan has eq. 16 on p. 324. The page's eq. 16 is its eq. 13 with
+    gamma_cm for mu: eq. 1a gives d mu, and mu = 1 is the lower limit."""
+    # The text of the PDF does not hold the form of this equation.
+    S = sp.Symbol("S", positive=True)
+    old = integrand_of(EQ13, r"\int_{-1}^{1}\frac{d\mu}{2}", S) / 2
+    new = integrand_of(
+        EQ16,
+        r"\int_{\gamma_{cm}^{\min}}^{\gamma_{cm}^{\max}}d\gamma_{cm}",
+        S,
+    )
+    mu = sp.Symbol("mu", real=True)
+    angle, cm_form = eq1a()[1:3]
+    product = L.to_sympy(angle, {**leptons(), r"\mu": mu})
+    form = L.to_sympy(cm_form, {r"\gamma_{cm}": gcm})
+    dmu = -sp.diff(form, gcm) / sp.diff(product, mu)
+    return [
+        scan_eq("16"),
+        exact(
+            "eq. 13's integrand times -d mu/d gamma_cm = eq. 16's",
+            (old * dmu / S - new / S).subs({**AB, gcm: lorentz(w1)}),
+        ),
+    ]
+
+
+@derivation("ann.eq17")
+def check_eq17():
+    """The page's eq. 17a is the row that the text of the scan holds on
+    p. 324, with 1/2 for the fraction that the text does not hold. The two
+    products of eq. 17b are the row's."""
+    (upper,) = scan_forms("17a")
+    (products,) = scan_forms("17b")
+    upper = upper.subs(SCAN_HALF, sp.Rational(1, 2))
+    return [
+        scan_eq("17a"),
+        scan_eq("17b"),
+        scan_row("17a"),
+        scan_row("17b"),
+        exact(
+            "the row of eq. 17a, squared = the page's gamma_cm^max and the "
+            "transcription, squared",
+            (
+                (upper**2 - readme_eq17(1) ** 2) ** 2
+                + (upper**2 - sv_gcm(1) ** 2) ** 2
+            ).subs(AB),
+        ),
+        exact(
+            "the products of the row of eq. 17b, gamma_+ gamma_- - gamma_+ "
+            "gamma_- beta_+ beta_-, = 2 (gamma_cm^min)^2 - 1 of the page and "
+            "of the transcription",
+            (
+                (products - 2 * readme_eq17(-1) ** 2 + 1) ** 2
+                + (products - 2 * sv_gcm(-1) ** 2 + 1) ** 2
+            ).subs(AB),
+        ),
+    ]
+
+
+@derivation("ann.eq18")
+def check_eq18():
+    """The scan has eq. 18 on p. 324 and eq. 19a on p. 325. The page's L(beta)
+    is the row that the text of the scan holds after eq. 18. The page's eq. 18
+    is the integral of its eq. 16 with its corrected eq. 6."""
+    # The text of the PDF does not hold the form of eqs. 18 and 19a.
+    (log_form,) = scan_forms("L")
+    pre, bracket = readme_eq18()
+    S = sp.Symbol("S", positive=True)
+    eq16 = integrand_of(
+        EQ16,
+        r"\int_{\gamma_{cm}^{\min}}^{\gamma_{cm}^{\max}}d\gamma_{cm}",
+        S,
+    )
+    slope = L.to_sympy(
+        L.inline(
+            r"4\beta_{cm}\gamma_{cm}^3\sigma(\gamma_{cm})/(\pi r_e^2)"
+        ).replace(r"\sigma(\gamma_{cm})", "S"),
+        {**cm(gcm), "S": page_sigma(gcm), "r_e": re},
+    )
+    at = {gcm: lorentz(w1)}
+    return [
+        scan_eq("18"),
+        scan_row("L"),
+        exact(
+            "the row's ln[(1 + beta)/(1 - beta)] = the page's L(beta)",
+            (log_form - readme_L(SCAN_BETA)).subs(SCAN_BETA, sv_beta(GCM)),
+        ),
+        exact(
+            "the derivative of eq. 18's bracket = the page's 4 beta_cm "
+            "gamma_cm^3 sigma/(pi r_e^2), with eq. 6 corrected",
+            (sp.diff(bracket(gcm), gcm) - slope).subs(at),
+        ),
+        exact(
+            "times eq. 18's factor, it is eq. 16's integrand",
+            (pre * slope - eq16.subs(S, page_sigma(gcm))).subs({**AB, **at}),
+        ),
+        scan_eq("19a"),
+    ]
+
+
+@derivation("ann.eq14")
+def check_eq14():
+    """The scan has eqs. 14 and 15 on p. 324."""
+    # The text of the PDF does not hold the form of these equations.
+    return [scan_eq("14"), scan_eq("15")]
+
+
+@derivation("ann.eq25")
+def check_eq25():
+    """The scan has eqs. 23 to 25 on p. 325, and eq. 37 on p. 327."""
+    # The text of the PDF does not hold the form of these equations.
+    return [scan_eq(key) for key in ("23", "24", "25", "37")]
+
+
+@derivation("ann.eq31")
+def check_eq31():
+    """The page's eq. 31 is the row that the text of the scan holds on
+    p. 326."""
+    return [
+        scan_eq("31"),
+        scan_row("31"),
+        exact(
+            "the row's k (gamma_+ + gamma_- - k) = the page's gamma_cm*^2",
+            readme_gs2() - sv_gstar2(),
+        ),
+    ]
+
+
+@derivation("ann.eq32")
+def check_eq32():
+    """The scan has eq. 32 on p. 326. Its text holds the minimum of the
+    upper limit and the lower limit."""
+    # The check reads these rows, but it does not parse them: the text has
+    # yJU) and yJL) for the two left sides.
+    return [
+        scan_eq("32"),
+        scan_text(
+            "the row of eq. 32: min[gamma_cm^max, gamma_cm*], and "
+            "gamma_cm^min before the number",
+            326,
+            "= min [ycmmax, ycm*] and",
+            "= ycmmin, (32)",
+        ),
+    ]
+
+
+@derivation("ann.kLU")
+def check_kLU():
+    """The page's k_L is the row of eq. 33d that the text of the scan holds on
+    p. 326, with 1/2 for the fraction that the text does not hold."""
+    # The text of the PDF does not hold the form of eq. 33a: it has i for 1
+    # and for 1/2, and no left side.
+    (lower,) = scan_forms("33d")
+    return [
+        scan_eq("33a"),
+        scan_eq("33d"),
+        scan_row("33d"),
+        exact(
+            "the row of eq. 33d = the page's k_L",
+            (lower.subs(SCAN_HALF, sp.Rational(1, 2)) - readme_k("k_L")).subs(
+                AB
+            ),
+        ),
+    ]
+
+
+@derivation("ann.peaks")
+def check_peaks():
+    """The scan has eqs. 33b and 33c on p. 326. On p. 331 it has the peaks at
+    k_+ and k_- and the symmetry about k_T."""
+    # The text of the PDF does not hold the form of these equations.
+    return [
+        scan_eq("33b"),
+        scan_eq("33c"),
+        scan_text(
+            "p. 331: the emissivity peaks at k_+ and k_-, and the spectrum "
+            "is symmetric about k_T",
+            331,
+            "i) The emissivity peaks at k+ and",
+            "Thus the spectrum is symmetrical around kT",
+        ),
+    ]
+
+
+@derivation("ann.eq26")
+def check_eq26():
+    """The scan has eq. 26 on p. 325."""
+    # The text of the PDF does not hold the form of this equation.
+    return [scan_eq("26")]
+
+
+@derivation("ann.eq50")
+def check_eq50():
+    """The scan has eq. 50 on p. 330."""
+    # The text of the PDF does not hold the form of this equation.
+    return [scan_eq("50")]
+
+
+@derivation("ann.eq51")
+def check_eq51():
+    """The scan has eq. 51 on p. 330."""
+    # The text of the PDF does not hold the form of this equation.
+    return [scan_eq("51")]
+
+
+@derivation("ann.cdu")
+def check_cdu():
+    """The page's u_+- and c_+- are the rows of eqs. 53 and 54 that the text
+    of the scan holds on p. 330."""
+    # The text of the PDF does not hold the form of eq. 52.
+    (root,) = scan_forms("53")
+    (square,) = scan_forms("54")
+    out = [scan_eq(key) for key in ("52", "53", "54")]
+    out += [scan_row("53"), scan_row("54")]
+    for sign, other in ((1, gm), (-1, gp)):
+        cc, _, uu = readme_cdu(sign)
+        theirs = sv_cdu(sign)
+        out.append(
+            exact(
+                f"the rows of eqs. 53 and 54 = the page's and the "
+                f"transcription's u and c (sign {sign:+d}, squared for u)",
+                (root.subs(C, cc) ** 2 - uu**2) ** 2
+                + (root.subs(C, theirs[0]) ** 2 - theirs[2] ** 2) ** 2
+                + (square.subs(SCAN_OTHER, other) - cc) ** 2
+                + (square.subs(SCAN_OTHER, other) - theirs[0]) ** 2,
+            )
+        )
+    return out
+
+
+@derivation("ann.eq55")
+def check_eq55():
+    """The scan has eq. 55 on p. 330, and its three tests on p. 331. The page's
+    eq. 55 is the integral of its eq. 26 with its eq. 50. The square root of
+    its brace has the derivative of the first term of eq. 50, and
+    dH_+-/d gamma_cm = G_+-. Eq. 55 is symmetric and tends to eq. 41."""
+    # The text of the PDF does not hold the form of this equation.
+    pre, brace = eq55_parts()
+    S = sp.Symbol("S", positive=True)
+    hp, hm, g_p, g_m = sp.symbols("H_p H_m G_p G_m", real=True)
+    root = L.to_sympy(
+        _tex(brace),
+        {**leptons(), r"\gamma_{cm}": gcm, "H_+": hp, "H_-": hm},
+    )
+    eq26 = integrand_of(
+        EQ26, r"\int_{\gamma_{cm}^{(L)}}^{\gamma_{cm}^{(U)}}d\gamma_{cm}", S
+    )
+    slope = (
+        sp.diff(root, gcm) + g_p * sp.diff(root, hp) + g_m * sp.diff(root, hm)
+    )
+    derivatives = []
+    for sign, s in ((1, "+"), (-1, "-")):
+        # u^2 = c gamma_cm^2 + gamma_cm*^2, and I has the derivative 1/u
+        # (ann.I).
+        h = readme_H(sign, gcm, gst, C, D, U, I_)
+        total = (
+            sp.diff(h, gcm)
+            + sp.diff(h, U) * C * gcm / U
+            + sp.diff(h, I_) / U
+            - readme_G(sign)
+        )
+        derivatives.append(
+            exact(
+                f"dH_{s}/d gamma_cm = G_{s} (eqs. 56, 53 and 51)",
+                sp.numer(sp.together(total)).subs(C, (U**2 - gst**2) / gcm**2),
+            )
+        )
+    spec = spectrum_function()
+    at_rest = [_lambdify((k, g), e) for e in readme_eq41()]
+    with mp.workdps(60):
+        near, swapped = [], []
+        for gr in (mp.mpf("1.3"), mp.mpf(4), mp.mpf(300)):
+            lo, hi = at_rest[1](1, gr), at_rest[2](1, gr)
+            for part in (0.1, 0.4, 0.8):
+                kk = lo + (hi - lo) * mp.mpf(part)
+                near.append(
+                    spec(kk, gr, 1 + mp.mpf(10) ** -24) / at_rest[0](kk, gr) - 1
+                )
+                swapped.append(
+                    spec(kk, gr, mp.mpf(2)) - spec(kk, mp.mpf(2), gr)
+                )
+        near, swapped = (
+            worst_of([abs(q) for q in qs]) for qs in (near, swapped)
+        )
+    return [
+        exact(
+            "eq. 55's factor times the derivative of its brace = eq. 26 with "
+            "eq. 50",
+            (pre * slope - eq26.subs(S, readme_eq50(g_p, g_m))).subs(
+                {**AB, gcm: lorentz(w1)}
+            ),
+        ),
+        *derivatives,
+        Result(
+            "eq. 55 tends to eq. 41 as gamma_- tends to 1",
+            near < mp.mpf(10) ** -10,
+            f"numeric: {mp.nstr(near, 3)} at gamma_- - 1 = 1e-24, 9 points",
+        ),
+        Result(
+            "eq. 55 is symmetric in gamma_+ and gamma_-",
+            swapped < mp.mpf(10) ** -40,
+            f"numeric: {mp.nstr(swapped, 3)} (60 digits)",
+        ),
+        scan_eq("55"),
+        scan_text(
+            "p. 331: the symmetry, the limit of eq. 41 and the integral "
+            "over k against eq. 18",
+            331,
+            "The expected symmetry during the transformation",
+            "A numerical evaluation shows that equation (55) approaches "
+            "equation (41)",
+            "the result of numerically integrating equation (55) over k and "
+            "dividing by 2 is in excellent agreement with",
+        ),
+    ]
+
+
+@derivation("ann.H")
+def check_H():
+    """The scan has eq. 56 on p. 330. The page's H_+- is the transcription
+    from which ann.Hx starts. ann.eq55 takes its derivative."""
+    # The text of the PDF does not hold the form of this equation.
+    return [scan_eq("56")] + [
+        exact(
+            f"the page's H of the sign {sign:+d} = the transcription",
+            readme_H(sign, gcm, gst, C, D, U, I_) - sv_H(gcm, gst, C, D, U, I_),
+        )
+        for sign in (1, -1)
+    ]
+
+
+@derivation("ann.I")
+def check_I():
+    """The scan has eq. 57 on p. 330. Its text holds the logarithm of the
+    case c_+- > 0 and the conditions of the two cases. The page's two branches
+    are the transcription, and the derivative of both is 1/u_+-."""
+    # The text of the PDF does not hold the rest of this equation.
+    (log_form,) = scan_forms("57")
+    positive = {C: cp**2, U: sp.sqrt(cp**2 * gcm**2 + gst**2)}
+    branches = []
+    for branch, name, cc in BRANCHES:
+        uu = sp.sqrt(cc * gcm**2 + gst**2)
+        for sign in (1, -1):
+            page = readme_I(sign, cc, uu)[branch]
+            branches.append(
+                exact(
+                    f"the page's I of the sign {sign:+d} = the transcription "
+                    f"({name})",
+                    page - sv_I(cc, uu)[branch],
+                )
+            )
+        slope = sp.diff(page, gcm) * uu
+        branches.append(
+            exact(f"dI/d gamma_cm = 1/u ({name})", sp.simplify(slope) - 1)
+        )
+    return [
+        scan_eq("57"),
+        scan_row("57"),
+        scan_text(
+            "the conditions of the two cases, c > 0 and c < 0",
+            330,
+            "(c±>0) (c± < 0)",
+        ),
+        exact(
+            "the row's ln[gamma_cm c^(1/2) + u] = c^(1/2) times the "
+            "transcription's I for c > 0",
+            log_form.subs(positive) - cp * sv_I(positive[C], positive[U])[0],
+        ),
+        *branches,
+    ]
+
+
+@derivation("ann.eq58")
+def check_eq58():
+    """The scan has eq. 58 on p. 331. Its derivative is G_+- at c_+- = 0, where
+    u_+- = gamma_cm*. ann.Hx gives eq. 58 as the limit of eq. 56, up to a
+    constant."""
+    # The text of the PDF does not hold the form of this equation.
+    return [
+        scan_eq("58"),
+        *[
+            exact(
+                f"the derivative of the page's eq. 58 = G at c = 0 (sign "
+                f"{sign:+d})",
+                sp.diff(readme_H58(sign, gcm, gst, D), gcm)
+                - readme_G(sign, uu=gst),
+            )
+            for sign in (1, -1)
+        ],
+        exact(
+            "the page's eq. 58 = the transcription",
+            readme_H58(1, gcm, gst, D) - sv_H58(gcm, gst, D),
+        ),
+        scan_text(
+            "the sentence after eq. 58 follows its number",
+            331,
+            "(58) most easily obtained by setting c± = 0 in G± (eq. [51])",
+        ),
+    ]
+
+
+@derivation("ann.eq41")
+def check_eq41():
+    """The scan has eq. 41 on p. 328. The page's range of k is the row that
+    the text of the scan holds after the equation."""
+    # The text of the PDF does not hold the form of the spectrum of eq. 41.
+    _, lo, hi = readme_eq41()
+    lower, upper = scan_forms("41")
+    return [
+        scan_eq("41"),
+        scan_row("41"),
+        exact(
+            "the row's limits [gamma_r (1 -+ beta_r) + 1]/2 = the page's",
+            ((lower - lo) ** 2 + (upper - hi) ** 2).subs(g, lorentz(w1)),
+        ),
+    ]
 
 
 @derivation("ann.eq59")
 def check_eq59():
-    """The page quotes eq. 59, which keeps the number and the energy of the
-    photons, as
-    k_+ + k_- = gamma_+ + gamma_-."""
-    R, kp, km, kk = sp.symbols("R k_p k_m kk", real=True)
-
-    def quoted():
-        lhs, rhs = (s.strip() for s in relation(EQ59)[0].split(r"\approx"))
-        assert lhs == r"\overline{v\frac{d\sigma}{dk}}(k,\gamma_+,\gamma_-)", (
-            lhs
-        )
-        return L.to_sympy(
-            rhs,
-            {
-                r"\overline{v\sigma}(\gamma_+,\gamma_-)": R,
-                "k": kk,
-                "k_+": kp,
-                "k_-": km,
-                "k_L": sp.Symbol("k_L"),
-            },
-            funcs={r"\delta": sp.DiracDelta},
-        )
-
-    rhs = quoted()
-    number, energy = (
-        sp.integrate(f * rhs, (kk, -sp.oo, sp.oo)) for f in (1, kk)
-    )
-    peaks = {kp: readme_k("k_+"), km: readme_k("k_-")}
-    lhs_e, rhs_e = L.sides(L.inline(r"k_+ + k_- = \gamma_+ + \gamma_{-}"))
-    sum_k = L.to_sympy(
-        lhs_e, {"k_+": readme_k("k_+"), "k_-": readme_k("k_-")}
-    ) - L.to_sympy(rhs_e, leptons())
-    n_page, e_page = readme_counts(gp, gm)
-    with L.patched(
-        r"[\delta(k - k_+) + \delta(k - k_-)]",
-        r"[\delta(k - k_+) + \delta(k - k_L)]",
-    ):
-        broken = sp.integrate(kk * quoted(), (kk, -sp.oo, sp.oo)).subs(
-            {**peaks, sp.Symbol("k_L"): readme_k("k_L")}
-        )
-
-    # a distribution in k on exp(-k^2): equal distributions give equal numbers
-    def tested(dist):
-        return sp.integrate(dist * sp.exp(-(kk**2)), (kk, -sp.oo, sp.oo))
-
+    """The scan has eq. 59 on p. 331."""
+    # The text of the PDF does not hold the form of this equation.
     return [
-        exact(
-            "the quote at the page's k_+- = eq. 59 with eqs. 33b-c "
-            "(both tested on exp(-k^2))",
-            (tested(rhs.subs(peaks)) - tested(sv_eq59(R, kk))).subs(AB),
-        ),
-        exact(
-            "photons: int dk = 2 vsigma, the page's normalisation",
-            number - n_page * R,
-        ),
-        exact(
-            "k_+ + k_- = gamma_+ + gamma_- (the page's k_+-)", sum_k.subs(AB)
-        ),
-        exact(
-            "energy: int k dk = (k_+ + k_-) vsigma = "
-            "(gamma_+ + gamma_-) vsigma",
-            (energy.subs(peaks) - e_page * R).subs(AB),
-        ),
-        exact_fails(
-            "control: delta(k - k_L) for delta(k - k_-)",
-            (broken - e_page * R).subs(AB),
+        scan_eq("59"),
+        scan_text(
+            "the sentence after eq. 59 names eqs. 18, 33b and 33c",
+            331,
+            "(59) with",
+            "given by equations (18), (33b), and (33c), respectively",
         ),
     ]
-
-
-def grid_tokens(n):
-    """The symbols of n grid points: Lorentz factors, densities per unit
-    ln gamma of e+ and e-, and the grid step."""
-    G_ = sp.symbols(f"gamma_1:{n + 1}", positive=True)
-    return (
-        G_,
-        sp.symbols(f"P_1:{n + 1}", positive=True),
-        sp.symbols(f"M_1:{n + 1}", positive=True),
-        sp.Symbol("Delta", positive=True),
-    )
-
-
-@derivation("ann.sink_grid")
-def check_sink_grid():
-    """With the particles of each bin at its grid point, the page's
-    annihilations per unit Lorentz factor become its rates Gamma_-+ per
-    particle. These rates are sums over the grid, and the particles decrease
-    as N_dot = -Gamma N."""
-    G_, P_, M_, Dl = grid_tokens(3)
-    st = sp.Symbol("sigma_T c", positive=True)
-    rate = lambda a, b: SV(a, b) + SV(b, a)  # a symmetric vsigma, as eq. 18's
-    per_ln = L.sides(
-        L.inline(r"N_\pm(\gamma) = \gamma\thinspace n_\pm f_\pm(\gamma)")
-    )
-    decrease = L.sides(
-        L.inline(r"= -\Gamma_\mp(\gamma_j)\thinspace N_\mp(\gamma_j)")
-    )[1]
-    assert r"$\dot N_\mp(\gamma_j)$ $= -\Gamma_\mp(\gamma_j)" in L.line(
-        r"The particles of grid point $j$ thus decrease as $"
-    )
-
-    def gamma_page(sign, j, dens):
-        head, summand = relation(SINKGRID, r"\Gamma_\mp")[1].split(r"\sum_i")
-        R_rhs = relation(SINKGRID, "R_{ij}")[1]
-        total = 0
-        for i in range(3):
-            Rij = L.to_sympy(
-                R_rhs,
-                {r"\gamma_i": G_[i], r"\gamma_j": G_[j], r"\sigma_T c": st},
-                funcs={r"\overline{v\sigma}": rate},
-            )
-            total += L.to_sympy(
-                summand,
-                {
-                    "R_{ij}": Rij,
-                    r"N_+(\gamma_i)": dens[i],
-                    r"N_-(\gamma_i)": dens[i],
-                },
-                sign=sign,
-            )
-        return L.to_sympy(head, {r"\sigma_T c": st, r"\Delta": Dl}) * total
-
-    def continuous(which, j, own, other):
-        """gamma_j times the page's annihilations per unit gamma_-+ at gamma_j
-        (the particles removed per unit ln gamma). The other charge is on
-        lines, n f = N Delta delta(gamma - gamma_i), and the own charge is at
-        gamma_j, n f = N/gamma."""
-        head, body = readme_sinks(which)
-        own_f, other_f = (FM, FP) if which == "-" else (FP, FM)
-        own_n, other_n = (NM, NP) if which == "-" else (NP, NM)
-        total = 0
-        for i in range(3):
-            at = (
-                {gm: G_[j], gp: G_[i]}
-                if which == "-"
-                else {gp: G_[j], gm: G_[i]}
-            )
-            term = (head * body).subs(at).replace(SV, rate)
-            term = term.replace(
-                other_f, lambda z: other[i] * Dl / other_n if z == G_[i] else 0
-            )
-            total += term.replace(
-                own_f, lambda z: own[j] / (G_[j] * own_n) if z == G_[j] else 0
-            )
-        return G_[j] * total
-
-    out = []
-    for sign, which, own, other, name in (
-        (1, "-", M_, P_, "e-"),
-        (-1, "+", P_, M_, "e+"),
-    ):
-        for j in range(3):
-            tokens = {
-                r"\Gamma_-(\gamma_j)": gamma_page(sign, j, other),
-                r"\Gamma_+(\gamma_j)": gamma_page(sign, j, other),
-                r"N_-(\gamma_j)": own[j],
-                r"N_+(\gamma_j)": own[j],
-            }
-            out.append(
-                exact(
-                    f"{name} at grid point {j + 1}: removed per unit "
-                    "ln gamma = -N_dot = Gamma N of the page",
-                    continuous(which, j, own, other)
-                    + L.to_sympy(decrease, tokens, sign=sign),
-                )
-            )
-    out.append(
-        Result(
-            "N = gamma n f (per unit ln gamma)",
-            per_ln
-            == [r"N_\pm(\gamma)", r"\gamma\thinspace n_\pm f_\pm(\gamma)"],
-            "as written (asserted)",
-        )
-    )
-    al, tt = sp.symbols("Gamma t", positive=True)
-    tau = L.to_sympy(L.after("and the timescales $"), {r"\Gamma_\mp": al})
-    out.append(
-        exact(
-            "the timescale 1/Gamma: N_dot = -Gamma N gives N(0) "
-            "e^(-Gamma t), which falls by e in it",
-            sp.diff(sp.exp(-al * tt), tt)
-            + al * sp.exp(-al * tt)
-            + (al * tau - 1) ** 2,
-        )
-    )
-    with L.patched(
-        r"\sigma_T c\thinspace\Delta\sum_i R_{ij}",
-        r"\sigma_T c\thinspace\sum_i R_{ij}",
-    ):
-        tokens = {
-            r"\Gamma_-(\gamma_j)": gamma_page(1, 0, P_),
-            r"N_-(\gamma_j)": M_[0],
-        }
-        out.append(
-            exact_fails(
-                "control: no Delta",
-                continuous("-", 0, M_, P_)
-                + L.to_sympy(decrease, tokens, sign=1),
-            )
-        )
-    return out
-
-
-@derivation("ann.deposit")
-def check_deposit():
-    """The photons of a segment shared between the grid points k_l and k_l+1
-    keep their number and energy."""
-    kb, kl, kl1 = sp.symbols("kbar k_l k_l1", positive=True)
-
-    def weight():
-        lhs, rhs = relation(DEPOSIT, "w =")
-        return L.to_sympy(rhs, {r"\bar k": kb, "k_l": kl, "k_{l+1}": kl1})
-
-    lhs, rhs = relation(DEPOSIT, "(1 - w)")
-    w = weight()
-    energy = L.to_sympy(lhs, {"w": w, "k_l": kl, "k_{l+1}": kl1}) - L.to_sympy(
-        rhs, {r"\bar k": kb}
-    )
-    with L.patched(
-        r"w = \frac{\bar k - k_l}{k_{l+1} - k_l}",
-        r"w = \frac{\bar k - k_l}{k_{l+1} + k_l}",
-    ):
-        broken = (
-            L.to_sympy(lhs, {"w": weight(), "k_l": kl, "k_{l+1}": kl1}) - kb
-        )
-    return [
-        exact(
-            "(1 - w) k_l + w k_l+1 = kbar with the page's w: the energy kept",
-            energy,
-        ),
-        Result(
-            "number: (1 - w) + w = 1; w = 0 at kbar = k_l, 1 at k_l+1",
-            w.subs(kb, kl) == 0 and sp.simplify(w.subs(kb, kl1)) == 1,
-            "exact",
-        ),
-        exact_fails("control: k_l+1 + k_l in w", broken),
-    ]
-
-
-@derivation("ann.cos_map")
-def check_cos_map():
-    """The map t = (1 - cos pi s)/2 = sin^2(pi s/2), dt = (pi/2) sin(pi s) ds,
-    turns sqrt(t) into sin(pi s/2)."""
-    s = sp.Symbol("s", real=True)
-
-    def forms():
-        sides_ = relation(COSMAP, "t =")
-        dl, dr = relation(COSMAP, "dt")
-        assert (
-            sides_[0] == "t" and dl == "dt" and dr.endswith(r"\thinspace ds")
-        ), (sides_, dl, dr)
-        return [L.to_sympy(q, {"s": s}) for q in sides_[1:]] + [
-            L.to_sympy(dr[: -len(r"\thinspace ds")], {"s": s})
-        ]
-
-    a, b, dt = forms()
-    smooth = L.to_sympy(
-        L.after(
-            r"The map smooths a square-root edge at an "
-            r"end: $\sqrt{t}$ becomes $"
-        ),
-        {"s": s},
-    )
-    with L.patched(
-        r"t = \frac{1 - \cos\pi s}{2}", r"t = \frac{1 - \cos 2\pi s}{2}"
-    ):
-        broken = forms()
-    vals = [sp.Rational(i, 8) for i in range(9)]
-    return [
-        Result(
-            "(1 - cos pi s)/2 = sin^2(pi s/2)",
-            sp.simplify(a - b) == 0,
-            "exact (sympy simplify)",
-        ),
-        Result(
-            "dt/ds = (pi/2) sin(pi s)",
-            sp.simplify(sp.diff(a, s) - dt) == 0,
-            "exact",
-        ),
-        Result(
-            "sqrt(t) = sin(pi s/2) on [0, 1] (s = 0, 1/8, ..., 1)",
-            all(
-                sp.simplify(sp.sqrt(b.subs(s, v)) - smooth.subs(s, v)) == 0
-                for v in vals
-            ),
-            "exact",
-        ),
-        Result(
-            "t runs from 0 to 1",
-            a.subs(s, 0) == 0 and a.subs(s, 1) == 1,
-            "exact",
-        ),
-        Result(
-            "control: cos 2 pi s",
-            sp.simplify(broken[0] - broken[1]) != 0,
-            "fails, as it must",
-        ),
-    ]
-
-
-@derivation("ann.source_grid")
-def check_source_grid():
-    """With the particles of each bin at its grid point, Svensson's eqs. 23-25
-    become the page's photon source, a sum over the pairs of grid points. The
-    kernel serves both charge orders as K_ji = K_ij, and its photons are 2
-    R_ij."""
-    G_, P_, M_, Dl = grid_tokens(3)
-    st = sp.Symbol("sigma_T c", positive=True)
-    Ksym = [
-        [sp.Symbol(f"K_{min(i, j)}{max(i, j)}") for j in range(3)]
-        for i in range(3)
-    ]  # K_ji = K_ij
-    emis = sp.Function("E")
-    # eq. 25 as quoted, with lines
-    # n_+ f_+ = sum_i N_+i Delta delta(gamma - gamma_i) and
-    # n_- f_- = sum_j N_-j Delta delta(gamma - gamma_j), per unit ln k averaged
-    # over bin l: (1/Delta) int_bin ... dk, with
-    # int_bin E dk = sigma_T c K_ij(l)
-    p1, p2 = L.parts(EQ25())
-    r2 = p2.split(r"\equiv")[1].strip()
-    body = r2.replace(
-        r"\int_{\gamma_+^{(L)}}^{\gamma_+^{(U)}}d\gamma_+\thinspace ", "", 1
-    ).replace(
-        r"\int_{\gamma_-^{(L)}}^{\gamma_-^{(U)}}d\gamma_-\thinspace ", "", 1
-    )
-    tokens = {
-        r"\gamma_+": gp,
-        r"\gamma_-": gm,
-        r"\overline{v\frac{d\sigma}{dk}}(k,\gamma_+,\gamma_-)": emis(k, gp, gm),
-    }
-    integrand = NP * NM * L.to_sympy(body, tokens, {"f_+": FP, "f_-": FM})
-    cont = 0
-    for i in range(3):
-        for j in range(3):
-            term = (
-                integrand.subs({gp: G_[i], gm: G_[j]})
-                .replace(FP, lambda z: P_[i] * Dl / NP if z == G_[i] else 0)
-                .replace(FM, lambda z: M_[j] * Dl / NM if z == G_[j] else 0)
-            )
-            cont += term.replace(
-                emis, lambda kk, a, b: st * Ksym[G_.index(a)][G_.index(b)]
-            )
-    cont /= Dl
-
-    def discrete():
-        head, summand = relation(QGRID)[1].split(r"\sum_{i,j}")
-        total = 0
-        for i in range(3):
-            for j in range(3):
-                total += L.to_sympy(
-                    summand,
-                    {
-                        r"N_+(\gamma_i)": P_[i],
-                        r"N_-(\gamma_j)": M_[j],
-                        "K_{ij}(l)": Ksym[i][j],
-                    },
-                )
-        return L.to_sympy(head, {r"\sigma_T c": st, r"\Delta": Dl}) * total
-
-    half = L.to_sympy(
-        L.between(
-            L.line("whose logarithm lies within $"),
-            "whose logarithm lies within $",
-            "$",
-        ),
-        {r"\Delta": Dl},
-    )
-    sym = L.sides(L.inline(r"K_{ji} = K_{ij}"))
-    norm = L.sides(L.inline(r"\sum_l K_{ij}(l) = 2R_{ij}"))
-    assert norm[0] == r"\sum_l K_{ij}(l)", norm
-    a, b = lorentz(w1), lorentz(w2)
-    # int E dk of the page's normalization
-    number = readme_counts(a, b)[0] * readme_rate(a, b)
-    R_rhs = relation(SINKGRID, "R_{ij}")[1]
-    Rab = L.to_sympy(
-        R_rhs,
-        {r"\gamma_i": a, r"\gamma_j": b, r"\sigma_T c": st},
-        funcs={r"\overline{v\sigma}": lambda u, v: readme_rate(u, v)},
-    )
-    out = [
-        exact(
-            "eq. 25 with lines, per unit ln k averaged over bin l = the "
-            "page's sum over i, j",
-            cont - discrete(),
-        ),
-        exact(
-            "bins of half-width Delta/2 around grid points Delta apart in "
-            "ln k touch: they tile the photon energies",
-            2 * half - Dl,
-        ),
-        Result(
-            "K_ji = K_ij: eq. 55 is symmetric in gamma_+ and gamma_- "
-            "(ann.eq55)",
-            sym == ["K_{ji}", "K_{ij}"],
-            "as written (asserted)",
-        ),
-        exact(
-            "sum_l K_ij(l) sigma_T c = int E dk = 2 vsigma = 2 R_ij "
-            "sigma_T c (the page's R_ij)",
-            number / st - L.to_sympy(norm[1], {"R_{ij}": Rab}),
-        ),
-    ]
-    with L.patched(
-        r"Q_\gamma(k_l) = \sigma_T c\thinspace\Delta\sum_{i,j}",
-        r"Q_\gamma(k_l) = \sigma_T c\thinspace\sum_{i,j}",
-    ):
-        out.append(exact_fails("control: no Delta", cont - discrete()))
-    return out

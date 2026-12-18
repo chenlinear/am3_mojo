@@ -1,16 +1,15 @@
-"""Benchmark am3_mojo against the C++ AM3. The C++ has the fixes of
-tests/reference/am3_fixes.patch (`cpp-fixed`). Each (implementation, scenario)
-pair runs in a fresh process.
+"""Benchmark of am3_mojo against the C++ AM3 with the fixes of
+tests/reference/am3_fixes.patch (`cpp-fixed`).
 
-The processes read Python's bytecode from a cache of their own, which an untimed
-run per implementation fills first. So no process compiles Python sources, and
-the peak memory depends neither on the bytecode caches of the environment nor on
-PYTHONDONTWRITEBYTECODE.
+The processes of the runs read Python's bytecode from a cache of their own,
+which an untimed run per implementation fills first. So no process compiles
+Python sources, and the peak memory depends neither on the bytecode caches of
+the environment nor on PYTHONDONTWRITEBYTECODE.
 
 usage: python tests/benchmark/benchmark.py
-Writes results/benchmark/benchmark.json and benchmark.md. Without the C++
-reference, it prints the timings of am3_mojo and leaves these files, which
-hold the comparison, as they are.
+The script writes results/benchmark/benchmark.json and benchmark.md. Without
+the C++ reference, it prints the timings of am3_mojo and leaves these files,
+which hold the comparison, as they are.
 """
 
 import json, os, sys, tempfile
@@ -24,8 +23,13 @@ from support.scenarios import SCENARIOS
 
 RUNS = [
     ("C++ AM3 (serial)", "cpp-fixed", {}),
-    ("am3_mojo, 4 threads", "mojo-am3", {"AM3_MOJO_THREADS": "4"}),
     ("am3_mojo, 1 thread", "mojo-am3", {"AM3_MOJO_THREADS": "1"}),
+    ("am3_mojo, 4 threads", "mojo-am3", {"AM3_MOJO_THREADS": "4"}),
+    (
+        "am3_mojo + added processes, 1 thread",
+        "mojo",
+        {"AM3_MOJO_THREADS": "1"},
+    ),
     (
         "am3_mojo + added processes, 4 threads",
         "mojo",
@@ -37,14 +41,15 @@ WARM_UP = "ssc_external"  # the shortest scenario
 
 
 def main():
-    out = published_dir("benchmark")  # (before the runs: stops a variant)
+    # This call comes before the runs, because it stops a variant.
+    out = published_dir("benchmark")
     runs = [r for r in RUNS if available(r[1])]
     if not any(r[1] == "cpp-fixed" for r in runs):
         print(
             "C++ reference not built (make reference): benchmarking "
             "am3_mojo only"
         )
-    cache = tempfile.TemporaryDirectory()  # removed when main() returns
+    cache = tempfile.TemporaryDirectory()
     bytecode = {
         "PYTHONDONTWRITEBYTECODE": "",
         "PYTHONPYCACHEPREFIX": cache.name,
@@ -76,21 +81,22 @@ def main():
         f.write(
             "| Scenario | "
             + " | ".join(labels)
-            + " | Speed-up (4 threads vs C++) |\n"
+            + " | Speed-up over C++ (1 thread / 4 threads) |\n"
         )
         f.write("|---" * (len(labels) + 2) + "|\n")
         for sc, r in res.items():
             cells = [
                 (
-                    "{ms_per_step:.2f} ms ({init_s:.2f} s, {max_rss_gb:.2f} GB)"
+                    "{ms_per_step:.3f} ms ({init_s:.2f} s, {max_rss_gb:.2f} GB)"
                 ).format(**r[l])
                 for l in labels
             ]
-            sp = (
-                r["C++ AM3 (serial)"]["ms_per_step"]
-                / r["am3_mojo, 4 threads"]["ms_per_step"]
+            cpp = r["C++ AM3 (serial)"]["ms_per_step"]
+            sp = " / ".join(
+                f"{cpp / r[l]['ms_per_step']:.1f}x"
+                for l in ("am3_mojo, 1 thread", "am3_mojo, 4 threads")
             )
-            f.write(f"| {sc} | " + " | ".join(cells) + f" | {sp:.1f}x |\n")
+            f.write(f"| {sc} | " + " | ".join(cells) + f" | {sp} |\n")
         f.write(
             "\nms per evolution step (set-up: init_kernels, set_mag_field "
             "before the steps and the first step; peak memory of one "

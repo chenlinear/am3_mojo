@@ -8,6 +8,14 @@
 "clear_particle_densities(self: am3.AM3) -> None\n\nSet all current particle densities to zero.\n"
 ],
 [
+"estimate_max_electron_energy",
+"estimate_max_electron_energy(self: am3.AM3) -> None\n\nSet maximum electron energy self-consistently by balancing losses and acceleration\n"
+],
+[
+"estimate_max_proton_energy",
+"estimate_max_proton_energy(self: am3.AM3) -> None\n\nSet maximum proton energy self-consistently by balancing losses and acceleration\n"
+],
+[
 "eV_to_had_grid_index",
 "eV_to_had_grid_index(self: am3.AM3, arg0: typing.SupportsFloat | typing.SupportsIndex) -> int\n\nConvert energy [eV] to hadronic energy grid array index\n"
 ],
@@ -22,14 +30,6 @@
 [
 "eV_to_photon_grid_index",
 "eV_to_photon_grid_index(self: am3.AM3, arg0: typing.SupportsFloat | typing.SupportsIndex) -> int\n\nConvert energy [eV] to photon energy grid array index\n"
-],
-[
-"estimate_max_electron_energy",
-"estimate_max_electron_energy(self: am3.AM3) -> None\n\nSet maximum electron energy self-consistently by balancing losses and acceleration\n"
-],
-[
-"estimate_max_proton_energy",
-"estimate_max_proton_energy(self: am3.AM3) -> None\n\nSet maximum proton energy self-consistently by balancing losses and acceleration\n"
 ],
 [
 "evolve_step",

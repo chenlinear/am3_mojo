@@ -1,20 +1,20 @@
 """PEP 517 build backend of am3_mojo (in-tree, see pyproject.toml).
 
-`pip install .` and `uv pip install .` call it. It compiles
-src/am3_mojo_module.mojo into the extension module `am3_mojo` with the Mojo
-compiler of the build environment (the `mojo-compiler` package from PyPI).
+The extension module `am3_mojo` needs Mojo's runtime libraries
+(libKGENCompilerRTShared and the three that it loads). The `mojo-compiler`
+package installs them into <site-packages>/modular/lib. So the wheel depends on
+`mojo-compiler`, and the module finds the libraries through an rpath relative to
+itself, not in the build environment. The Mojo driver also links in an absolute
+rpath into the (temporary) build environment. The loader searches this rpath
+first, so install_name_tool (macOS) or patchelf (Linux, from PyPI into the build
+environment) removes it. Then the module finds the libraries only in its own
+site-packages. So am3_mojo and mojo-compiler must be in the same environment
+(README.md, Installation).
 
-The module needs Mojo's runtime libraries (libKGENCompilerRTShared and the two
-that it loads), which `mojo-compiler` installs into <site-packages>/modular/lib.
-So the wheel depends on `mojo-compiler`, and the module finds the libraries
-through an rpath relative to itself, not in the build environment. The Mojo
-driver also links in an absolute rpath into the (temporary) build environment.
-This rpath is searched first, and install_name_tool (macOS) or patchelf (Linux,
-from PyPI into the build environment) removes it.
-
-The module is compiled for the building machine's CPU (Mojo's default), so the
-wheel is meant for that machine only. Mojo links with the C compiler on the PATH
-(Xcode Command Line Tools on macOS, gcc or clang on Linux).
+The backend compiles the module for the building machine's CPU (Mojo's default),
+so the wheel is for that machine only. With AM3_MOJO_TARGET_CPU set, it compiles
+for that CPU instead (README.md, Installation). Mojo links with the C compiler
+on the PATH (Xcode Command Line Tools on macOS, gcc or clang on Linux).
 """
 
 import base64, csv, gzip, hashlib, io, os, re, shutil, subprocess, sys
@@ -38,10 +38,11 @@ def _metadata(p):
         "Metadata-Version: 2.1",
         f"Name: {p['name']}",
         f"Version: {p['version']}",
-        f"Summary: {p['description']}",
         f"License: {p['license']['text']}",
         f"Requires-Python: {p['requires-python']}",
     ]
+    if "description" in p:  # The description is optional in pyproject.toml.
+        lines.append(f"Summary: {p['description']}")
     lines += [f"Requires-Dist: {d}" for d in p.get("dependencies", [])]
     lines += ["Description-Content-Type: text/markdown", ""]
     with open(
@@ -50,11 +51,21 @@ def _metadata(p):
         return "\n".join(lines) + "\n" + f.read()
 
 
+def _check_python():
+    """Mojo 1.3.0 builds the module for the GIL ABI only. A free-threaded
+    CPython (3.14t) cannot load it, and the wheel tag is wrong there."""
+    if sysconfig.get_config_var("Py_GIL_DISABLED"):
+        raise RuntimeError(
+            "am3_mojo needs a CPython with the GIL: Mojo 1.3.0 cannot build"
+            " modules for a free-threaded Python (here "
+            f"{sys.version.split()[0]}, {sys.executable})"
+        )
+
+
 def _mojo():
-    """Command that runs the build environment's Mojo compiler
-    (mojo-compiler==1.2.0), whatever Mojo is on the PATH. It calls the package's
-    own `mojo` launcher through this interpreter, because pip keeps the build
-    environment's scripts in a directory that is not on sys.prefix."""
+    """The command calls the `mojo` launcher of the `mojo-compiler` package
+    through this interpreter. The reason is that pip keeps the scripts of the
+    build environment in a directory that is not on sys.prefix."""
     try:
         import mojo._entrypoints
     except ImportError:
@@ -72,7 +83,6 @@ def _mojo():
 def _platform_tag(so_path):
     plat = sysconfig.get_platform().replace("-", "_").replace(".", "_")
     if sys.platform == "darwin":
-        # Read the deployment target that the module was linked for.
         # From macOS 11 on, a tag names the major version only (macosx_15_0
         # for 15.4), as pip and the `wheel` package read it.
         out = subprocess.run(
@@ -85,14 +95,15 @@ def _platform_tag(so_path):
                 minor = 0
             plat = f"macosx_{major}_{minor}_{plat.rsplit('_', 1)[-1]}"
     elif sys.platform.startswith("linux"):
-        plat = plat.replace("linux", "manylinux_2_28")
+        # Mojo 1.3.0 needs glibc 2.34 (the tag of the mojo-compiler wheels).
+        plat = plat.replace("linux", "manylinux_2_34")
     return plat
 
 
 def _compile(out_dir):
-    # The bindings are generated from tools/ (`make bindings`), not here.
-    # Without this check, a module generated from other API descriptions or
-    # another generator is built as it is.
+    # `make bindings` generates the bindings from tools/, and this backend does
+    # not. Without this check, the backend builds a module that other API
+    # descriptions or another generator produced, as it is.
     if subprocess.run(
         [
             sys.executable,
@@ -127,6 +138,11 @@ def _compile(out_dir):
         "-Xlinker",
         rpath,
     ]
+    cpu = os.environ.get("AM3_MOJO_TARGET_CPU")
+    if cpu:
+        # `mojo build --help` gives this machine's features as the default of
+        # --target-features. The empty value keeps them out.
+        cmd += ["--target-cpu", cpu, "--target-features", ""]
     print("compiling am3_mojo:", " ".join(cmd), file=sys.stderr)
     subprocess.run(cmd, check=True)
     if sys.platform == "darwin":
@@ -146,7 +162,7 @@ def _compile(out_dir):
             capture_output=True,
         )
     elif sys.platform.startswith("linux"):
-        # pip and uv put the build environment's patchelf on the PATH
+        # pip and uv put the build environment's patchelf on the PATH.
         patchelf = shutil.which("patchelf")
         if patchelf is None:
             raise RuntimeError("patchelf not found: install `patchelf`")
@@ -202,6 +218,7 @@ def get_requires_for_build_sdist(config_settings=None):
 
 
 def prepare_metadata_for_build_wheel(metadata_directory, config_settings=None):
+    _check_python()
     p = _project()
     dist_info = f"{_dist_name(p)}-{p['version']}.dist-info"
     os.makedirs(os.path.join(metadata_directory, dist_info), exist_ok=True)
@@ -215,6 +232,7 @@ def prepare_metadata_for_build_wheel(metadata_directory, config_settings=None):
 
 
 def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
+    _check_python()
     p = _project()
     with tempfile.TemporaryDirectory() as tmp:
         so = _compile(tmp)
@@ -231,7 +249,8 @@ def build_sdist(sdist_directory, config_settings=None):
     p = _project()
     base = f"{_dist_name(p)}-{p['version']}"
     path = os.path.join(sdist_directory, base + ".tar.gz")
-    # (of tools/, what a build needs: this backend and the bindings' inputs)
+    # Of tools/, the sdist holds what a build needs: this backend and the inputs
+    # of the bindings.
     include = [
         "pyproject.toml",
         "README.md",
@@ -243,14 +262,16 @@ def build_sdist(sdist_directory, config_settings=None):
         "tools/mojo_build_backend.py",
     ]
     skip = ("__pycache__", ".DS_Store")
-    # the same archive from the same sources: one time for every entry
-    # (SOURCE_DATE_EPOCH, else 1 Jan 1980)
+    # The same sources must give the same archive, so every entry has one
+    # time (SOURCE_DATE_EPOCH, else 1 Jan 1980), no owner and a fixed mode.
     epoch = int(os.environ.get("SOURCE_DATE_EPOCH", 315532800))
 
     def keep(ti):
         if any(s in ti.name.split("/") for s in skip):
             return None
         ti.mtime, ti.uid, ti.gid, ti.uname, ti.gname = epoch, 0, 0, "", ""
+        # The modes of the checkout follow its umask.
+        ti.mode = 0o755 if ti.isdir() or ti.mode & 0o111 else 0o644
         return ti
 
     with (

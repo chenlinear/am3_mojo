@@ -5,10 +5,11 @@
 #   work/build/fixed/libpython    the same with am3_fixes.patch (the AM3 bugs
 #                                 that am3_mojo fixes): the like-for-like
 #                                 reference for the comparisons
-# GSL 2.8, Eigen 3.4.0 and, on macOS, LLVM libomp 19.1.7 are downloaded and
-# built into work/deps. The Python environment (`uv sync`) provides cmake,
-# ninja and pybind11. A step whose result exists (for the AM3 builds: a
-# module for this Python) is skipped, so the script can be re-run.
+# The script downloads GSL 2.8, Eigen 3.4.0 and, on macOS, LLVM libomp 19.1.7,
+# and builds them into work/deps. It keeps an archive only if the archive has
+# the SHA-256 that the script pins (fetch). The Python environment (`uv sync`)
+# provides cmake, ninja and pybind11. The script skips a step whose result
+# exists and is current, so you can run it again.
 #
 # Environment variables:
 #   AM3_REFERENCE_DIR   work directory (default: tests/reference/work)
@@ -25,7 +26,7 @@ JOBS="$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
 DEPS="$WORK/deps"
 PREFIX="$DEPS/install"
 # GSL's libtool and the compiler flags of the AM3 build split a path at a
-# space
+# space.
 case "$WORK" in
     *[[:space:]]*)
         echo "the work directory ($WORK) holds a space, which the builds of" \
@@ -36,10 +37,31 @@ esac
 mkdir -p "$WORK" "$DEPS"
 
 say() { printf '\n==> %s\n' "$*"; }
-# (into place only when complete: an interrupted download is not kept)
+sha256() {  # Linux has sha256sum, and macOS has shasum.
+    if command -v sha256sum >/dev/null; then
+        sha256sum "$1"
+    else
+        shasum -a 256 "$1"
+    fi | cut -d' ' -f1
+}
+# fetch keeps a file only if it has the pinned SHA-256. So the scripts of a
+# wrong file never run. A wrong file is an interrupted download, a page that a
+# proxy or a broken mirror sends with HTTP 200, or another file under the name
+# of the archive.
 fetch() {
-    [ -f "$2" ] \
-        || { curl -fL --retry 3 -o "$2.part" "$1" && mv "$2.part" "$2"; }
+    if [ -f "$2" ]; then
+        if [ "$(sha256 "$2")" = "$3" ]; then return; fi
+        echo "$2 does not have the pinned SHA-256: downloading it again" >&2
+        rm -f "$2"
+    fi
+    curl -fL --retry 3 -o "$2.part" "$1"
+    if [ "$(sha256 "$2.part")" != "$3" ]; then
+        rm -f "$2.part"
+        echo "error: $1 sent a file without the pinned SHA-256 $3 (a proxy or" \
+            "mirror page?); deleted it instead of keeping it as $2" >&2
+        return 1
+    fi
+    mv "$2.part" "$2"
 }
 [ -x "$PY" ] \
     || { echo "Python environment not found: run 'uv sync' first"; exit 1; }
@@ -52,15 +74,16 @@ if [ ! -f "$SRC/CMakeLists.txt" ]; then
         || { echo "$SRC holds no AM3 source: remove it, or set AM3_SOURCE_DIR"
              exit 1; }
     say "cloning AM3 ($COMMIT)"
-    # (into place only at the commit: an interrupted clone is not kept)
+    # The clone moves into place only at the commit, so the script does not
+    # keep an interrupted clone.
     rm -rf "$SRC.part"
     git clone -q https://gitlab.desy.de/am3/am3.git "$SRC.part"
     git -C "$SRC.part" checkout -q "$COMMIT"
     mv "$SRC.part" "$SRC"
 fi
-# Without these checks, a git checkout at another commit, or with changes to
-# its files, is built and patched as AM3 v1.2.0. A worktree or submodule, whose
-# .git is a file, is also a git checkout.
+# Without these checks, the script builds and patches a git checkout at another
+# commit, or with changes to its files, as AM3 v1.2.0. A worktree or submodule,
+# whose .git is a file, is also a git checkout.
 if [ -e "$SRC/.git" ]; then
     if [ "$(git -C "$SRC" rev-parse HEAD)" != "$COMMIT" ]; then
         echo "$SRC is not at AM3 commit $COMMIT: check it out there"
@@ -72,9 +95,17 @@ if [ -e "$SRC/.git" ]; then
     fi
 fi
 
+# Change these versions together with the SHA-256 of each archive. Other
+# versions install every dependency again. They also build AM3 again, because
+# the stamps of the AM3 builds hold the versions.
+DEP_VERSIONS="gsl-2.8 eigen-3.4.0 llvm-19.1.7"
+if [ "$(cat "$PREFIX/.stamp" 2>/dev/null)" != "$DEP_VERSIONS" ]; then
+    rm -rf "$PREFIX"
+fi
 if [ ! -f "$PREFIX/lib/libgsl.a" ]; then
     say "building GSL 2.8"
-    fetch https://ftp.gnu.org/gnu/gsl/gsl-2.8.tar.gz "$DEPS/gsl-2.8.tar.gz"
+    fetch https://ftp.gnu.org/gnu/gsl/gsl-2.8.tar.gz "$DEPS/gsl-2.8.tar.gz" \
+        6a99eeed15632c6354895b1dd542ed5a855c0f15d9ad1326c6fe2b2c9e423190
     tar -xzf "$DEPS/gsl-2.8.tar.gz" -C "$DEPS"
     (cd "$DEPS/gsl-2.8" && CFLAGS="-O2 -fPIC" ./configure --prefix="$PREFIX" \
         --disable-shared --enable-static >/dev/null \
@@ -82,9 +113,12 @@ if [ ! -f "$PREFIX/lib/libgsl.a" ]; then
 fi
 if [ ! -d "$PREFIX/share/eigen3/cmake" ]; then
     say "installing Eigen 3.4.0"
+    # GitLab makes this archive on request. If its bytes change, fetch stops
+    # and does not install them.
     fetch \
         https://gitlab.com/libeigen/eigen/-/archive/3.4.0/eigen-3.4.0.tar.gz \
-        "$DEPS/eigen-3.4.0.tar.gz"
+        "$DEPS/eigen-3.4.0.tar.gz" \
+        8586084f71f9bde545ee7fa6d00288b264a2b7ac3607b974e54d13e7162c1c72
     tar -xzf "$DEPS/eigen-3.4.0.tar.gz" -C "$DEPS"
     cmake -S "$DEPS/eigen-3.4.0" -B "$DEPS/eigen-build" -G Ninja \
         -DCMAKE_INSTALL_PREFIX="$PREFIX" >/dev/null
@@ -92,16 +126,18 @@ if [ ! -d "$PREFIX/share/eigen3/cmake" ]; then
 fi
 # AM3's CMakeLists requires OpenMP, but the reference is serial. The OpenMP
 # flags leave out -fopenmp (on macOS they only point at the headers), so the
-# pragmas are ignored.
+# compiler ignores the pragmas.
 if [ "$(uname)" = Darwin ]; then
     if [ ! -f "$PREFIX/lib/libomp.dylib" ]; then
         say "building LLVM libomp 19.1.7"
         R=https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7
-        fetch "$R/openmp-19.1.7.src.tar.xz" "$DEPS/openmp-19.1.7.src.tar.xz"
-        fetch "$R/cmake-19.1.7.src.tar.xz" "$DEPS/cmake-19.1.7.src.tar.xz"
+        fetch "$R/openmp-19.1.7.src.tar.xz" "$DEPS/openmp-19.1.7.src.tar.xz" \
+            bd7e6901ab086fd268750363017935fd4a717c153dad3c2aab86cb0140d9e3fe
+        fetch "$R/cmake-19.1.7.src.tar.xz" "$DEPS/cmake-19.1.7.src.tar.xz" \
+            11c5a28f90053b0c43d0dec3d0ad579347fc277199c005206b963c19aae514e3
         mkdir -p "$DEPS/llvm"
-        # (one command per line: set -e does not stop at a failure inside an
-        #  && list but its last command)
+        # One command per line, because inside an && list, set -e stops only
+        # at a failure of the last command.
         tar -xJf "$DEPS/openmp-19.1.7.src.tar.xz" -C "$DEPS/llvm"
         rm -rf "$DEPS/llvm/openmp"
         mv "$DEPS/llvm/openmp-19.1.7.src" "$DEPS/llvm/openmp"
@@ -122,45 +158,57 @@ else
     OMP_ARGS=(-DOpenMP_CXX_FLAGS="-DAM3_SERIAL_REFERENCE"
               -DOpenMP_CXX_LIB_NAMES=gomp -DOpenMP_gomp_LIBRARY="$GOMP")
 fi
+printf '%s\n' "$DEP_VERSIONS" >"$PREFIX/.stamp"
 
 PYBIND="$("$PY" -c 'import pybind11; print(pybind11.get_cmake_dir())')"
 EXT="$("$PY" -c \
     'import sysconfig; print(sysconfig.get_config_var("EXT_SUFFIX"))')"
-build() {  # build <name> <source dir>
+build() {
     local out="$WORK/build/$1"
-    if [ -f "$out/libpython/am3$EXT" ]; then return; fi
-    # no module for this Python (another Python's module, or an unfinished
-    # build): configure afresh, because CMake caches the Python that it found
+    local args=(-S "$2" -B "$out" -G Ninja -DCMAKE_BUILD_TYPE=Release
+        -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+        -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON
+        -DCMAKE_INSTALL_RPATH="$PREFIX/lib" -DCMAKE_PREFIX_PATH="$PREFIX"
+        -DEigen3_DIR="$PREFIX/share/eigen3/cmake" -DGSL_ROOT_DIR="$PREFIX"
+        "${OMP_ARGS[@]}" -DPython_EXECUTABLE="$PY" -Dpybind11_DIR="$PYBIND")
+    # A module from before a change of COMMIT, of the dependencies or of the
+    # flags has another stamp, so the script builds it again.
+    local stamp="$COMMIT $DEP_VERSIONS ${args[*]}"
+    if [ -f "$out/libpython/am3$EXT" ] \
+            && [ "$(cat "$out/.stamp" 2>/dev/null)" = "$stamp" ]; then
+        return
+    fi
+    # The folder holds no module for this Python (the module of another Python,
+    # or an unfinished build), or it has another stamp. The script configures
+    # it from the start, because CMake caches the Python that it found.
     rm -rf "$out"
     say "building AM3 ($1)"
-    cmake -S "$2" -B "$out" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-        -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
-        -DCMAKE_INSTALL_RPATH="$PREFIX/lib" -DCMAKE_PREFIX_PATH="$PREFIX" \
-        -DEigen3_DIR="$PREFIX/share/eigen3/cmake" -DGSL_ROOT_DIR="$PREFIX" \
-        "${OMP_ARGS[@]}" -DPython_EXECUTABLE="$PY" -Dpybind11_DIR="$PYBIND" \
-        >/dev/null
-    # (ninja prints the compiler's errors to its standard output)
+    cmake "${args[@]}" >/dev/null
+    # ninja prints the compiler's errors to its standard output.
     cmake --build "$out" >"$out.log" 2>&1 \
         || { tail -n 40 "$out.log"
              echo "AM3 ($1) failed to build: see $out.log"; exit 1; }
-    # the module loads libomp through @rpath, so keep a copy next to it
+    # The module loads libomp through @rpath, so it needs a copy next to it.
     if [ "$(uname)" = Darwin ]; then
         cp "$PREFIX/lib/libomp.dylib" "$out/libpython/"
     fi
+    printf '%s\n' "$stamp" >"$out/.stamp"
 }
 build serial "$SRC"
-# (rebuilt whenever the patch changes)
+# The fixed source is only current for one patch and one COMMIT.
 if [ ! -f "$WORK/src-fixed/.patch" ] \
-        || ! cmp -s "$HERE/am3_fixes.patch" "$WORK/src-fixed/.patch"; then
+        || ! cmp -s "$HERE/am3_fixes.patch" "$WORK/src-fixed/.patch" \
+        || [ "$(cat "$WORK/src-fixed/.commit" 2>/dev/null)" != "$COMMIT" ]; then
     rm -rf "$WORK/src-fixed" "$WORK/build/fixed"
     # Without the /., cp -R copies a symlinked $SRC as the link. The steps
     # below then change the checkout that it points to.
     mkdir "$WORK/src-fixed"
     cp -R "$SRC/." "$WORK/src-fixed"
     rm -rf "$WORK/src-fixed/.git"
-    # (fuzz 0: a hunk whose context differs fails instead of landing
-    #  elsewhere)
+    # With fuzz 0, a hunk whose context differs fails. It does not land
+    # elsewhere.
     patch -F0 -d "$WORK/src-fixed" -p1 < "$HERE/am3_fixes.patch"
+    printf '%s\n' "$COMMIT" >"$WORK/src-fixed/.commit"
     cp "$HERE/am3_fixes.patch" "$WORK/src-fixed/.patch"
 fi
 build fixed "$WORK/src-fixed"

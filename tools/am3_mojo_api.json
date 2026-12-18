@@ -1,562 +1,1170 @@
 [
  [
-  "get_process_pair_annihilation",
-  "get_process_pair_annihilation(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for e+e- annihilation (am3_mojo addition).\nSee `set_process_pair_annihilation`.\n"
- ],
- [
-  "set_process_pair_annihilation",
-  "set_process_pair_annihilation(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for electron-positron annihilation, e+ e- -> gamma gamma (am3_mojo addition), with Svensson's (1982)\nexact rates and photon spectra. This process is not the photon-photon annihilation into pairs of\n`set_process_annihilation`. Needs `set_process_merge_positrons_into_electrons(False)` (the default). A step's sinks\nand photons come from the densities at its start. Keep the time step below about 0.05 of the shortest\nannihilation time (`get_t_electron_annihilation()`, `get_t_positron_annihilation()`).\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (no e+e- annihilation, as in AM3) / True (photon emission and e+/- loss, each with its own switch). Default: True.\n"
- ],
- [
-  "get_process_pair_annihilation_emission",
-  "get_process_pair_annihilation_emission(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls the photon emission of e+e- annihilation (am3_mojo addition).\nSee `set_process_pair_annihilation_emission`.\n"
- ],
- [
-  "set_process_pair_annihilation_emission",
-  "set_process_pair_annihilation_emission(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the photons from e+e- annihilation (am3_mojo addition).\nSet to False / True. Default: True.\nThe master switch `set_process_pair_annihilation` must be True for emission to be on.\n"
- ],
- [
-  "get_process_pair_annihilation_cooling",
-  "get_process_pair_annihilation_cooling(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls the e+/- loss by e+e- annihilation (am3_mojo addition).\nSee `set_process_pair_annihilation_cooling`.\n"
- ],
- [
-  "set_process_pair_annihilation_cooling",
-  "set_process_pair_annihilation_cooling(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the loss of electrons and positrons by e+e- annihilation (am3_mojo addition).\nSet to False / True. Default: True.\nThe master switch `set_process_pair_annihilation` must be True for the loss to be on.\n"
- ],
- [
-  "get_photons_pair_annihilation",
-  "get_photons_pair_annihilation(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of photons from e+e- annihilation (am3_mojo addition)\n"
- ],
- [
-  "get_t_electron_annihilation",
-  "get_t_electron_annihilation(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of electron loss by annihilation with positrons [s] (am3_mojo addition)\n"
- ],
- [
-  "get_t_positron_annihilation",
-  "get_t_positron_annihilation(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of positron loss by annihilation with electrons [s] (am3_mojo addition)\n"
- ],
- [
-  "get_process_triplet_pair_production",
-  "get_process_triplet_pair_production(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for triplet pair production, e+- gamma -> e+- e+ e- (am3_mojo addition).\nSee `set_process_triplet_pair_production`.\n"
- ],
- [
-  "set_process_triplet_pair_production",
-  "set_process_triplet_pair_production(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for triplet pair production, e+- gamma -> e+- e+ e- (am3_mojo addition). The process uses the\nlowest-order QED matrix element (all eight diagrams), for ultra-relativistic leptons on photons below m_e c^2.\nThe leptons lose the energy that the pairs take (a continuous loss). The pairs are injected and evolved as the\ncomponent `get_pairs_triplet`, and the photons are absorbed.\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (no triplet pair production, as in AM3) / True (pair emission and e+/- loss, each with its own switch). Default: True.\n"
- ],
- [
-  "get_process_triplet_pair_production_emission",
-  "get_process_triplet_pair_production_emission(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls the pair emission of triplet pair production (am3_mojo addition).\nSee `set_process_triplet_pair_production_emission`.\n"
- ],
- [
-  "set_process_triplet_pair_production_emission",
-  "set_process_triplet_pair_production_emission(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the emission of the pairs made in triplet pair production (am3_mojo addition).\nSet to False / True. Default: True.\nThe master switch `set_process_triplet_pair_production` must be True for the emission to be on.\n"
- ],
- [
-  "get_process_triplet_pair_production_cooling",
-  "get_process_triplet_pair_production_cooling(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls the e+- energy loss by triplet pair production (am3_mojo addition).\nSee `set_process_triplet_pair_production_cooling`.\n"
- ],
- [
-  "set_process_triplet_pair_production_cooling",
-  "set_process_triplet_pair_production_cooling(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the energy loss of electrons and positrons by triplet pair production (am3_mojo addition):\nthe energy of the produced pairs, as a continuous loss.\nSet to False / True. Default: True.\nThe master switch `set_process_triplet_pair_production` must be True for the loss to be on.\n"
- ],
- [
-  "get_pairs_triplet",
-  "get_pairs_triplet(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of e+- pairs from triplet pair production (am3_mojo addition)\n"
- ],
- [
-  "get_photons_triplet_pairs_syn",
-  "get_photons_triplet_pairs_syn(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of synchrotron photons from pairs from triplet pair production (am3_mojo addition)\n"
- ],
- [
-  "get_photons_triplet_pairs_compton",
-  "get_photons_triplet_pairs_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of inverse-Compton photons from pairs from triplet pair production (am3_mojo addition)\n"
- ],
- [
-  "get_photons_triplet_pairs_syn_compton",
-  "get_photons_triplet_pairs_syn_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of synchrotron and inverse-Compton photons from pairs from triplet pair production (am3_mojo addition)\n"
- ],
- [
-  "get_t_pair_triplet",
-  "get_t_pair_triplet(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of e+- energy loss by triplet pair production [s] (am3_mojo addition)\n"
- ],
- [
-  "get_t_photon_triplet",
-  "get_t_photon_triplet(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of photon absorption by triplet pair production [s] (am3_mojo addition)\n"
- ],
- [
-  "get_process_neutron_decay",
-  "get_process_neutron_decay(self: am3.AM3) -> bool\n\nCheck the current value of the switch for neutron decay, n -> p e- anti-nu_e (am3_mojo addition).\nSee `set_process_neutron_decay`.\n"
- ],
- [
-  "set_process_neutron_decay",
-  "set_process_neutron_decay(self: am3.AM3, arg0: bool) -> None\n\nSwitch for neutron decay, n -> p e- anti-nu_e (am3_mojo addition), at the rate 1/(gamma tau_n) with the\nmean life of PDG 2026. The protons, electrons and electron anti-neutrinos are injected with the spectra of the\ndecay. These spectra come from the allowed beta spectrum with the Coulomb correction, boosted exactly to the\nneutron energy. The electrons and anti-neutrinos are also components (`get_electrons_neutron_decay`,\n`get_electron_anti_neutrinos_neutron_decay`). Needs the hadronic processes. Set it before `init_kernels`.\nSet to False (neutrons do not decay, as in AM3) / True. Default: True.\n"
- ],
- [
-  "get_electrons_neutron_decay",
-  "get_electrons_neutron_decay(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electrons from neutron decay (am3_mojo addition)\n"
- ],
- [
-  "get_photons_neutron_decay_electrons_syn",
-  "get_photons_neutron_decay_electrons_syn(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of synchrotron photons from electrons from neutron decay (am3_mojo addition)\n"
- ],
- [
-  "get_photons_neutron_decay_electrons_compton",
-  "get_photons_neutron_decay_electrons_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of inverse-Compton photons from electrons from neutron decay (am3_mojo addition)\n"
- ],
- [
-  "get_photons_neutron_decay_electrons_syn_compton",
-  "get_photons_neutron_decay_electrons_syn_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of synchrotron and inverse-Compton photons from electrons from neutron decay (am3_mojo addition)\n"
- ],
- [
-  "get_electron_anti_neutrinos_neutron_decay",
-  "get_electron_anti_neutrinos_neutron_decay(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from neutron decay (am3_mojo addition)\n"
- ],
- [
-  "get_t_neutron_decay",
-  "get_t_neutron_decay(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of neutron decay [s] (am3_mojo addition)\nInfinite (1e200 s) while the decay does not act: switched off, or switched on after an init_kernels() that built no decay tables.\n"
- ],
- [
-  "get_neutrinos_pion_decay_photopion",
-  "get_neutrinos_pion_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos and anti-neutrinos from the decays of the pions made in\nphotopion interactions (am3_mojo addition). The decay pi -> mu nu makes no electron neutrinos.\nTogether with `get_neutrinos_muon_decay_photopion`, `get_neutrinos_kaon_decay_photopion` and\n`get_neutrinos_charm_decay_photopion`, this array makes up the photopion component.\n"
- ],
- [
-  "get_muon_neutrinos_pion_decay_photopion",
-  "get_muon_neutrinos_pion_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of\nthe pions made in photopion interactions (am3_mojo addition).\nSee `get_neutrinos_pion_decay_photopion`.\n"
- ],
- [
-  "get_muon_anti_neutrinos_pion_decay_photopion",
-  "get_muon_anti_neutrinos_pion_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of\nthe pions made in photopion interactions (am3_mojo addition).\nSee `get_neutrinos_pion_decay_photopion`.\n"
- ],
- [
-  "get_neutrinos_pion_decay_proton_proton",
-  "get_neutrinos_pion_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos and anti-neutrinos from the decays of the pions made in\nproton-proton collisions (am3_mojo addition). The decay pi -> mu nu makes no electron neutrinos.\nTogether with `get_neutrinos_muon_decay_proton_proton`, `get_neutrinos_kaon_decay_proton_proton` and\n`get_neutrinos_charm_decay_proton_proton`, this array makes up the proton-proton component.\n"
- ],
- [
-  "get_muon_neutrinos_pion_decay_proton_proton",
-  "get_muon_neutrinos_pion_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of\nthe pions made in proton-proton collisions (am3_mojo addition).\nSee `get_neutrinos_pion_decay_proton_proton`.\n"
- ],
- [
-  "get_muon_anti_neutrinos_pion_decay_proton_proton",
-  "get_muon_anti_neutrinos_pion_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of\nthe pions made in proton-proton collisions (am3_mojo addition).\nSee `get_neutrinos_pion_decay_proton_proton`.\n"
- ],
- [
-  "get_neutrinos_muon_decay_photopion",
-  "get_neutrinos_muon_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of neutrinos and anti-neutrinos of all flavors from muon decays (am3_mojo addition).\nThe muons come from the pions made in photopion interactions.\nTogether with `get_neutrinos_pion_decay_photopion`, `get_neutrinos_kaon_decay_photopion` and\n`get_neutrinos_charm_decay_photopion`, this array makes up the photopion component.\n"
- ],
- [
-  "get_electron_neutrinos_muon_decay_photopion",
-  "get_electron_neutrinos_muon_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos from the decays of\nthe muons of the pions made in photopion interactions (am3_mojo addition).\nSee `get_neutrinos_muon_decay_photopion`.\n"
- ],
- [
-  "get_electron_anti_neutrinos_muon_decay_photopion",
-  "get_electron_anti_neutrinos_muon_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from the decays of\nthe muons of the pions made in photopion interactions (am3_mojo addition).\nSee `get_neutrinos_muon_decay_photopion`.\n"
- ],
- [
-  "get_muon_neutrinos_muon_decay_photopion",
-  "get_muon_neutrinos_muon_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of\nthe muons of the pions made in photopion interactions (am3_mojo addition).\nSee `get_neutrinos_muon_decay_photopion`.\n"
- ],
- [
-  "get_muon_anti_neutrinos_muon_decay_photopion",
-  "get_muon_anti_neutrinos_muon_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of\nthe muons of the pions made in photopion interactions (am3_mojo addition).\nSee `get_neutrinos_muon_decay_photopion`.\n"
- ],
- [
-  "get_neutrinos_muon_decay_proton_proton",
-  "get_neutrinos_muon_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of neutrinos and anti-neutrinos of all flavors from muon decays (am3_mojo addition).\nThe muons come from the pions made in proton-proton collisions.\nTogether with `get_neutrinos_pion_decay_proton_proton`, `get_neutrinos_kaon_decay_proton_proton` and\n`get_neutrinos_charm_decay_proton_proton`, this array makes up the proton-proton component.\n"
- ],
- [
-  "get_electron_neutrinos_muon_decay_proton_proton",
-  "get_electron_neutrinos_muon_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos from the decays of\nthe muons of the pions made in proton-proton collisions (am3_mojo addition).\nSee `get_neutrinos_muon_decay_proton_proton`.\n"
- ],
- [
-  "get_electron_anti_neutrinos_muon_decay_proton_proton",
-  "get_electron_anti_neutrinos_muon_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from the decays of\nthe muons of the pions made in proton-proton collisions (am3_mojo addition).\nSee `get_neutrinos_muon_decay_proton_proton`.\n"
- ],
- [
-  "get_muon_neutrinos_muon_decay_proton_proton",
-  "get_muon_neutrinos_muon_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of\nthe muons of the pions made in proton-proton collisions (am3_mojo addition).\nSee `get_neutrinos_muon_decay_proton_proton`.\n"
- ],
- [
-  "get_muon_anti_neutrinos_muon_decay_proton_proton",
-  "get_muon_anti_neutrinos_muon_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of\nthe muons of the pions made in proton-proton collisions (am3_mojo addition).\nSee `get_neutrinos_muon_decay_proton_proton`.\n"
- ],
- [
-  "get_process_kaons",
-  "get_process_kaons(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for the kaons K+-, K0_S and K0_L (am3_mojo addition).\nSee `set_process_kaons`.\n"
- ],
- [
-  "set_process_kaons",
-  "set_process_kaons(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for kaons (am3_mojo addition): K+-, K0_S and K0_L from photo-hadronic interactions of\nprotons and neutrons and from pp collisions. The switch also controls the escape, the cooling (synchrotron and\ninverse Compton for K+-) and the decay of these kaons. It also controls their decay products (pions, muons, e+-,\nneutrinos). Needs the photo-pion or the pp process with its emission. With kaons on, the pion yields of the\nphoto-hadronic multi-pion types are reduced by the kaons' energy. In pp collisions, the protons also lose the\nkaons' energy. The kaons of charm decays come with the charm hadrons (set_process_charm), whatever the value of\nthis switch.\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (no kaons, as in AM3) / True. Default: True.\n"
- ],
- [
-  "get_process_kaon_decay",
-  "get_process_kaon_decay(self: am3.AM3) -> bool\n\nCheck the current value of the switch for kaon decay (am3_mojo addition).\nSee `set_process_kaon_decay`.\n"
- ],
- [
-  "set_process_kaon_decay",
-  "set_process_kaon_decay(self: am3.AM3, arg0: bool) -> None\n\nSwitch for kaon decay (am3_mojo addition): every non-radiative mode of K+-, K0_S and K0_L with a\nbranching ratio above 0.1 % (PDG 2026). Kaon decay also includes the smaller K0_S semileptonic and\nK0_L -> pi0 pi0 modes.\nSet to False (kaons do not decay) / True. Default: True.\n"
- ],
- [
-  "get_process_kaon_syn",
-  "get_process_kaon_syn(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for kaon synchrotron (am3_mojo addition).\nSee `set_process_kaon_syn`.\n"
- ],
- [
-  "set_process_kaon_syn",
-  "set_process_kaon_syn(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for the synchrotron radiation of charged kaons (am3_mojo addition).\nSet to False (turn off kaon synchrotron emission and cooling) / True (turn both on, but each can be switched off separately). Default: True.\n"
- ],
- [
-  "get_process_kaon_syn_emission",
-  "get_process_kaon_syn_emission(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls kaon synchrotron emission (am3_mojo addition).\nSee `set_process_kaon_syn_emission`.\nNote also the value of the master switch `get_process_kaon_syn()`, which controls both emission and cooling.\n"
- ],
- [
-  "set_process_kaon_syn_emission",
-  "set_process_kaon_syn_emission(self: am3.AM3, arg0: bool) -> None\n\nSwitch for kaon synchrotron emission (am3_mojo addition).\nSet to False / True. Default: True.\nThe master switch `set_process_kaon_syn` must be True for emission to be on.\n"
- ],
- [
-  "get_process_kaon_syn_cooling",
-  "get_process_kaon_syn_cooling(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls kaon synchrotron cooling (am3_mojo addition).\nSee `set_process_kaon_syn_cooling`.\nNote also the value of the master switch `get_process_kaon_syn()`, which controls both emission and cooling.\n"
- ],
- [
-  "set_process_kaon_syn_cooling",
-  "set_process_kaon_syn_cooling(self: am3.AM3, arg0: bool) -> None\n\nSwitch for kaon synchrotron cooling (am3_mojo addition).\nSet to False / True. Default: True.\nThe master switch `set_process_kaon_syn` must be True for cooling to be on.\n"
- ],
- [
-  "get_process_kaon_compton",
-  "get_process_kaon_compton(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for kaon inverse Compton (am3_mojo addition).\nSee `set_process_kaon_compton`.\n"
- ],
- [
-  "set_process_kaon_compton",
-  "set_process_kaon_compton(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for the inverse Compton scattering of charged kaons (am3_mojo addition), treated as for charged pions.\nSet to False (turn off kaon inverse Compton emission and cooling) / True (turn both on, but each can be switched off separately). Default: True.\n"
- ],
- [
-  "get_process_kaon_compton_emission",
-  "get_process_kaon_compton_emission(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls kaon inverse Compton emission (am3_mojo addition).\nSee `set_process_kaon_compton_emission`.\nNote also the value of the master switch `get_process_kaon_compton()`, which controls both emission and cooling.\n"
- ],
- [
-  "set_process_kaon_compton_emission",
-  "set_process_kaon_compton_emission(self: am3.AM3, arg0: bool) -> None\n\nSwitch for kaon inverse Compton emission (am3_mojo addition).\nSet to False / True. Default: True.\nThe master switch `set_process_kaon_compton` must be True for emission to be on.\n"
- ],
- [
-  "get_process_kaon_compton_cooling",
-  "get_process_kaon_compton_cooling(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls kaon inverse Compton cooling (am3_mojo addition).\nSee `set_process_kaon_compton_cooling`.\nNote also the value of the master switch `get_process_kaon_compton()`, which controls both emission and cooling.\n"
- ],
- [
-  "set_process_kaon_compton_cooling",
-  "set_process_kaon_compton_cooling(self: am3.AM3, arg0: bool) -> None\n\nSwitch for kaon inverse Compton cooling (am3_mojo addition).\nSet to False / True. Default: True.\nThe master switch `set_process_kaon_compton` must be True for cooling to be on.\n"
- ],
- [
-  "get_kaons",
-  "get_kaons(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of all charged kaons, both positive and negative, including those of the charm decays (am3_mojo addition)\n"
- ],
- [
-  "get_kaon_plus",
-  "get_kaon_plus(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of positive kaons (K+), including those of the charm decays (am3_mojo addition)\n"
- ],
- [
-  "get_kaon_minus",
-  "get_kaon_minus(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of negative kaons (K-), including those of the charm decays (am3_mojo addition)\n"
- ],
- [
-  "get_kaon_0S",
-  "get_kaon_0S(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of short-lived neutral kaons (K0_S), including those of the charm decays (am3_mojo addition)\n"
- ],
- [
-  "get_kaon_0L",
-  "get_kaon_0L(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of long-lived neutral kaons (K0_L), including those of the charm decays (am3_mojo addition)\n"
- ],
- [
-  "get_t_kaon_0S_decay",
-  "get_t_kaon_0S_decay(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of K0_S decay [s] (am3_mojo addition)\nInfinite (1e200 s) while the decay does not act: switched off, or switched on after an init_kernels() that built no decay tables.\n"
- ],
- [
-  "get_t_kaon_0L_decay",
-  "get_t_kaon_0L_decay(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of K0_L decay [s] (am3_mojo addition)\nInfinite (1e200 s) while the decay does not act: switched off, or switched on after an init_kernels() that built no decay tables.\n"
- ],
- [
-  "get_photons_kaons_syn",
-  "get_photons_kaons_syn(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of photons from kaon synchrotron (am3_mojo addition)\n"
- ],
- [
-  "get_photons_kaons_compton",
-  "get_photons_kaons_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of IC photons from kaons (am3_mojo addition)\n"
- ],
- [
-  "get_neutrinos_kaon_decay_photopion",
-  "get_neutrinos_kaon_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of neutrinos and anti-neutrinos of all flavors from the decays of the\nkaons made in photopion interactions (am3_mojo addition).\nThe array also includes the decays of the pions and muons that these kaons decay into.\nTogether with `get_neutrinos_pion_decay_photopion`, `get_neutrinos_muon_decay_photopion` and\n`get_neutrinos_charm_decay_photopion`, this array makes up the photopion component.\n"
- ],
- [
-  "get_electron_neutrinos_kaon_decay_photopion",
-  "get_electron_neutrinos_kaon_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos from the decays of the kaons made in photopion interactions (am3_mojo addition).\nThe array also includes the decays of the pions and muons that these kaons decay into.\nSee `get_neutrinos_kaon_decay_photopion`.\n"
- ],
- [
-  "get_electron_anti_neutrinos_kaon_decay_photopion",
-  "get_electron_anti_neutrinos_kaon_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from the decays of the kaons made in photopion interactions (am3_mojo addition).\nThe array also includes the decays of the pions and muons that these kaons decay into.\nSee `get_neutrinos_kaon_decay_photopion`.\n"
- ],
- [
-  "get_muon_neutrinos_kaon_decay_photopion",
-  "get_muon_neutrinos_kaon_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of the kaons made in photopion interactions (am3_mojo addition).\nThe array also includes the decays of the pions and muons that these kaons decay into.\nSee `get_neutrinos_kaon_decay_photopion`.\n"
- ],
- [
-  "get_muon_anti_neutrinos_kaon_decay_photopion",
-  "get_muon_anti_neutrinos_kaon_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of the kaons made in photopion interactions (am3_mojo addition).\nThe array also includes the decays of the pions and muons that these kaons decay into.\nSee `get_neutrinos_kaon_decay_photopion`.\n"
- ],
- [
-  "get_neutrinos_kaon_decay_proton_proton",
-  "get_neutrinos_kaon_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of neutrinos and anti-neutrinos of all flavors from the decays of the\nkaons made in proton-proton collisions (am3_mojo addition).\nThe array also includes the decays of the pions and muons that these kaons decay into.\nTogether with `get_neutrinos_pion_decay_proton_proton`, `get_neutrinos_muon_decay_proton_proton` and\n`get_neutrinos_charm_decay_proton_proton`, this array makes up the proton-proton component.\n"
- ],
- [
-  "get_electron_neutrinos_kaon_decay_proton_proton",
-  "get_electron_neutrinos_kaon_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos from the decays of the kaons made in proton-proton collisions (am3_mojo addition).\nThe array also includes the decays of the pions and muons that these kaons decay into.\nSee `get_neutrinos_kaon_decay_proton_proton`.\n"
- ],
- [
-  "get_electron_anti_neutrinos_kaon_decay_proton_proton",
-  "get_electron_anti_neutrinos_kaon_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from the decays of the kaons made in proton-proton collisions (am3_mojo addition).\nThe array also includes the decays of the pions and muons that these kaons decay into.\nSee `get_neutrinos_kaon_decay_proton_proton`.\n"
- ],
- [
-  "get_muon_neutrinos_kaon_decay_proton_proton",
-  "get_muon_neutrinos_kaon_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of the kaons made in proton-proton collisions (am3_mojo addition).\nThe array also includes the decays of the pions and muons that these kaons decay into.\nSee `get_neutrinos_kaon_decay_proton_proton`.\n"
- ],
- [
-  "get_muon_anti_neutrinos_kaon_decay_proton_proton",
-  "get_muon_anti_neutrinos_kaon_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of the kaons made in proton-proton collisions (am3_mojo addition).\nThe array also includes the decays of the pions and muons that these kaons decay into.\nSee `get_neutrinos_kaon_decay_proton_proton`.\n"
- ],
- [
-  "get_t_kaon_syn",
-  "get_t_kaon_syn(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of charged kaon synchrotron cooling [s] (am3_mojo addition)\n"
- ],
- [
-  "get_t_kaon_compton",
-  "get_t_kaon_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of charged kaon inverse Compton cooling [s] (am3_mojo addition)\n"
- ],
- [
-  "get_t_kaon_decay",
-  "get_t_kaon_decay(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of charged kaon decay [s] (am3_mojo addition)\nInfinite (1e200 s) while the decay does not act: switched off, or switched on after an init_kernels() that built no decay tables.\n"
- ],
- [
-  "get_t_kaon_escape",
-  "get_t_kaon_escape(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of charged kaon escape [s] (am3_mojo addition)\nCharged kaons escape as charged pions do (see `set_escape_fraction_pions`).\n"
- ],
- [
-  "get_t_kaon_neutral_escape",
-  "get_t_kaon_neutral_escape(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of K0_S and K0_L escape [s] (am3_mojo addition)\nThese kaons escape as neutrons do (see `set_escape_fraction_neutrons`).\n"
- ],
- [
-  "set_t_kaon_extra_cooling",
-  "set_t_kaon_extra_cooling(self: am3.AM3, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.float64]) -> None\n\nSet extra cooling timescale of kaons (all four species) as an array. [s] (am3_mojo addition)\n"
- ],
- [
-  "get_t_kaon_extra_cooling",
-  "get_t_kaon_extra_cooling(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of kaon extra cooling term [s] (am3_mojo addition)\n"
- ],
- [
-  "get_process_charm",
-  "get_process_charm(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for the charm hadrons D+-, D0, anti-D0, Ds+-, Lambda_c+ and\nanti-Lambda_c- (am3_mojo addition).\nSee `set_process_charm`.\n"
- ],
- [
-  "set_process_charm",
-  "set_process_charm(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for charm hadrons (am3_mojo addition): D+-, D0, anti-D0, Ds+-, Lambda_c+ and\nanti-Lambda_c- from photo-hadronic interactions of protons and neutrons and from pp collisions. The switch\nalso controls the escape, the cooling (synchrotron and inverse Compton for the charged ones) and the decay of\nthese hadrons. It also controls their decay products (kaons, pions, muons, e+-, nucleons, photons, neutrinos and tau\nneutrinos). Needs the photo-pion or the pp process with its emission. With charm on, the pion yields of the\nphoto-hadronic multi-pion types are reduced by the charm hadrons' energy. In pp collisions, the protons also\nlose this energy.\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (no charm hadrons, as in AM3) / True. Default: True.\n"
- ],
- [
-  "get_process_charm_decay",
-  "get_process_charm_decay(self: am3.AM3) -> bool\n\nCheck the current value of the switch for charm decay (am3_mojo addition).\nSee `set_process_charm_decay`.\n"
- ],
- [
-  "set_process_charm_decay",
-  "set_process_charm_decay(self: am3.AM3, arg0: bool) -> None\n\nSwitch for charm decay (am3_mojo addition): every mode of D+-, D0, anti-D0, Ds+-, Lambda_c+ and\nanti-Lambda_c- with a branching ratio above 0.5 % (PDG 2026). Charm decay also includes every exclusive\nsemileptonic mode above 0.1 %. The short-lived products of the charm decays (tau, eta, eta', omega, phi, rho,\nK*, f0, a1, hyperons) decay at once.\nSet to False (charm hadrons do not decay) / True. Default: True.\n"
- ],
- [
-  "get_process_charm_syn",
-  "get_process_charm_syn(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for charm-hadron synchrotron (am3_mojo addition).\nSee `set_process_charm_syn`.\n"
- ],
- [
-  "set_process_charm_syn",
-  "set_process_charm_syn(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for the synchrotron radiation of the charged charm hadrons (am3_mojo addition).\nSet to False (turn off charm-hadron synchrotron emission and cooling) / True (turn both on, but each can be switched off separately). Default: True.\n"
- ],
- [
-  "get_process_charm_syn_emission",
-  "get_process_charm_syn_emission(self: am3.AM3) -> bool\n\nCheck the current value of the switch for charm-hadron synchrotron emission (am3_mojo addition).\nSee `set_process_charm_syn_emission`.\n"
- ],
- [
-  "set_process_charm_syn_emission",
-  "set_process_charm_syn_emission(self: am3.AM3, arg0: bool) -> None\n\nSwitch for charm-hadron synchrotron emission (am3_mojo addition).\nSet to False / True. Default: True.\nThe master switch `set_process_charm_syn` must be True for emission to be on.\n"
- ],
- [
-  "get_process_charm_syn_cooling",
-  "get_process_charm_syn_cooling(self: am3.AM3) -> bool\n\nCheck the current value of the switch for charm-hadron synchrotron cooling (am3_mojo addition).\nSee `set_process_charm_syn_cooling`.\n"
- ],
- [
-  "set_process_charm_syn_cooling",
-  "set_process_charm_syn_cooling(self: am3.AM3, arg0: bool) -> None\n\nSwitch for charm-hadron synchrotron cooling (am3_mojo addition).\nSet to False / True. Default: True.\nThe master switch `set_process_charm_syn` must be True for cooling to be on.\n"
- ],
- [
-  "get_process_charm_compton",
-  "get_process_charm_compton(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for charm-hadron inverse Compton (am3_mojo addition).\nSee `set_process_charm_compton`.\n"
- ],
- [
-  "set_process_charm_compton",
-  "set_process_charm_compton(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for the inverse-Compton radiation of the charged charm hadrons (am3_mojo addition).\nSet to False (turn off charm-hadron inverse-Compton emission and cooling) / True (turn both on, but each can be switched off separately). Default: True.\n"
- ],
- [
-  "get_process_charm_compton_emission",
-  "get_process_charm_compton_emission(self: am3.AM3) -> bool\n\nCheck the current value of the switch for charm-hadron inverse-Compton emission (am3_mojo addition).\nSee `set_process_charm_compton_emission`.\n"
- ],
- [
-  "set_process_charm_compton_emission",
-  "set_process_charm_compton_emission(self: am3.AM3, arg0: bool) -> None\n\nSwitch for charm-hadron inverse-Compton emission (am3_mojo addition).\nThe emission uses the step approximation, as for pions.\nSet to False / True. Default: True.\nThe master switch `set_process_charm_compton` must be True for emission to be on.\n"
- ],
- [
-  "get_process_charm_compton_cooling",
-  "get_process_charm_compton_cooling(self: am3.AM3) -> bool\n\nCheck the current value of the switch for charm-hadron inverse-Compton cooling (am3_mojo addition).\nSee `set_process_charm_compton_cooling`.\n"
- ],
- [
-  "set_process_charm_compton_cooling",
-  "set_process_charm_compton_cooling(self: am3.AM3, arg0: bool) -> None\n\nSwitch for charm-hadron inverse-Compton cooling (am3_mojo addition).\nThe cooling is continuous, as for pions.\nSet to False / True. Default: True.\nThe master switch `set_process_charm_compton` must be True for cooling to be on.\n"
- ],
- [
-  "get_charm_hadrons",
-  "get_charm_hadrons(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of all charm hadrons, D+-, D0, anti-D0, Ds+-, Lambda_c+ and\nanti-Lambda_c- (am3_mojo addition)\n"
- ],
- [
-  "get_D_plus",
-  "get_D_plus(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of D+ mesons (am3_mojo addition)\n"
- ],
- [
-  "get_D_minus",
-  "get_D_minus(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of D- mesons (am3_mojo addition)\n"
- ],
- [
-  "get_D_zero",
-  "get_D_zero(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of D0 mesons (am3_mojo addition)\n"
- ],
- [
   "get_anti_D_zero",
-  "get_anti_D_zero(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of anti-D0 mesons (am3_mojo addition)\n"
- ],
- [
-  "get_Ds_plus",
-  "get_Ds_plus(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of Ds+ mesons (am3_mojo addition)\n"
- ],
- [
-  "get_Ds_minus",
-  "get_Ds_minus(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of Ds- mesons (am3_mojo addition)\n"
- ],
- [
-  "get_Lambda_c_plus",
-  "get_Lambda_c_plus(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of Lambda_c+ baryons (am3_mojo addition)\n"
+  "get_anti_D_zero(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of anti-D0 mesons\n"
  ],
  [
   "get_anti_Lambda_c_minus",
-  "get_anti_Lambda_c_minus(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of anti-Lambda_c- baryons (am3_mojo addition)\n"
+  "get_anti_Lambda_c_minus(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of anti-Lambda_c- baryons\n"
  ],
  [
-  "get_t_D_plus_decay",
-  "get_t_D_plus_decay(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of D+ and D- decay [s] (am3_mojo addition)\nInfinite (1e200 s) while the decay does not act: switched off, or switched on after an init_kernels() that built no decay tables.\n"
+  "get_charm_hadrons",
+  "get_charm_hadrons(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of all charm hadrons, D+-, D0, anti-D0, Ds+-, Lambda_c+ and\nanti-Lambda_c-\n"
  ],
  [
-  "get_t_D_zero_decay",
-  "get_t_D_zero_decay(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of D0 and anti-D0 decay [s] (am3_mojo addition)\nInfinite (1e200 s) while the decay does not act: switched off, or switched on after an init_kernels() that built no decay tables.\n"
+  "get_cold_electron_density",
+  "get_cold_electron_density(self: am3.AM3) -> float\n\nGet density of the cold electrons below the lepton grid [cm-3]: the electrons that cooled below a Lorentz factor\nof e^0.15 = 1.16. The step follows them while `set_process_gas_annihilation` acts. They escape and dilute at the\nrates of the slowest electrons on the grid. They annihilate with the cold positrons, and in flight with the\npositrons of the grid. Photons kick some of them back onto the grid (`set_process_slow_electron_compton`).\nWithout the process, they leave the grid as in AM3, and the density is 0. The electrons born below the grid\nleave in both cases, as in AM3. The recoil electrons of gas Compton (`set_process_gas_compton`) that cool below\nthe grid go back to the gas. The density of the gas is that of `set_target_electron_density`.\n"
  ],
  [
-  "get_t_Ds_decay",
-  "get_t_Ds_decay(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of Ds+ and Ds- decay [s] (am3_mojo addition)\nInfinite (1e200 s) while the decay does not act: switched off, or switched on after an init_kernels() that built no decay tables.\n"
+  "get_cold_positron_density",
+  "get_cold_positron_density(self: am3.AM3) -> float\n\nGet density of the cold positrons below the lepton grid [cm-3]. See `get_cold_electron_density`. The cold\npositrons annihilate at rest with the electrons of the target gas and with the cold electrons. They\nannihilate in flight with the electrons of the grid (`set_process_gas_annihilation`).\n"
  ],
  [
-  "get_t_Lambda_c_decay",
-  "get_t_Lambda_c_decay(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of Lambda_c+ and anti-Lambda_c- decay [s] (am3_mojo addition)\nInfinite (1e200 s) while the decay does not act: switched off, or switched on after an init_kernels() that built no decay tables.\n"
+  "get_D_minus",
+  "get_D_minus(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of D- mesons\n"
  ],
  [
-  "get_t_charm_syn",
-  "get_t_charm_syn(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of the synchrotron cooling of D+ and D- [s] (am3_mojo addition)\nFor the other charged charm hadrons, the timescale scales as the fourth power of the mass at a given energy.\n"
+  "get_D_plus",
+  "get_D_plus(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of D+ mesons\n"
  ],
  [
-  "get_t_charm_compton",
-  "get_t_charm_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of the inverse-Compton cooling of D+ and D- [s] (am3_mojo addition)\n"
+  "get_D_zero",
+  "get_D_zero(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of D0 mesons\n"
  ],
  [
-  "get_t_charm_escape",
-  "get_t_charm_escape(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of the escape of the charged charm hadrons [s] (am3_mojo addition)\nThe charged charm hadrons escape as charged pions do (see `set_escape_fraction_pions`).\n"
+  "get_Ds_minus",
+  "get_Ds_minus(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of Ds- mesons\n"
  ],
  [
-  "get_t_charm_neutral_escape",
-  "get_t_charm_neutral_escape(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of D0 and anti-D0 escape [s] (am3_mojo addition)\nThese mesons escape as neutrons do (see `set_escape_fraction_neutrons`).\n"
- ],
- [
-  "set_t_charm_extra_cooling",
-  "set_t_charm_extra_cooling(self: am3.AM3, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.float64]) -> None\n\nSet extra cooling timescale of charm hadrons (all eight species) as an array. [s] (am3_mojo addition)\n"
- ],
- [
-  "get_t_charm_extra_cooling",
-  "get_t_charm_extra_cooling(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of charm-hadron extra cooling term [s] (am3_mojo addition)\n"
- ],
- [
-  "get_photons_charm_syn",
-  "get_photons_charm_syn(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of photons from charm-hadron synchrotron (am3_mojo addition)\n"
- ],
- [
-  "get_photons_charm_compton",
-  "get_photons_charm_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of photons from charm-hadron inverse Compton (am3_mojo addition)\n"
- ],
- [
-  "get_neutrinos_charm_decay_photopion",
-  "get_neutrinos_charm_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of neutrinos and anti-neutrinos of all flavors from the decays of\nthe charm hadrons made in photopion interactions (am3_mojo addition).\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nTogether with `get_neutrinos_pion_decay_photopion`, `get_neutrinos_muon_decay_photopion` and\n`get_neutrinos_kaon_decay_photopion`, this array makes up the photopion component.\n"
- ],
- [
-  "get_electron_neutrinos_charm_decay_photopion",
-  "get_electron_neutrinos_charm_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos from the decays of the charm hadrons made in photopion interactions (am3_mojo addition).\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nSee `get_neutrinos_charm_decay_photopion`.\n"
+  "get_Ds_plus",
+  "get_Ds_plus(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of Ds+ mesons\n"
  ],
  [
   "get_electron_anti_neutrinos_charm_decay_photopion",
-  "get_electron_anti_neutrinos_charm_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from the decays of the charm hadrons made in photopion interactions (am3_mojo addition).\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nSee `get_neutrinos_charm_decay_photopion`.\n"
- ],
- [
-  "get_muon_neutrinos_charm_decay_photopion",
-  "get_muon_neutrinos_charm_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of the charm hadrons made in photopion interactions (am3_mojo addition).\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nSee `get_neutrinos_charm_decay_photopion`.\n"
- ],
- [
-  "get_muon_anti_neutrinos_charm_decay_photopion",
-  "get_muon_anti_neutrinos_charm_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of the charm hadrons made in photopion interactions (am3_mojo addition).\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nSee `get_neutrinos_charm_decay_photopion`.\n"
- ],
- [
-  "get_neutrinos_charm_decay_proton_proton",
-  "get_neutrinos_charm_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of neutrinos and anti-neutrinos of all flavors from the decays of\nthe charm hadrons made in proton-proton collisions (am3_mojo addition).\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nTogether with `get_neutrinos_pion_decay_proton_proton`, `get_neutrinos_muon_decay_proton_proton` and\n`get_neutrinos_kaon_decay_proton_proton`, this array makes up the proton-proton component.\n"
- ],
- [
-  "get_electron_neutrinos_charm_decay_proton_proton",
-  "get_electron_neutrinos_charm_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos from the decays of the charm hadrons made in proton-proton collisions (am3_mojo addition).\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nSee `get_neutrinos_charm_decay_proton_proton`.\n"
+  "get_electron_anti_neutrinos_charm_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from the decays of the charm hadrons made in photopion interactions.\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nSee `get_neutrinos_charm_decay_photopion`.\n"
  ],
  [
   "get_electron_anti_neutrinos_charm_decay_proton_proton",
-  "get_electron_anti_neutrinos_charm_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from the decays of the charm hadrons made in proton-proton collisions (am3_mojo addition).\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nSee `get_neutrinos_charm_decay_proton_proton`.\n"
+  "get_electron_anti_neutrinos_charm_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from the decays of the charm hadrons made in proton-proton collisions.\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nSee `get_neutrinos_charm_decay_proton_proton`.\n"
  ],
  [
-  "get_muon_neutrinos_charm_decay_proton_proton",
-  "get_muon_neutrinos_charm_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of the charm hadrons made in proton-proton collisions (am3_mojo addition).\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nSee `get_neutrinos_charm_decay_proton_proton`.\n"
+  "get_electron_anti_neutrinos_eta_decay_photopion",
+  "get_electron_anti_neutrinos_eta_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from the decays of\nthe eta mesons made in photopion interactions.\nThe array holds the decays of the pions that these eta mesons decay into, and of their muons.\nSee `get_neutrinos_eta_decay_photopion`.\n"
+ ],
+ [
+  "get_electron_anti_neutrinos_eta_decay_proton_proton",
+  "get_electron_anti_neutrinos_eta_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from the decays of\nthe eta mesons made in proton-proton collisions.\nThe array holds the decays of the pions that these eta mesons decay into, and of their muons.\nSee `get_neutrinos_eta_decay_proton_proton`.\n"
+ ],
+ [
+  "get_electron_anti_neutrinos_gamma_gamma",
+  "get_electron_anti_neutrinos_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos of the photon-photon origin: the\ndecays of its muons. See `get_muons_gamma_gamma`.\n"
+ ],
+ [
+  "get_electron_anti_neutrinos_hyperon_decay_proton_proton",
+  "get_electron_anti_neutrinos_hyperon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from the decays of\nthe hyperons made in proton-proton collisions.\nThe array holds the decays of the pions that these hyperons decay into, and of their muons.\nSee `get_neutrinos_hyperon_decay_proton_proton`.\n"
+ ],
+ [
+  "get_electron_anti_neutrinos_kaon_decay_photopion",
+  "get_electron_anti_neutrinos_kaon_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from the decays of the kaons made in photopion interactions.\nThe array also includes the decays of the pions and muons that these kaons decay into.\nSee `get_neutrinos_kaon_decay_photopion`.\n"
+ ],
+ [
+  "get_electron_anti_neutrinos_kaon_decay_proton_proton",
+  "get_electron_anti_neutrinos_kaon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from the decays of the kaons made in proton-proton collisions.\nThe array also includes the decays of the pions and muons that these kaons decay into.\nSee `get_neutrinos_kaon_decay_proton_proton`.\n"
+ ],
+ [
+  "get_electron_anti_neutrinos_muon_decay_gamma_gamma",
+  "get_electron_anti_neutrinos_muon_decay_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from the decays of\nthe muons made in photon-photon collisions.\nSee `get_neutrinos_muon_decay_gamma_gamma`.\n"
+ ],
+ [
+  "get_electron_anti_neutrinos_muon_decay_photopion",
+  "get_electron_anti_neutrinos_muon_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from the decays of\nthe muons of the pions made in photopion interactions.\nSee `get_neutrinos_muon_decay_photopion`.\n"
+ ],
+ [
+  "get_electron_anti_neutrinos_muon_decay_proton_proton",
+  "get_electron_anti_neutrinos_muon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from the decays of\nthe muons of the pions made in proton-proton collisions.\nSee `get_neutrinos_muon_decay_proton_proton`.\n"
+ ],
+ [
+  "get_electron_anti_neutrinos_neutron_decay",
+  "get_electron_anti_neutrinos_neutron_decay(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from neutron decay\n"
+ ],
+ [
+  "get_electron_anti_neutrinos_pion_decay_gamma_gamma",
+  "get_electron_anti_neutrinos_pion_decay_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from the decays of\nthe pions made in photon-photon collisions.\nThe source makes no electron anti-neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the electron anti-neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_pion_decay_gamma_gamma`.\n"
+ ],
+ [
+  "get_electron_anti_neutrinos_pion_decay_photopion",
+  "get_electron_anti_neutrinos_pion_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from the decays of\nthe pions made in photopion interactions.\nThe source makes no electron anti-neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the electron anti-neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_pion_decay_photopion`.\n"
+ ],
+ [
+  "get_electron_anti_neutrinos_pion_decay_proton_proton",
+  "get_electron_anti_neutrinos_pion_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron anti-neutrinos from the decays of\nthe pions made in proton-proton collisions.\nThe source makes no electron anti-neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the electron anti-neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_pion_decay_proton_proton`.\n"
+ ],
+ [
+  "get_electron_neutrinos_charm_decay_photopion",
+  "get_electron_neutrinos_charm_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos from the decays of the charm hadrons made in photopion interactions.\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nSee `get_neutrinos_charm_decay_photopion`.\n"
+ ],
+ [
+  "get_electron_neutrinos_charm_decay_proton_proton",
+  "get_electron_neutrinos_charm_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos from the decays of the charm hadrons made in proton-proton collisions.\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nSee `get_neutrinos_charm_decay_proton_proton`.\n"
+ ],
+ [
+  "get_electron_neutrinos_eta_decay_photopion",
+  "get_electron_neutrinos_eta_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos from the decays of\nthe eta mesons made in photopion interactions.\nThe array holds the decays of the pions that these eta mesons decay into, and of their muons.\nSee `get_neutrinos_eta_decay_photopion`.\n"
+ ],
+ [
+  "get_electron_neutrinos_eta_decay_proton_proton",
+  "get_electron_neutrinos_eta_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos from the decays of\nthe eta mesons made in proton-proton collisions.\nThe array holds the decays of the pions that these eta mesons decay into, and of their muons.\nSee `get_neutrinos_eta_decay_proton_proton`.\n"
+ ],
+ [
+  "get_electron_neutrinos_gamma_gamma",
+  "get_electron_neutrinos_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos of the photon-photon origin: the decays\nof its muons. See `get_muons_gamma_gamma`.\n"
+ ],
+ [
+  "get_electron_neutrinos_hyperon_decay_proton_proton",
+  "get_electron_neutrinos_hyperon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos from the decays of\nthe hyperons made in proton-proton collisions.\nThe array holds the decays of the pions that these hyperons decay into, and of their muons.\nSee `get_neutrinos_hyperon_decay_proton_proton`.\n"
+ ],
+ [
+  "get_electron_neutrinos_kaon_decay_photopion",
+  "get_electron_neutrinos_kaon_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos from the decays of the kaons made in photopion interactions.\nThe array also includes the decays of the pions and muons that these kaons decay into.\nSee `get_neutrinos_kaon_decay_photopion`.\n"
+ ],
+ [
+  "get_electron_neutrinos_kaon_decay_proton_proton",
+  "get_electron_neutrinos_kaon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos from the decays of the kaons made in proton-proton collisions.\nThe array also includes the decays of the pions and muons that these kaons decay into.\nSee `get_neutrinos_kaon_decay_proton_proton`.\n"
+ ],
+ [
+  "get_electron_neutrinos_muon_decay_gamma_gamma",
+  "get_electron_neutrinos_muon_decay_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos from the decays of\nthe muons made in photon-photon collisions.\nSee `get_neutrinos_muon_decay_gamma_gamma`.\n"
+ ],
+ [
+  "get_electron_neutrinos_muon_decay_photopion",
+  "get_electron_neutrinos_muon_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos from the decays of\nthe muons of the pions made in photopion interactions.\nSee `get_neutrinos_muon_decay_photopion`.\n"
+ ],
+ [
+  "get_electron_neutrinos_muon_decay_proton_proton",
+  "get_electron_neutrinos_muon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos from the decays of\nthe muons of the pions made in proton-proton collisions.\nSee `get_neutrinos_muon_decay_proton_proton`.\n"
+ ],
+ [
+  "get_electron_neutrinos_pion_decay_gamma_gamma",
+  "get_electron_neutrinos_pion_decay_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos from the decays of\nthe pions made in photon-photon collisions.\nThe source makes no electron neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the electron neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_pion_decay_gamma_gamma`.\n"
+ ],
+ [
+  "get_electron_neutrinos_pion_decay_photopion",
+  "get_electron_neutrinos_pion_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos from the decays of\nthe pions made in photopion interactions.\nThe source makes no electron neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the electron neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_pion_decay_photopion`.\n"
+ ],
+ [
+  "get_electron_neutrinos_pion_decay_proton_proton",
+  "get_electron_neutrinos_pion_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electron neutrinos from the decays of\nthe pions made in proton-proton collisions.\nThe source makes no electron neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the electron neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_pion_decay_proton_proton`.\n"
+ ],
+ [
+  "get_electrons_neutron_decay",
+  "get_electrons_neutron_decay(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of electrons from neutron decay\n"
+ ],
+ [
+  "get_kaon_0L",
+  "get_kaon_0L(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of long-lived neutral kaons (K0_L), including those of the charm decays\n"
+ ],
+ [
+  "get_kaon_0S",
+  "get_kaon_0S(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of short-lived neutral kaons (K0_S), including those of the charm decays\n"
+ ],
+ [
+  "get_kaon_minus",
+  "get_kaon_minus(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of negative kaons (K-), including those of the charm decays\n"
+ ],
+ [
+  "get_kaon_plus",
+  "get_kaon_plus(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of positive kaons (K+), including those of the charm decays\n"
+ ],
+ [
+  "get_kaons",
+  "get_kaons(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of all charged kaons, both positive and negative, including those of the charm decays\n"
+ ],
+ [
+  "get_Lambda_c_plus",
+  "get_Lambda_c_plus(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of Lambda_c+ baryons\n"
+ ],
+ [
+  "get_mu_minus_left_gamma_gamma",
+  "get_mu_minus_left_gamma_gamma(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of left-handed negative muons made in photon-photon collisions\n"
+ ],
+ [
+  "get_mu_minus_right_gamma_gamma",
+  "get_mu_minus_right_gamma_gamma(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of right-handed negative muons made in photon-photon collisions\n"
+ ],
+ [
+  "get_mu_plus_left_gamma_gamma",
+  "get_mu_plus_left_gamma_gamma(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of left-handed positive muons made in photon-photon collisions\n"
+ ],
+ [
+  "get_mu_plus_right_gamma_gamma",
+  "get_mu_plus_right_gamma_gamma(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of right-handed positive muons made in photon-photon collisions\n"
+ ],
+ [
+  "get_muon_anti_neutrinos_charm_decay_photopion",
+  "get_muon_anti_neutrinos_charm_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of the charm hadrons made in photopion interactions.\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nSee `get_neutrinos_charm_decay_photopion`.\n"
  ],
  [
   "get_muon_anti_neutrinos_charm_decay_proton_proton",
-  "get_muon_anti_neutrinos_charm_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of the charm hadrons made in proton-proton collisions (am3_mojo addition).\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nSee `get_neutrinos_charm_decay_proton_proton`.\n"
+  "get_muon_anti_neutrinos_charm_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of the charm hadrons made in proton-proton collisions.\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nSee `get_neutrinos_charm_decay_proton_proton`.\n"
  ],
  [
-  "get_tau_neutrinos",
-  "get_tau_neutrinos(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau neutrinos: the sum of `get_tau_neutrinos_charm_decay_photopion` and\n`get_tau_neutrinos_charm_decay_proton_proton`, their only sources (am3_mojo addition). AM3 has no tau neutrinos, but `get_neutrinos`,\n`get_neutrinos_photopion`, `get_neutrinos_proton_proton` and the two `get_neutrinos_charm_decay_` getters include them.\nOnly tau neutrinos: it does not include the tau anti-neutrinos (`get_tau_anti_neutrinos`).\n"
+  "get_muon_anti_neutrinos_eta_decay_photopion",
+  "get_muon_anti_neutrinos_eta_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of\nthe eta mesons made in photopion interactions.\nThe array holds the decays of the pions that these eta mesons decay into, and of their muons.\nSee `get_neutrinos_eta_decay_photopion`.\n"
+ ],
+ [
+  "get_muon_anti_neutrinos_eta_decay_proton_proton",
+  "get_muon_anti_neutrinos_eta_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of\nthe eta mesons made in proton-proton collisions.\nThe array holds the decays of the pions that these eta mesons decay into, and of their muons.\nSee `get_neutrinos_eta_decay_proton_proton`.\n"
+ ],
+ [
+  "get_muon_anti_neutrinos_gamma_gamma",
+  "get_muon_anti_neutrinos_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos of the photon-photon origin: the decays\nof its muons and pions. See `set_process_muon_pair_production` and\n`set_process_pion_pair_production`.\n"
+ ],
+ [
+  "get_muon_anti_neutrinos_hyperon_decay_proton_proton",
+  "get_muon_anti_neutrinos_hyperon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of\nthe hyperons made in proton-proton collisions.\nThe array holds the decays of the pions that these hyperons decay into, and of their muons.\nSee `get_neutrinos_hyperon_decay_proton_proton`.\n"
+ ],
+ [
+  "get_muon_anti_neutrinos_kaon_decay_photopion",
+  "get_muon_anti_neutrinos_kaon_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of the kaons made in photopion interactions.\nThe array also includes the decays of the pions and muons that these kaons decay into.\nSee `get_neutrinos_kaon_decay_photopion`.\n"
+ ],
+ [
+  "get_muon_anti_neutrinos_kaon_decay_proton_proton",
+  "get_muon_anti_neutrinos_kaon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of the kaons made in proton-proton collisions.\nThe array also includes the decays of the pions and muons that these kaons decay into.\nSee `get_neutrinos_kaon_decay_proton_proton`.\n"
+ ],
+ [
+  "get_muon_anti_neutrinos_muon_decay_gamma_gamma",
+  "get_muon_anti_neutrinos_muon_decay_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of\nthe muons made in photon-photon collisions.\nSee `get_neutrinos_muon_decay_gamma_gamma`.\n"
+ ],
+ [
+  "get_muon_anti_neutrinos_muon_decay_photopion",
+  "get_muon_anti_neutrinos_muon_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of\nthe muons of the pions made in photopion interactions.\nSee `get_neutrinos_muon_decay_photopion`.\n"
+ ],
+ [
+  "get_muon_anti_neutrinos_muon_decay_proton_proton",
+  "get_muon_anti_neutrinos_muon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of\nthe muons of the pions made in proton-proton collisions.\nSee `get_neutrinos_muon_decay_proton_proton`.\n"
+ ],
+ [
+  "get_muon_anti_neutrinos_neutron_decay",
+  "get_muon_anti_neutrinos_neutron_decay(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from neutron decay\nThe source makes no muon anti-neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the muon anti-neutrinos that the other flavors oscillate into.\n"
+ ],
+ [
+  "get_muon_anti_neutrinos_pion_decay_gamma_gamma",
+  "get_muon_anti_neutrinos_pion_decay_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of\nthe pions made in photon-photon collisions.\nSee `get_neutrinos_pion_decay_gamma_gamma`.\n"
+ ],
+ [
+  "get_muon_anti_neutrinos_pion_decay_photopion",
+  "get_muon_anti_neutrinos_pion_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of\nthe pions made in photopion interactions.\nSee `get_neutrinos_pion_decay_photopion`.\n"
+ ],
+ [
+  "get_muon_anti_neutrinos_pion_decay_proton_proton",
+  "get_muon_anti_neutrinos_pion_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon anti-neutrinos from the decays of\nthe pions made in proton-proton collisions.\nSee `get_neutrinos_pion_decay_proton_proton`.\n"
+ ],
+ [
+  "get_muon_neutrinos_charm_decay_photopion",
+  "get_muon_neutrinos_charm_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of the charm hadrons made in photopion interactions.\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nSee `get_neutrinos_charm_decay_photopion`.\n"
+ ],
+ [
+  "get_muon_neutrinos_charm_decay_proton_proton",
+  "get_muon_neutrinos_charm_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of the charm hadrons made in proton-proton collisions.\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nSee `get_neutrinos_charm_decay_proton_proton`.\n"
+ ],
+ [
+  "get_muon_neutrinos_eta_decay_photopion",
+  "get_muon_neutrinos_eta_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of\nthe eta mesons made in photopion interactions.\nThe array holds the decays of the pions that these eta mesons decay into, and of their muons.\nSee `get_neutrinos_eta_decay_photopion`.\n"
+ ],
+ [
+  "get_muon_neutrinos_eta_decay_proton_proton",
+  "get_muon_neutrinos_eta_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of\nthe eta mesons made in proton-proton collisions.\nThe array holds the decays of the pions that these eta mesons decay into, and of their muons.\nSee `get_neutrinos_eta_decay_proton_proton`.\n"
+ ],
+ [
+  "get_muon_neutrinos_gamma_gamma",
+  "get_muon_neutrinos_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos of the photon-photon origin: the decays\nof its muons and pions. See `set_process_muon_pair_production` and\n`set_process_pion_pair_production`.\n"
+ ],
+ [
+  "get_muon_neutrinos_hyperon_decay_proton_proton",
+  "get_muon_neutrinos_hyperon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of\nthe hyperons made in proton-proton collisions.\nThe array holds the decays of the pions that these hyperons decay into, and of their muons.\nSee `get_neutrinos_hyperon_decay_proton_proton`.\n"
+ ],
+ [
+  "get_muon_neutrinos_kaon_decay_photopion",
+  "get_muon_neutrinos_kaon_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of the kaons made in photopion interactions.\nThe array also includes the decays of the pions and muons that these kaons decay into.\nSee `get_neutrinos_kaon_decay_photopion`.\n"
+ ],
+ [
+  "get_muon_neutrinos_kaon_decay_proton_proton",
+  "get_muon_neutrinos_kaon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of the kaons made in proton-proton collisions.\nThe array also includes the decays of the pions and muons that these kaons decay into.\nSee `get_neutrinos_kaon_decay_proton_proton`.\n"
+ ],
+ [
+  "get_muon_neutrinos_muon_decay_gamma_gamma",
+  "get_muon_neutrinos_muon_decay_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of\nthe muons made in photon-photon collisions.\nSee `get_neutrinos_muon_decay_gamma_gamma`.\n"
+ ],
+ [
+  "get_muon_neutrinos_muon_decay_photopion",
+  "get_muon_neutrinos_muon_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of\nthe muons of the pions made in photopion interactions.\nSee `get_neutrinos_muon_decay_photopion`.\n"
+ ],
+ [
+  "get_muon_neutrinos_muon_decay_proton_proton",
+  "get_muon_neutrinos_muon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of\nthe muons of the pions made in proton-proton collisions.\nSee `get_neutrinos_muon_decay_proton_proton`.\n"
+ ],
+ [
+  "get_muon_neutrinos_pion_decay_gamma_gamma",
+  "get_muon_neutrinos_pion_decay_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of\nthe pions made in photon-photon collisions.\nSee `get_neutrinos_pion_decay_gamma_gamma`.\n"
+ ],
+ [
+  "get_muon_neutrinos_pion_decay_photopion",
+  "get_muon_neutrinos_pion_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of\nthe pions made in photopion interactions.\nSee `get_neutrinos_pion_decay_photopion`.\n"
+ ],
+ [
+  "get_muon_neutrinos_pion_decay_proton_proton",
+  "get_muon_neutrinos_pion_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos from the decays of\nthe pions made in proton-proton collisions.\nSee `get_neutrinos_pion_decay_proton_proton`.\n"
+ ],
+ [
+  "get_muons_gamma_gamma",
+  "get_muons_gamma_gamma(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of all muons of the photon-photon origin: those of gamma gamma -> mu+ mu-\nand of the decays of the pions (`get_pions_gamma_gamma`)\n"
+ ],
+ [
+  "get_neutrino_mass_ordering_inverted",
+  "get_neutrino_mass_ordering_inverted(self: am3.AM3) -> bool\n\nCheck which neutrino mass ordering the oscillated flavors take. See\n`set_neutrino_mass_ordering_inverted`.\n"
+ ],
+ [
+  "get_neutrino_oscillation_probabilities",
+  "get_neutrino_oscillation_probabilities(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet the nine probabilities P(a -> b) that a neutrino made with flavor a arrives with flavor b. The flavors\na and b are e, mu and tau. The order is row by row: P_ee, P_emu, P_etau, P_mue, P_mumu, P_mutau, P_taue,\nP_taumu, P_tautau. They are the oscillations in vacuum, averaged over the distance and the energy:\nP(a -> b) = sum_i |U_ai|^2 |U_bi|^2. The mixing angles and the phase delta are those of PDG 2026:\nsin^2 theta_12 = 0.307, sin^2 theta_13 = 0.0217 and delta = 1.21 pi. For the normal mass ordering,\nsin^2 theta_23 = 0.533, and for the inverted one, 0.523. The probabilities are the same for\nanti-neutrinos, symmetric in a and b, and each row sums to 1. They leave out the effects of matter.\n"
+ ],
+ [
+  "get_neutrinos_charm_decay_photopion",
+  "get_neutrinos_charm_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of neutrinos and anti-neutrinos of all flavors from the decays of\nthe charm hadrons made in photopion interactions.\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nTogether with `get_neutrinos_pion_decay_photopion`, `get_neutrinos_muon_decay_photopion`,\n`get_neutrinos_kaon_decay_photopion` and `get_neutrinos_eta_decay_photopion`, this array makes up\nthe photopion component.\nAfter steps with `set_process_parse_sed(False)`, which evolve only the totals, the array leaves out the\ntau neutrinos (evolved whatever parse_sed: `get_tau_neutrinos`). Once parse_sed is on again, its other\nneutrinos count from then on, and its tau neutrinos are those of the whole run.\n"
+ ],
+ [
+  "get_neutrinos_charm_decay_proton_proton",
+  "get_neutrinos_charm_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of neutrinos and anti-neutrinos of all flavors from the decays of\nthe charm hadrons made in proton-proton collisions.\nThe array also includes the decays of the kaons, pions and muons that these charm hadrons decay into.\nTogether with `get_neutrinos_pion_decay_proton_proton`, `get_neutrinos_muon_decay_proton_proton`,\n`get_neutrinos_kaon_decay_proton_proton`, `get_neutrinos_eta_decay_proton_proton` and\n`get_neutrinos_hyperon_decay_proton_proton`, this array makes up the proton-proton component.\nAfter steps with `set_process_parse_sed(False)`, which evolve only the totals, the array leaves out the\ntau neutrinos (evolved whatever parse_sed: `get_tau_neutrinos`). Once parse_sed is on again, its other\nneutrinos count from then on, and its tau neutrinos are those of the whole run.\n"
+ ],
+ [
+  "get_neutrinos_eta_decay_photopion",
+  "get_neutrinos_eta_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of neutrinos and anti-neutrinos of all flavors from the decays of\nthe eta mesons made in photopion interactions. They decay at once: the array holds the decays of\nthe pions that they decay into, and of their muons.\nTogether with `get_neutrinos_pion_decay_photopion`, `get_neutrinos_muon_decay_photopion`,\n`get_neutrinos_kaon_decay_photopion` and `get_neutrinos_charm_decay_photopion`, this array makes up\nthe photopion component.\n"
+ ],
+ [
+  "get_neutrinos_eta_decay_proton_proton",
+  "get_neutrinos_eta_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of neutrinos and anti-neutrinos of all flavors from the decays of\nthe eta mesons made in proton-proton collisions. They decay at once: the array holds the decays of\nthe pions that they decay into, and of their muons.\nTogether with `get_neutrinos_pion_decay_proton_proton`, `get_neutrinos_muon_decay_proton_proton`,\n`get_neutrinos_kaon_decay_proton_proton`, `get_neutrinos_hyperon_decay_proton_proton` and\n`get_neutrinos_charm_decay_proton_proton`, this array makes up the proton-proton component.\n"
+ ],
+ [
+  "get_neutrinos_gamma_gamma",
+  "get_neutrinos_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of neutrinos and anti-neutrinos of all flavors of the\nphoton-photon origin: the decays of its muons and pions.\n"
+ ],
+ [
+  "get_neutrinos_hyperon_decay_proton_proton",
+  "get_neutrinos_hyperon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of neutrinos and anti-neutrinos of all flavors from the decays of\nthe hyperons made in proton-proton collisions. They decay at once: the array holds the decays of\nthe pions that they decay into, and of their muons.\nTogether with `get_neutrinos_pion_decay_proton_proton`, `get_neutrinos_muon_decay_proton_proton`,\n`get_neutrinos_kaon_decay_proton_proton`, `get_neutrinos_eta_decay_proton_proton` and\n`get_neutrinos_charm_decay_proton_proton`, this array makes up the proton-proton component.\n"
+ ],
+ [
+  "get_neutrinos_kaon_decay_photopion",
+  "get_neutrinos_kaon_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of neutrinos and anti-neutrinos of all flavors from the decays of the\nkaons made in photopion interactions.\nThe array also includes the decays of the pions and muons that these kaons decay into.\nTogether with `get_neutrinos_pion_decay_photopion`, `get_neutrinos_muon_decay_photopion`,\n`get_neutrinos_eta_decay_photopion` and `get_neutrinos_charm_decay_photopion`, this array makes up\nthe photopion component.\n"
+ ],
+ [
+  "get_neutrinos_kaon_decay_proton_proton",
+  "get_neutrinos_kaon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of neutrinos and anti-neutrinos of all flavors from the decays of the\nkaons made in proton-proton collisions.\nThe array also includes the decays of the pions and muons that these kaons decay into.\nTogether with `get_neutrinos_pion_decay_proton_proton`, `get_neutrinos_muon_decay_proton_proton`,\n`get_neutrinos_eta_decay_proton_proton`, `get_neutrinos_hyperon_decay_proton_proton` and\n`get_neutrinos_charm_decay_proton_proton`, this array makes up the proton-proton component.\n"
+ ],
+ [
+  "get_neutrinos_muon_decay_gamma_gamma",
+  "get_neutrinos_muon_decay_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of neutrinos and anti-neutrinos of all flavors from muon decays.\nThe muons come from photon-photon collisions: gamma gamma -> mu+ mu-, and the decays of the pions\n(`get_pions_gamma_gamma`).\nTogether with `get_neutrinos_pion_decay_gamma_gamma`, this array makes up the photon-photon component.\n"
+ ],
+ [
+  "get_neutrinos_muon_decay_photopion",
+  "get_neutrinos_muon_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of neutrinos and anti-neutrinos of all flavors from muon decays.\nThe muons come from the pions made in photopion interactions.\nThe pions of the eta decays are not among them: `get_neutrinos_eta_decay_photopion`.\nTogether with `get_neutrinos_pion_decay_photopion`, `get_neutrinos_kaon_decay_photopion`,\n`get_neutrinos_eta_decay_photopion` and `get_neutrinos_charm_decay_photopion`, this array makes up\nthe photopion component.\n"
+ ],
+ [
+  "get_neutrinos_muon_decay_proton_proton",
+  "get_neutrinos_muon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of neutrinos and anti-neutrinos of all flavors from muon decays.\nThe muons come from the pions made in proton-proton collisions.\nThe pions of the eta and hyperon decays are not among them:\n`get_neutrinos_eta_decay_proton_proton` and `get_neutrinos_hyperon_decay_proton_proton`.\nTogether with `get_neutrinos_pion_decay_proton_proton`, `get_neutrinos_kaon_decay_proton_proton`,\n`get_neutrinos_eta_decay_proton_proton`, `get_neutrinos_hyperon_decay_proton_proton` and\n`get_neutrinos_charm_decay_proton_proton`, this array makes up the proton-proton component.\n"
+ ],
+ [
+  "get_neutrinos_pion_decay_gamma_gamma",
+  "get_neutrinos_pion_decay_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos and anti-neutrinos from the decays of the pions made in\nphoton-photon collisions (`get_pions_gamma_gamma`). The decay pi -> mu nu makes no electron neutrinos.\nTogether with `get_neutrinos_muon_decay_gamma_gamma`, this array makes up the photon-photon component.\n"
+ ],
+ [
+  "get_neutrinos_pion_decay_photopion",
+  "get_neutrinos_pion_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos and anti-neutrinos from the decays of the pions made in\nphotopion interactions. The decay pi -> mu nu makes no electron neutrinos.\nThe pions of the eta decays are not among them: `get_neutrinos_eta_decay_photopion`.\nTogether with `get_neutrinos_muon_decay_photopion`, `get_neutrinos_kaon_decay_photopion`,\n`get_neutrinos_eta_decay_photopion` and `get_neutrinos_charm_decay_photopion`, this array makes up\nthe photopion component.\n"
+ ],
+ [
+  "get_neutrinos_pion_decay_proton_proton",
+  "get_neutrinos_pion_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of muon neutrinos and anti-neutrinos from the decays of the pions made in\nproton-proton collisions. The decay pi -> mu nu makes no electron neutrinos.\nThe pions of the eta and hyperon decays are not among them:\n`get_neutrinos_eta_decay_proton_proton` and `get_neutrinos_hyperon_decay_proton_proton`.\nTogether with `get_neutrinos_muon_decay_proton_proton`, `get_neutrinos_kaon_decay_proton_proton`,\n`get_neutrinos_eta_decay_proton_proton`, `get_neutrinos_hyperon_decay_proton_proton` and\n`get_neutrinos_charm_decay_proton_proton`, this array makes up the proton-proton component.\n"
+ ],
+ [
+  "get_pairs_target_gas",
+  "get_pairs_target_gas(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of the e+- that photons make in the target gas: the pairs of pair production,\nthe recoil electrons of Compton scattering, and the cold e+- that photons kick back onto the grid\n(`set_process_slow_electron_compton`)\n"
+ ],
+ [
+  "get_pairs_triplet",
+  "get_pairs_triplet(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of e+- pairs from triplet pair production\n"
+ ],
+ [
+  "get_photons_bremsstrahlung",
+  "get_photons_bremsstrahlung(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of bremsstrahlung photons from e+- in the target gas\n"
+ ],
+ [
+  "get_photons_charm_compton",
+  "get_photons_charm_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of photons from charm-hadron inverse Compton\n"
+ ],
+ [
+  "get_photons_charm_syn",
+  "get_photons_charm_syn(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of photons from charm-hadron synchrotron\n"
+ ],
+ [
+  "get_photons_gas_annihilation",
+  "get_photons_gas_annihilation(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of photons from the annihilation of positrons with electrons at rest: in\nflight, the 511 keV line and the continuum of ortho-positronium (`set_process_gas_annihilation`)\n"
+ ],
+ [
+  "get_photons_gas_compton",
+  "get_photons_gas_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of the photons that Compton scattering on the electrons of the target gas\nmoved to another energy bin\n"
+ ],
+ [
+  "get_photons_kaons_compton",
+  "get_photons_kaons_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of IC photons from kaons\n"
+ ],
+ [
+  "get_photons_kaons_syn",
+  "get_photons_kaons_syn(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of photons from kaon synchrotron\n"
+ ],
+ [
+  "get_photons_neutron_decay_electrons_compton",
+  "get_photons_neutron_decay_electrons_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of inverse-Compton photons from electrons from neutron decay\n"
+ ],
+ [
+  "get_photons_neutron_decay_electrons_syn",
+  "get_photons_neutron_decay_electrons_syn(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of synchrotron photons from electrons from neutron decay\n"
+ ],
+ [
+  "get_photons_neutron_decay_electrons_syn_compton",
+  "get_photons_neutron_decay_electrons_syn_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of synchrotron and inverse-Compton photons from electrons from neutron decay\n"
+ ],
+ [
+  "get_photons_pair_annihilation",
+  "get_photons_pair_annihilation(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of photons from e+e- annihilation\n"
+ ],
+ [
+  "get_photons_pi0_decay_gamma_gamma",
+  "get_photons_pi0_decay_gamma_gamma(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of photons from the decays of the pi0 of photon-photon collisions.\nThe pi0 come from gamma gamma -> pi0 pi0 (`set_process_neutral_pion_pair_production`) and gamma\ngamma -> hadrons (`set_process_gamma_gamma_hadrons`).\n"
+ ],
+ [
+  "get_photons_slow_electron_compton",
+  "get_photons_slow_electron_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of the photons that Compton scattering moved to another energy\nbin (`set_process_slow_electron_compton`).\nThe scattering is that on slow electrons and positrons (Lorentz factors below 10) and on the cold ones.\n"
+ ],
+ [
+  "get_photons_target_gas_pairs_compton",
+  "get_photons_target_gas_pairs_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of inverse-Compton photons from the e+- that photons make in the target gas\n"
+ ],
+ [
+  "get_photons_target_gas_pairs_syn",
+  "get_photons_target_gas_pairs_syn(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of synchrotron photons from the e+- that photons make in the target gas\n"
+ ],
+ [
+  "get_photons_target_gas_pairs_syn_compton",
+  "get_photons_target_gas_pairs_syn_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of synchrotron and inverse-Compton photons from the e+- that photons make in\nthe target gas\n"
+ ],
+ [
+  "get_photons_triplet_pairs_compton",
+  "get_photons_triplet_pairs_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of inverse-Compton photons from pairs from triplet pair production\n"
+ ],
+ [
+  "get_photons_triplet_pairs_syn",
+  "get_photons_triplet_pairs_syn(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of synchrotron photons from pairs from triplet pair production\n"
+ ],
+ [
+  "get_photons_triplet_pairs_syn_compton",
+  "get_photons_triplet_pairs_syn_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of synchrotron and inverse-Compton photons from pairs from triplet pair production\n"
+ ],
+ [
+  "get_pion_minus_gamma_gamma",
+  "get_pion_minus_gamma_gamma(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of negative pions made in photon-photon collisions, gamma gamma -> pi+ pi-\nand gamma gamma -> hadrons\n"
+ ],
+ [
+  "get_pion_plus_gamma_gamma",
+  "get_pion_plus_gamma_gamma(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of positive pions made in photon-photon collisions, gamma gamma -> pi+ pi-\nand gamma gamma -> hadrons\n"
+ ],
+ [
+  "get_pions_gamma_gamma",
+  "get_pions_gamma_gamma(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of all charged pions made in photon-photon collisions, both positive\nand negative. See `set_process_pion_pair_production` and `set_process_gamma_gamma_hadrons`.\n"
+ ],
+ [
+  "get_positronium_fraction",
+  "get_positronium_fraction(self: am3.AM3) -> float\n\nGet the share of the cold positrons that annihilate through positronium at the gas temperature\n(`set_target_gas_temperature`): alpha_Ps / (alpha_Ps + <sigma v>_direct). A quarter of the positronium\ndecays into two 511 keV photons, the rest into three photons of a continuum.\n"
+ ],
+ [
+  "get_process_bottom",
+  "get_process_bottom(self: am3.AM3) -> bool\n\nCheck the current value of the switch for the bottom hadrons of pp collisions.\nSee `set_process_bottom`.\n"
+ ],
+ [
+  "get_process_bremsstrahlung",
+  "get_process_bremsstrahlung(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for the bremsstrahlung of e+- in the target gas.\nSee `set_process_bremsstrahlung`.\n"
+ ],
+ [
+  "get_process_bremsstrahlung_cooling",
+  "get_process_bremsstrahlung_cooling(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls the e+- energy loss by bremsstrahlung.\nSee `set_process_bremsstrahlung_cooling`.\n"
+ ],
+ [
+  "get_process_bremsstrahlung_emission",
+  "get_process_bremsstrahlung_emission(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls the photon emission of bremsstrahlung.\nSee `set_process_bremsstrahlung_emission`.\n"
+ ],
+ [
+  "get_process_charm",
+  "get_process_charm(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for the charm hadrons D+-, D0, anti-D0, Ds+-, Lambda_c+ and\nanti-Lambda_c-.\nSee `set_process_charm`.\n"
+ ],
+ [
+  "get_process_charm_compton",
+  "get_process_charm_compton(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for charm-hadron inverse Compton.\nSee `set_process_charm_compton`.\n"
+ ],
+ [
+  "get_process_charm_compton_cooling",
+  "get_process_charm_compton_cooling(self: am3.AM3) -> bool\n\nCheck the current value of the switch for charm-hadron inverse-Compton cooling.\nSee `set_process_charm_compton_cooling`.\n"
+ ],
+ [
+  "get_process_charm_compton_emission",
+  "get_process_charm_compton_emission(self: am3.AM3) -> bool\n\nCheck the current value of the switch for charm-hadron inverse-Compton emission.\nSee `set_process_charm_compton_emission`.\n"
+ ],
+ [
+  "get_process_charm_decay",
+  "get_process_charm_decay(self: am3.AM3) -> bool\n\nCheck the current value of the switch for charm decay.\nSee `set_process_charm_decay`.\n"
+ ],
+ [
+  "get_process_charm_pp_fractions",
+  "get_process_charm_pp_fractions(self: am3.AM3) -> bool\n\nCheck the current value of the switch for the charm fractions measured in pp collisions.\nSee `set_process_charm_pp_fractions`.\n"
+ ],
+ [
+  "get_process_charm_syn",
+  "get_process_charm_syn(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for charm-hadron synchrotron.\nSee `set_process_charm_syn`.\n"
+ ],
+ [
+  "get_process_charm_syn_cooling",
+  "get_process_charm_syn_cooling(self: am3.AM3) -> bool\n\nCheck the current value of the switch for charm-hadron synchrotron cooling.\nSee `set_process_charm_syn_cooling`.\n"
+ ],
+ [
+  "get_process_charm_syn_emission",
+  "get_process_charm_syn_emission(self: am3.AM3) -> bool\n\nCheck the current value of the switch for charm-hadron synchrotron emission.\nSee `set_process_charm_syn_emission`.\n"
+ ],
+ [
+  "get_process_coulomb_losses",
+  "get_process_coulomb_losses(self: am3.AM3) -> bool\n\nCheck the current value of the switch for the Coulomb losses of e+- and protons in the target gas.\nSee `set_process_coulomb_losses`.\n"
+ ],
+ [
+  "get_process_double_pair_production",
+  "get_process_double_pair_production(self: am3.AM3) -> bool\n\nCheck the current value of the switch for double pair production in photon-photon collisions,\ngamma gamma -> e+ e- e+ e-.\nSee `set_process_double_pair_production`.\n"
+ ],
+ [
+  "get_process_eta",
+  "get_process_eta(self: am3.AM3) -> bool\n\nCheck the current value of the switch for the eta mesons of photo-hadronic interactions and pp collisions.\nSee `set_process_eta`.\n"
+ ],
+ [
+  "get_process_gamma_gamma_hadrons",
+  "get_process_gamma_gamma_hadrons(self: am3.AM3) -> bool\n\nCheck the current value of the switch for photon-photon collisions into hadrons.\nSee `set_process_gamma_gamma_hadrons`.\n"
+ ],
+ [
+  "get_process_gas_annihilation",
+  "get_process_gas_annihilation(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for the annihilation of positrons with electrons at rest.\nSee `set_process_gas_annihilation`.\n"
+ ],
+ [
+  "get_process_gas_annihilation_emission",
+  "get_process_gas_annihilation_emission(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls the photons of the annihilation of positrons with\nelectrons at rest. See `set_process_gas_annihilation_emission`.\n"
+ ],
+ [
+  "get_process_gas_compton",
+  "get_process_gas_compton(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for the Compton scattering of photons in the target gas.\nSee `set_process_gas_compton`.\n"
+ ],
+ [
+  "get_process_gas_compton_emission",
+  "get_process_gas_compton_emission(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls the recoil electrons of Compton scattering in the target gas.\nSee `set_process_gas_compton_emission`.\n"
+ ],
+ [
+  "get_process_gas_pair_production",
+  "get_process_gas_pair_production(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for the pair production of photons in the target gas.\nSee `set_process_gas_pair_production`.\n"
+ ],
+ [
+  "get_process_gas_pair_production_emission",
+  "get_process_gas_pair_production_emission(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls the pair emission of pair production in the target gas.\nSee `set_process_gas_pair_production_emission`.\n"
+ ],
+ [
+  "get_process_hyperons",
+  "get_process_hyperons(self: am3.AM3) -> bool\n\nCheck the current value of the switch for the hyperons Lambda, Sigma+-, Sigma0, Xi0 and Xi- of pp collisions.\nSee `set_process_hyperons`.\n"
+ ],
+ [
+  "get_process_kaon_compton",
+  "get_process_kaon_compton(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for kaon inverse Compton.\nSee `set_process_kaon_compton`.\n"
+ ],
+ [
+  "get_process_kaon_compton_cooling",
+  "get_process_kaon_compton_cooling(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls kaon inverse Compton cooling.\nSee `set_process_kaon_compton_cooling`.\nNote also the value of the master switch `get_process_kaon_compton()`, which controls both emission and cooling.\n"
+ ],
+ [
+  "get_process_kaon_compton_emission",
+  "get_process_kaon_compton_emission(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls kaon inverse Compton emission.\nSee `set_process_kaon_compton_emission`.\nNote also the value of the master switch `get_process_kaon_compton()`, which controls both emission and cooling.\n"
+ ],
+ [
+  "get_process_kaon_decay",
+  "get_process_kaon_decay(self: am3.AM3) -> bool\n\nCheck the current value of the switch for kaon decay.\nSee `set_process_kaon_decay`.\n"
+ ],
+ [
+  "get_process_kaon_syn",
+  "get_process_kaon_syn(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for kaon synchrotron.\nSee `set_process_kaon_syn`.\n"
+ ],
+ [
+  "get_process_kaon_syn_cooling",
+  "get_process_kaon_syn_cooling(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls kaon synchrotron cooling.\nSee `set_process_kaon_syn_cooling`.\nNote also the value of the master switch `get_process_kaon_syn()`, which controls both emission and cooling.\n"
+ ],
+ [
+  "get_process_kaon_syn_emission",
+  "get_process_kaon_syn_emission(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls kaon synchrotron emission.\nSee `set_process_kaon_syn_emission`.\nNote also the value of the master switch `get_process_kaon_syn()`, which controls both emission and cooling.\n"
+ ],
+ [
+  "get_process_kaons",
+  "get_process_kaons(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for the kaons K+-, K0_S and K0_L.\nSee `set_process_kaons`.\n"
+ ],
+ [
+  "get_process_magnetic_pair_production",
+  "get_process_magnetic_pair_production(self: am3.AM3) -> bool\n\nCheck the current value of the switch for the pair production of single photons in the magnetic field.\nSee `set_process_magnetic_pair_production`.\n"
+ ],
+ [
+  "get_process_muon_pair_production",
+  "get_process_muon_pair_production(self: am3.AM3) -> bool\n\nCheck the current value of the switch for muon pair production in photon-photon collisions,\ngamma gamma -> mu+ mu-.\nSee `set_process_muon_pair_production`.\n"
+ ],
+ [
+  "get_process_neutral_pion_pair_production",
+  "get_process_neutral_pion_pair_production(self: am3.AM3) -> bool\n\nCheck the current value of the switch for neutral pion pair production in photon-photon collisions,\ngamma gamma -> pi0 pi0.\nSee `set_process_neutral_pion_pair_production`.\n"
+ ],
+ [
+  "get_process_neutron_decay",
+  "get_process_neutron_decay(self: am3.AM3) -> bool\n\nCheck the current value of the switch for neutron decay, n -> p e- anti-nu_e.\nSee `set_process_neutron_decay`.\n"
+ ],
+ [
+  "get_process_pair_annihilation",
+  "get_process_pair_annihilation(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for e+e- annihilation.\nSee `set_process_pair_annihilation`.\n"
+ ],
+ [
+  "get_process_pair_annihilation_cooling",
+  "get_process_pair_annihilation_cooling(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls the e+/- loss by e+e- annihilation.\nSee `set_process_pair_annihilation_cooling`.\n"
+ ],
+ [
+  "get_process_pair_annihilation_emission",
+  "get_process_pair_annihilation_emission(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls the photon emission of e+e- annihilation.\nSee `set_process_pair_annihilation_emission`.\n"
+ ],
+ [
+  "get_process_pion_dalitz_decay",
+  "get_process_pion_dalitz_decay(self: am3.AM3) -> bool\n\nCheck the current value of the switch for the Dalitz decay of the pi0, pi0 -> e+ e- gamma.\nSee `set_process_pion_dalitz_decay`.\n"
+ ],
+ [
+  "get_process_pion_pair_production",
+  "get_process_pion_pair_production(self: am3.AM3) -> bool\n\nCheck the current value of the switch for pion pair production in photon-photon collisions,\ngamma gamma -> pi+ pi-.\nSee `set_process_pion_pair_production`.\n"
+ ],
+ [
+  "get_process_pp_low_energy",
+  "get_process_pp_low_energy(self: am3.AM3) -> bool\n\nCheck the current value of the switch for the pions of pp collisions of protons below about 11 GeV.\nSee `set_process_pp_low_energy`.\n"
+ ],
+ [
+  "get_process_pp_neutrons",
+  "get_process_pp_neutrons(self: am3.AM3) -> bool\n\nCheck the current value of the switch for the neutrons of pp collisions.\nSee `set_process_pp_neutrons`.\n"
+ ],
+ [
+  "get_process_slow_electron_compton",
+  "get_process_slow_electron_compton(self: am3.AM3) -> bool\n\nCheck the current value of the switch for the Compton scattering of photons by slow electrons and\npositrons. See `set_process_slow_electron_compton`.\n"
+ ],
+ [
+  "get_process_triplet_pair_production",
+  "get_process_triplet_pair_production(self: am3.AM3) -> bool\n\nCheck the current value of the master switch for triplet pair production, e+- gamma -> e+- e+ e-.\nSee `set_process_triplet_pair_production`.\n"
+ ],
+ [
+  "get_process_triplet_pair_production_cooling",
+  "get_process_triplet_pair_production_cooling(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls the e+- energy loss by triplet pair production.\nSee `set_process_triplet_pair_production_cooling`.\n"
+ ],
+ [
+  "get_process_triplet_pair_production_emission",
+  "get_process_triplet_pair_production_emission(self: am3.AM3) -> bool\n\nCheck the current value of the switch that controls the pair emission of triplet pair production.\nSee `set_process_triplet_pair_production_emission`.\n"
+ ],
+ [
+  "get_t_charm_compton",
+  "get_t_charm_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of the inverse-Compton cooling of D+ and D- [s]\n"
+ ],
+ [
+  "get_t_charm_escape",
+  "get_t_charm_escape(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of the escape of the charged charm hadrons [s]\nThe charged charm hadrons escape as charged pions do (see `set_escape_fraction_pions`).\n"
+ ],
+ [
+  "get_t_charm_extra_cooling",
+  "get_t_charm_extra_cooling(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of charm-hadron extra cooling term [s]\n"
+ ],
+ [
+  "get_t_charm_neutral_escape",
+  "get_t_charm_neutral_escape(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of D0 and anti-D0 escape [s]\nThese mesons escape as neutrons do (see `set_escape_fraction_neutrons`).\n"
+ ],
+ [
+  "get_t_charm_syn",
+  "get_t_charm_syn(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of the synchrotron cooling of D+ and D- [s]\nFor the other charged charm hadrons, the timescale scales as the fourth power of the mass at a given energy.\n"
+ ],
+ [
+  "get_t_D_plus_decay",
+  "get_t_D_plus_decay(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of D+ and D- decay [s]\nThe timescale is infinite (1e200 s) while the decay does not act: switched off, with the hadronic\nprocesses off, or switched on after an init_kernels() that built no decay tables.\n"
+ ],
+ [
+  "get_t_D_zero_decay",
+  "get_t_D_zero_decay(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of D0 and anti-D0 decay [s]\nThe timescale is infinite (1e200 s) while the decay does not act: switched off, with the hadronic\nprocesses off, or switched on after an init_kernels() that built no decay tables.\n"
+ ],
+ [
+  "get_t_Ds_decay",
+  "get_t_Ds_decay(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of Ds+ and Ds- decay [s]\nThe timescale is infinite (1e200 s) while the decay does not act: switched off, with the hadronic\nprocesses off, or switched on after an init_kernels() that built no decay tables.\n"
+ ],
+ [
+  "get_t_electron_annihilation",
+  "get_t_electron_annihilation(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of electron loss by annihilation with positrons [s]\n"
+ ],
+ [
+  "get_t_kaon_0L_decay",
+  "get_t_kaon_0L_decay(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of K0_L decay [s]\nThe timescale is infinite (1e200 s) while the decay does not act: switched off, with the hadronic\nprocesses off, or switched on after an init_kernels() that built no decay tables.\n"
+ ],
+ [
+  "get_t_kaon_0S_decay",
+  "get_t_kaon_0S_decay(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of K0_S decay [s]\nThe timescale is infinite (1e200 s) while the decay does not act: switched off, with the hadronic\nprocesses off, or switched on after an init_kernels() that built no decay tables.\n"
+ ],
+ [
+  "get_t_kaon_compton",
+  "get_t_kaon_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of charged kaon inverse Compton cooling [s]\n"
+ ],
+ [
+  "get_t_kaon_decay",
+  "get_t_kaon_decay(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of charged kaon decay [s]\nThe timescale is infinite (1e200 s) while the decay does not act: switched off, with the hadronic\nprocesses off, or switched on after an init_kernels() that built no decay tables.\n"
+ ],
+ [
+  "get_t_kaon_escape",
+  "get_t_kaon_escape(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of charged kaon escape [s]\nCharged kaons escape as charged pions do (see `set_escape_fraction_pions`).\n"
+ ],
+ [
+  "get_t_kaon_extra_cooling",
+  "get_t_kaon_extra_cooling(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of kaon extra cooling term [s]\n"
+ ],
+ [
+  "get_t_kaon_neutral_escape",
+  "get_t_kaon_neutral_escape(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of K0_S and K0_L escape [s]\nThese kaons escape as neutrons do (see `set_escape_fraction_neutrons`).\n"
+ ],
+ [
+  "get_t_kaon_syn",
+  "get_t_kaon_syn(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of charged kaon synchrotron cooling [s]\n"
+ ],
+ [
+  "get_t_Lambda_c_decay",
+  "get_t_Lambda_c_decay(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of Lambda_c+ and anti-Lambda_c- decay [s]\nThe timescale is infinite (1e200 s) while the decay does not act: switched off, with the hadronic\nprocesses off, or switched on after an init_kernels() that built no decay tables.\n"
+ ],
+ [
+  "get_t_neutron_decay",
+  "get_t_neutron_decay(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of neutron decay [s]\nThe timescale is infinite (1e200 s) while the decay does not act: switched off, with the hadronic\nprocesses off, or switched on after an init_kernels() that built no decay tables.\n"
+ ],
+ [
+  "get_t_neutron_proton_proton",
+  "get_t_neutron_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of neutron energy loss in collisions with the protons of the target gas [s]\nThe neutrons lose energy as fast as the protons (`get_t_proton_proton_proton`).\nThe timescale is infinite (1e200 s) where these collisions did not act in the last step: with\n`set_process_pp_neutrons` or the cooling by pp collisions off. The getter reports the last step, so a switch\nshows from the next step.\n"
+ ],
+ [
+  "get_t_pair_bremsstrahlung",
+  "get_t_pair_bremsstrahlung(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of e+- energy loss by bremsstrahlung in the target gas [s]\n"
+ ],
+ [
+  "get_t_pair_coulomb",
+  "get_t_pair_coulomb(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of e+- energy loss by Coulomb collisions with the electrons of the target gas [s]\n"
+ ],
+ [
+  "get_t_pair_triplet",
+  "get_t_pair_triplet(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of e+- energy loss by triplet pair production [s]\n"
+ ],
+ [
+  "get_t_photon_double_pair",
+  "get_t_photon_double_pair(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of photon absorption by double pair production, gamma gamma -> e+ e- e+ e- [s]\n"
+ ],
+ [
+  "get_t_photon_gamma_gamma_hadrons",
+  "get_t_photon_gamma_gamma_hadrons(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of photon absorption by photon-photon collisions into hadrons [s]\n"
+ ],
+ [
+  "get_t_photon_gas_compton",
+  "get_t_photon_gas_compton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of the Compton scattering of photons on the electrons of the target gas [s]:\none over the scattering rate n_e sigma_KN c\n"
+ ],
+ [
+  "get_t_photon_gas_pair_production",
+  "get_t_photon_gas_pair_production(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of photon absorption by pair production on the protons and electrons of the target gas [s]\n"
+ ],
+ [
+  "get_t_photon_magnetic_pair",
+  "get_t_photon_magnetic_pair(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of photon absorption by pair production in the magnetic field [s]\n"
+ ],
+ [
+  "get_t_photon_muon_pair",
+  "get_t_photon_muon_pair(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of photon absorption by muon pair production, gamma gamma -> mu+ mu- [s]\n"
+ ],
+ [
+  "get_t_photon_neutral_pion_pair",
+  "get_t_photon_neutral_pion_pair(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of photon absorption by neutral pion pair production, gamma gamma -> pi0 pi0 [s]\n"
+ ],
+ [
+  "get_t_photon_pion_pair",
+  "get_t_photon_pion_pair(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of photon absorption by pion pair production, gamma gamma -> pi+ pi- [s]\n"
+ ],
+ [
+  "get_t_photon_triplet",
+  "get_t_photon_triplet(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of photon absorption by triplet pair production [s]\n"
+ ],
+ [
+  "get_t_positron_annihilation",
+  "get_t_positron_annihilation(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of positron loss by annihilation with electrons [s]\n"
+ ],
+ [
+  "get_t_proton_coulomb",
+  "get_t_proton_coulomb(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of proton energy loss by Coulomb collisions with the electrons of the target gas [s]\n"
+ ],
+ [
+  "get_t_proton_pp_neutrons",
+  "get_t_proton_pp_neutrons(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet timescale array of the pp collisions that turn a proton into a neutron [s]\nThe neutrons turn into protons on the same timescale. See `set_process_pp_neutrons`.\n"
+ ],
+ [
+  "get_target_electron_density",
+  "get_target_electron_density(self: am3.AM3) -> float\n\nGet current density of the electrons of the target gas [cm-3]. See `set_target_electron_density`.\n"
+ ],
+ [
+  "get_target_gas_temperature",
+  "get_target_gas_temperature(self: am3.AM3) -> float\n\nGet current temperature of the target gas [K]. See `set_target_gas_temperature`.\n"
  ],
  [
   "get_tau_anti_neutrinos",
-  "get_tau_anti_neutrinos(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau anti-neutrinos: the sum of `get_tau_anti_neutrinos_charm_decay_photopion` and\n`get_tau_anti_neutrinos_charm_decay_proton_proton`, their only sources (am3_mojo addition).\nSee `get_tau_neutrinos`.\n"
- ],
- [
-  "get_tau_neutrinos_charm_decay_photopion",
-  "get_tau_neutrinos_charm_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau neutrinos from the decays of the charm hadrons made in photopion interactions (am3_mojo addition).\nThe tau neutrinos come from D(s) -> tau nu and from the tau decays. AM3 has no tau neutrinos, but `get_neutrinos`,\n`get_neutrinos_photopion` and `get_neutrinos_charm_decay_photopion` include them.\n"
+  "get_tau_anti_neutrinos(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau anti-neutrinos: the sum of `get_tau_anti_neutrinos_charm_decay_photopion` and\n`get_tau_anti_neutrinos_charm_decay_proton_proton`, their only sources.\nSee `get_tau_neutrinos`.\n"
  ],
  [
   "get_tau_anti_neutrinos_charm_decay_photopion",
-  "get_tau_anti_neutrinos_charm_decay_photopion(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau anti-neutrinos from the decays of the charm hadrons made in photopion interactions (am3_mojo addition).\nSee `get_tau_neutrinos_charm_decay_photopion`.\n"
- ],
- [
-  "get_tau_neutrinos_charm_decay_proton_proton",
-  "get_tau_neutrinos_charm_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau neutrinos from the decays of the charm hadrons made in proton-proton collisions (am3_mojo addition).\nThe tau neutrinos come from D(s) -> tau nu and from the tau decays. AM3 has no tau neutrinos, but `get_neutrinos`,\n`get_neutrinos_proton_proton` and `get_neutrinos_charm_decay_proton_proton` include them.\n"
+  "get_tau_anti_neutrinos_charm_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau anti-neutrinos from the decays of the charm hadrons made in photopion interactions.\nSee `get_tau_neutrinos_charm_decay_photopion`.\n"
  ],
  [
   "get_tau_anti_neutrinos_charm_decay_proton_proton",
-  "get_tau_anti_neutrinos_charm_decay_proton_proton(self: am3.AM3) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau anti-neutrinos from the decays of the charm hadrons made in proton-proton collisions (am3_mojo addition).\nSee `get_tau_neutrinos_charm_decay_proton_proton`.\n"
+  "get_tau_anti_neutrinos_charm_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau anti-neutrinos from the decays of the charm hadrons made in proton-proton collisions.\nSee `get_tau_neutrinos_charm_decay_proton_proton`.\n"
+ ],
+ [
+  "get_tau_anti_neutrinos_eta_decay_photopion",
+  "get_tau_anti_neutrinos_eta_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau anti-neutrinos from the decays of\nthe eta mesons made in photopion interactions.\nThe array holds the decays of the pions that these eta mesons decay into, and of their muons.\nThe source makes no tau anti-neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau anti-neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_eta_decay_photopion`.\n"
+ ],
+ [
+  "get_tau_anti_neutrinos_eta_decay_proton_proton",
+  "get_tau_anti_neutrinos_eta_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau anti-neutrinos from the decays of\nthe eta mesons made in proton-proton collisions.\nThe array holds the decays of the pions that these eta mesons decay into, and of their muons.\nThe source makes no tau anti-neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau anti-neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_eta_decay_proton_proton`.\n"
+ ],
+ [
+  "get_tau_anti_neutrinos_gamma_gamma",
+  "get_tau_anti_neutrinos_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau anti-neutrinos of the photon-photon origin: the decays\nof its muons and pions. See `set_process_muon_pair_production` and\n`set_process_pion_pair_production`.\nThe source makes no tau anti-neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau anti-neutrinos that the other flavors oscillate into.\n"
+ ],
+ [
+  "get_tau_anti_neutrinos_hyperon_decay_proton_proton",
+  "get_tau_anti_neutrinos_hyperon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau anti-neutrinos from the decays of\nthe hyperons made in proton-proton collisions.\nThe array holds the decays of the pions that these hyperons decay into, and of their muons.\nThe source makes no tau anti-neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau anti-neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_hyperon_decay_proton_proton`.\n"
+ ],
+ [
+  "get_tau_anti_neutrinos_kaon_decay_photopion",
+  "get_tau_anti_neutrinos_kaon_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau anti-neutrinos from the decays of the kaons made in photopion interactions.\nThe array also includes the decays of the pions and muons that these kaons decay into.\nThe source makes no tau anti-neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau anti-neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_kaon_decay_photopion`.\n"
+ ],
+ [
+  "get_tau_anti_neutrinos_kaon_decay_proton_proton",
+  "get_tau_anti_neutrinos_kaon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau anti-neutrinos from the decays of the kaons made in proton-proton collisions.\nThe array also includes the decays of the pions and muons that these kaons decay into.\nThe source makes no tau anti-neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau anti-neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_kaon_decay_proton_proton`.\n"
+ ],
+ [
+  "get_tau_anti_neutrinos_muon_decay_gamma_gamma",
+  "get_tau_anti_neutrinos_muon_decay_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau anti-neutrinos from the decays of\nthe muons made in photon-photon collisions.\nThe source makes no tau anti-neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau anti-neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_muon_decay_gamma_gamma`.\n"
+ ],
+ [
+  "get_tau_anti_neutrinos_muon_decay_photopion",
+  "get_tau_anti_neutrinos_muon_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau anti-neutrinos from the decays of\nthe muons of the pions made in photopion interactions.\nThe source makes no tau anti-neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau anti-neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_muon_decay_photopion`.\n"
+ ],
+ [
+  "get_tau_anti_neutrinos_muon_decay_proton_proton",
+  "get_tau_anti_neutrinos_muon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau anti-neutrinos from the decays of\nthe muons of the pions made in proton-proton collisions.\nThe source makes no tau anti-neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau anti-neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_muon_decay_proton_proton`.\n"
+ ],
+ [
+  "get_tau_anti_neutrinos_neutron_decay",
+  "get_tau_anti_neutrinos_neutron_decay(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau anti-neutrinos from neutron decay\nThe source makes no tau anti-neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau anti-neutrinos that the other flavors oscillate into.\n"
+ ],
+ [
+  "get_tau_anti_neutrinos_photopion",
+  "get_tau_anti_neutrinos_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of photopion produced tau anti-neutrinos: those of the charm decays\n(`get_tau_anti_neutrinos_charm_decay_photopion`), which `get_neutrinos_photopion` includes.\nAfter steps with `set_process_parse_sed(False)`, the array leaves them out, as that getter does.\n"
+ ],
+ [
+  "get_tau_anti_neutrinos_pion_decay_gamma_gamma",
+  "get_tau_anti_neutrinos_pion_decay_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau anti-neutrinos from the decays of\nthe pions made in photon-photon collisions.\nThe source makes no tau anti-neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau anti-neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_pion_decay_gamma_gamma`.\n"
+ ],
+ [
+  "get_tau_anti_neutrinos_pion_decay_photopion",
+  "get_tau_anti_neutrinos_pion_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau anti-neutrinos from the decays of\nthe pions made in photopion interactions.\nThe source makes no tau anti-neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau anti-neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_pion_decay_photopion`.\n"
+ ],
+ [
+  "get_tau_anti_neutrinos_pion_decay_proton_proton",
+  "get_tau_anti_neutrinos_pion_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau anti-neutrinos from the decays of\nthe pions made in proton-proton collisions.\nThe source makes no tau anti-neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau anti-neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_pion_decay_proton_proton`.\n"
+ ],
+ [
+  "get_tau_anti_neutrinos_proton_proton",
+  "get_tau_anti_neutrinos_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of proton-proton produced tau anti-neutrinos: those of the charm decays\n(`get_tau_anti_neutrinos_charm_decay_proton_proton`), which `get_neutrinos_proton_proton` includes.\nAfter steps with `set_process_parse_sed(False)`, the array leaves them out, as that getter does.\n"
+ ],
+ [
+  "get_tau_neutrinos",
+  "get_tau_neutrinos(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau neutrinos: the sum of `get_tau_neutrinos_charm_decay_photopion` and\n`get_tau_neutrinos_charm_decay_proton_proton`, their only sources. `get_neutrinos`, `get_neutrinos_photopion`,\n`get_neutrinos_proton_proton` and the two `get_neutrinos_charm_decay_` getters include them. The last four\nleave them out after steps with parse_sed off. Once parse_sed is on again, they include the tau neutrinos of\nthe whole run.\nOnly tau neutrinos: it does not include the tau anti-neutrinos (`get_tau_anti_neutrinos`).\n"
+ ],
+ [
+  "get_tau_neutrinos_charm_decay_photopion",
+  "get_tau_neutrinos_charm_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau neutrinos from the decays of the charm hadrons made in photopion\ninteractions. The tau neutrinos come from D(s) -> tau nu and from the tau decays. `get_neutrinos`,\n`get_neutrinos_photopion` and `get_neutrinos_charm_decay_photopion` include them. The last two leave them out\nafter steps with parse_sed off. Once parse_sed is on again, they include the tau neutrinos of the whole run.\n"
+ ],
+ [
+  "get_tau_neutrinos_charm_decay_proton_proton",
+  "get_tau_neutrinos_charm_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau neutrinos from the decays of the charm hadrons made in proton-proton\ncollisions. The tau neutrinos come from D(s) -> tau nu and from the tau decays. `get_neutrinos`,\n`get_neutrinos_proton_proton` and `get_neutrinos_charm_decay_proton_proton` include them. The last two leave\nthem out after steps with parse_sed off. Once parse_sed is on again, they include the tau neutrinos of the\nwhole run.\n"
+ ],
+ [
+  "get_tau_neutrinos_eta_decay_photopion",
+  "get_tau_neutrinos_eta_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau neutrinos from the decays of\nthe eta mesons made in photopion interactions.\nThe array holds the decays of the pions that these eta mesons decay into, and of their muons.\nThe source makes no tau neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_eta_decay_photopion`.\n"
+ ],
+ [
+  "get_tau_neutrinos_eta_decay_proton_proton",
+  "get_tau_neutrinos_eta_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau neutrinos from the decays of\nthe eta mesons made in proton-proton collisions.\nThe array holds the decays of the pions that these eta mesons decay into, and of their muons.\nThe source makes no tau neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_eta_decay_proton_proton`.\n"
+ ],
+ [
+  "get_tau_neutrinos_gamma_gamma",
+  "get_tau_neutrinos_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau neutrinos of the photon-photon origin: the decays\nof its muons and pions. See `set_process_muon_pair_production` and\n`set_process_pion_pair_production`.\nThe source makes no tau neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau neutrinos that the other flavors oscillate into.\n"
+ ],
+ [
+  "get_tau_neutrinos_hyperon_decay_proton_proton",
+  "get_tau_neutrinos_hyperon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau neutrinos from the decays of\nthe hyperons made in proton-proton collisions.\nThe array holds the decays of the pions that these hyperons decay into, and of their muons.\nThe source makes no tau neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_hyperon_decay_proton_proton`.\n"
+ ],
+ [
+  "get_tau_neutrinos_kaon_decay_photopion",
+  "get_tau_neutrinos_kaon_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau neutrinos from the decays of the kaons made in photopion interactions.\nThe array also includes the decays of the pions and muons that these kaons decay into.\nThe source makes no tau neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_kaon_decay_photopion`.\n"
+ ],
+ [
+  "get_tau_neutrinos_kaon_decay_proton_proton",
+  "get_tau_neutrinos_kaon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau neutrinos from the decays of the kaons made in proton-proton collisions.\nThe array also includes the decays of the pions and muons that these kaons decay into.\nThe source makes no tau neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_kaon_decay_proton_proton`.\n"
+ ],
+ [
+  "get_tau_neutrinos_muon_decay_gamma_gamma",
+  "get_tau_neutrinos_muon_decay_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau neutrinos from the decays of\nthe muons made in photon-photon collisions.\nThe source makes no tau neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_muon_decay_gamma_gamma`.\n"
+ ],
+ [
+  "get_tau_neutrinos_muon_decay_photopion",
+  "get_tau_neutrinos_muon_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau neutrinos from the decays of\nthe muons of the pions made in photopion interactions.\nThe source makes no tau neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_muon_decay_photopion`.\n"
+ ],
+ [
+  "get_tau_neutrinos_muon_decay_proton_proton",
+  "get_tau_neutrinos_muon_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau neutrinos from the decays of\nthe muons of the pions made in proton-proton collisions.\nThe source makes no tau neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_muon_decay_proton_proton`.\n"
+ ],
+ [
+  "get_tau_neutrinos_photopion",
+  "get_tau_neutrinos_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of photopion produced tau neutrinos: those of the charm decays\n(`get_tau_neutrinos_charm_decay_photopion`), which `get_neutrinos_photopion` includes.\nAfter steps with `set_process_parse_sed(False)`, the array leaves them out, as that getter does.\n"
+ ],
+ [
+  "get_tau_neutrinos_pion_decay_gamma_gamma",
+  "get_tau_neutrinos_pion_decay_gamma_gamma(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau neutrinos from the decays of\nthe pions made in photon-photon collisions.\nThe source makes no tau neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_pion_decay_gamma_gamma`.\n"
+ ],
+ [
+  "get_tau_neutrinos_pion_decay_photopion",
+  "get_tau_neutrinos_pion_decay_photopion(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau neutrinos from the decays of\nthe pions made in photopion interactions.\nThe source makes no tau neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_pion_decay_photopion`.\n"
+ ],
+ [
+  "get_tau_neutrinos_pion_decay_proton_proton",
+  "get_tau_neutrinos_pion_decay_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of tau neutrinos from the decays of\nthe pions made in proton-proton collisions.\nThe source makes no tau neutrinos here: without `oscillated=True`, the array is zero. With it,\nthe array holds the tau neutrinos that the other flavors oscillate into.\nSee `get_neutrinos_pion_decay_proton_proton`.\n"
+ ],
+ [
+  "get_tau_neutrinos_proton_proton",
+  "get_tau_neutrinos_proton_proton(self: am3.AM3, *, oscillated: bool = False) -> numpy.typing.NDArray[numpy.float64]\n\nGet array with EdN_dEdV [1/cm³] of proton-proton produced tau neutrinos: those of the charm decays\n(`get_tau_neutrinos_charm_decay_proton_proton`), which `get_neutrinos_proton_proton` includes.\nAfter steps with `set_process_parse_sed(False)`, the array leaves them out, as that getter does.\n"
+ ],
+ [
+  "set_neutrino_mass_ordering_inverted",
+  "set_neutrino_mass_ordering_inverted(self: am3.AM3, arg0: bool) -> None\n\nChoose the neutrino mass ordering of the oscillated flavors (`get_neutrino_oscillation_probabilities`, and\nthe neutrino getters with `oscillated=True`). Of the mixing parameters of PDG 2026, only sin^2 theta_23\ndepends on the ordering: 0.533 (normal), 0.523 (inverted). It changes no step of the simulation.\nSet to False (normal ordering) / True (inverted ordering). Default: False.\n"
+ ],
+ [
+  "set_process_bottom",
+  "set_process_bottom(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the bottom hadrons of pp collisions (B+-, B0, B0_s and Lambda_b0, with their antiparticles).\nThey decay at once, where the collisions make them. Their charm hadrons join the charm hadrons of pp\ncollisions. Their other products join those of the pp charm decays (`get_neutrinos_charm_decay_proton_proton`\nand the other components of that chain). The neutrinos of all three flavors are among them.\nSet to False (no bottom hadrons) / True. Default: True.\nThe pp collisions make the bottom hadrons only while they make charm hadrons and these decay\n(`set_process_charm`, `set_process_charm_decay`, `set_process_pp`). The photo-hadronic interactions make\nnone. With `set_process_charm_decay` False, the protons still lose the energy of the bottom hadrons, but the\ncollisions make none: this energy is lost.\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive. Switched off\nduring a run, it takes effect at the next step.\n"
+ ],
+ [
+  "set_process_bremsstrahlung",
+  "set_process_bremsstrahlung(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for the bremsstrahlung of electrons and positrons in the target gas: fully ionized hydrogen\nof `set_pp_target_proton_density` protons and `set_target_electron_density` electrons per cm³. The two\ndensities are separate inputs. The cross section is Blumenthal & Gould's (1970) eq. 3.1 for an unshielded\ncharge, extreme relativistic, on the protons and, equally, the electrons: the rate follows the sum of the\ntwo densities. The e+- lose the energy of the photons as a continuous loss, which matches their eq. 3.53\nwhere the two densities are equal. The photons are the component `get_photons_bremsstrahlung`. The\nprocess acts only where the sum of the two densities is above 0.\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (no bremsstrahlung) / True (photon emission and e+/- loss, each with its own switch). Default: True.\n"
+ ],
+ [
+  "set_process_bremsstrahlung_cooling",
+  "set_process_bremsstrahlung_cooling(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the energy loss of electrons and positrons by bremsstrahlung: the energy of the photons,\nas a continuous loss.\nSet to False / True. Default: True.\nThe master switch `set_process_bremsstrahlung` must be True for the loss to be on.\n"
+ ],
+ [
+  "set_process_bremsstrahlung_emission",
+  "set_process_bremsstrahlung_emission(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the photons from bremsstrahlung.\nSet to False / True. Default: True.\nThe master switch `set_process_bremsstrahlung` must be True for emission to be on.\n"
+ ],
+ [
+  "set_process_charm",
+  "set_process_charm(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for charm hadrons: D+-, D0, anti-D0, Ds+-, Lambda_c+ and anti-Lambda_c- from photo-hadronic\ninteractions of protons and neutrons and from pp collisions. Their escape, cooling and decay come with them.\nThe cooling of the charged ones is synchrotron and inverse Compton. Their decay products come with them too:\nkaons, pions, muons, e+-, nucleons, photons, neutrinos and tau neutrinos. The process needs the photo-pion or\nthe pp process with its emission. With charm on, the energy of the charm hadrons reduces the pion yields of\nthe photo-hadronic multi-pion types. In pp collisions, the protons also lose this energy.\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive. Switched off\nduring a run, it stops their production. The charm hadrons that are left still escape, cool and decay\n(`set_process_escape`, `set_process_charm_syn`, `set_process_charm_compton`, `set_process_charm_decay`). Their\ndecays still make these products.\nSet to False (no charm hadrons are made) / True. Default: True.\n"
+ ],
+ [
+  "set_process_charm_compton",
+  "set_process_charm_compton(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for the inverse-Compton radiation of the charged charm hadrons.\nSet to False (turn off charm-hadron inverse-Compton emission and cooling) / True (turn both on, but each can be switched off separately). Default: True.\n"
+ ],
+ [
+  "set_process_charm_compton_cooling",
+  "set_process_charm_compton_cooling(self: am3.AM3, arg0: bool) -> None\n\nSwitch for charm-hadron inverse-Compton cooling.\nThe cooling is continuous, as for pions.\nSet to False / True. Default: True.\nThe master switch `set_process_charm_compton` must be True for cooling to be on.\n"
+ ],
+ [
+  "set_process_charm_compton_emission",
+  "set_process_charm_compton_emission(self: am3.AM3, arg0: bool) -> None\n\nSwitch for charm-hadron inverse-Compton emission.\nThe emission uses the step approximation, as for pions.\nSet to False / True. Default: True.\nThe master switch `set_process_charm_compton` must be True for emission to be on.\n"
+ ],
+ [
+  "set_process_charm_decay",
+  "set_process_charm_decay(self: am3.AM3, arg0: bool) -> None\n\nSwitch for charm decay: every mode of D+-, D0, anti-D0, Ds+-, Lambda_c+ and\nanti-Lambda_c- with a branching ratio above 0.5 % (PDG 2026). Charm decay also includes every exclusive\nsemileptonic mode above 0.1 %. The short-lived products of the charm decays (tau, eta, eta', omega, phi, rho,\nK*, f0, a1, hyperons) decay at once.\nSet to False (charm hadrons do not decay) / True. Default: True.\n"
+ ],
+ [
+  "set_process_charm_pp_fractions",
+  "set_process_charm_pp_fractions(self: am3.AM3, arg0: bool) -> None\n\nOption for the charm hadrons of pp collisions: which hadrons the charm quarks become.\nFalse: the average of e+e-, ep and pp data of Lisovyi et al. (2016), as in the photo-hadronic interactions. A quark\nbecomes a D+, D0, Ds+ or Lambda_c+ with the fractions 0.242, 0.614, 0.081 and 0.063.\nTrue: the fractions that ALICE measured in pp collisions at 5.02 TeV (Acharya et al. 2022), 0.173, 0.391, 0.073 and\n0.364. The last one counts the Xi_c0 and the Xi_c+ as Lambda_c+. This makes fewer prompt neutrinos. ALICE measured at\ncentral rapidity (|y| < 0.5). At forward rapidity, where the energetic hadrons are, LHCb finds another ratio of\nLambda_c+ to D0. So this is not the default.\nDefault: False.\nA change of the switch takes effect at the next `init_kernels`.\n"
+ ],
+ [
+  "set_process_charm_syn",
+  "set_process_charm_syn(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for the synchrotron radiation of the charged charm hadrons.\nSet to False (turn off charm-hadron synchrotron emission and cooling) / True (turn both on, but each can be switched off separately). Default: True.\n"
+ ],
+ [
+  "set_process_charm_syn_cooling",
+  "set_process_charm_syn_cooling(self: am3.AM3, arg0: bool) -> None\n\nSwitch for charm-hadron synchrotron cooling.\nSet to False / True. Default: True.\nThe master switch `set_process_charm_syn` must be True for cooling to be on.\n"
+ ],
+ [
+  "set_process_charm_syn_emission",
+  "set_process_charm_syn_emission(self: am3.AM3, arg0: bool) -> None\n\nSwitch for charm-hadron synchrotron emission.\nSet to False / True. Default: True.\nThe master switch `set_process_charm_syn` must be True for emission to be on.\n"
+ ],
+ [
+  "set_process_coulomb_losses",
+  "set_process_coulomb_losses(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the Coulomb losses of electrons, positrons and protons to the electrons of the target gas\n(`set_target_electron_density`): -dE/dt = (3/2) sigma_T m_e c^3 n_e ln(Lambda) / beta. The formula is that\nof Dermer, Miller & Li (1996) and Mannheim & Schlickeiser (1994) for a cold gas. ln(Lambda) is the logarithm\nof v / omega_p over hbar / p*, with p* the momentum in the center-of-momentum frame. The process acts only\nwith an electron density above 0. It leaves out the losses to the protons of the gas, which are smaller by\nabout m_e / m_p per proton.\nYou can also switch it on after `init_kernels`: it then acts from the next step.\nSet to False (no Coulomb losses) / True. Default: True.\n"
+ ],
+ [
+  "set_process_double_pair_production",
+  "set_process_double_pair_production(self: am3.AM3, arg0: bool) -> None\n\nSwitch for double pair production in photon-photon collisions, gamma gamma -> e+ e- e+ e-. The cross section\nrises to 6.45 microbarn and stays there (Brown et al. 1973). So from about 0.7 GeV in the center-of-momentum\nframe on, this process absorbs photons more often than gamma gamma -> e+ e- does.\nEach photon makes one pair of its own energy, with the spectrum of Demidov & Kalashev (2009). The process\nabsorbs a photon with less than two electron masses without a pair. The e+- join those of gamma gamma -> e+ e-\n(the component `get_pairs_annihilation`).\nA step makes the pairs from the photons at its start, while the solver absorbs the photons over the whole\nstep. Take x as the time step over the absorption time of the photons by all processes. A step then makes up\nto x / (1 - e^-x) times the pairs of the photons that it absorbs. Keep the time step well below this\nabsorption time (for this process alone, `get_t_photon_double_pair()`).\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (no double pairs) / True. Default: True.\n"
+ ],
+ [
+  "set_process_eta",
+  "set_process_eta(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the eta mesons of photo-hadronic interactions and of pp collisions. The photo-hadronic ones come\nfrom gamma N -> eta N and, above 5 GeV in the rest frame of the nucleon, from the multi-pion channels. They\ndecay at once (their mean life is 5e-19 s): their pi+ and pi- go into the pions of their origin. The neutrinos\nof these pions and their muons also have arrays of their own: `get_neutrinos_eta_decay_photopion` and\n`get_neutrinos_eta_decay_proton_proton`. The pi0 and photons of the photo-hadronic eta go into the\nphoto-hadronic pi0-decay photons. When the pp pi0 go into the cascade\n(`set_process_pp_emission_pi0_into_cascade`), those of the pp eta go into the pp pi0-decay photons. Otherwise\nAM3's pp photons come from the spectra of Kafexhiu et al. (2014), which hold those of the eta. The protons\nlose the energy of all the products of the pp eta. The eta of the multi-pion channels take the place of some\nof their pions. Those of gamma N -> eta N take energy that the nucleons do not lose, as the two-body kaons.\nThe process needs photo-pion production or the pp process, with its emission.\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (no eta) / True. Default: True.\n"
+ ],
+ [
+  "set_process_gamma_gamma_hadrons",
+  "set_process_gamma_gamma_hadrons(self: am3.AM3, arg0: bool) -> None\n\nSwitch for photon-photon collisions into hadrons, gamma gamma -> hadrons, above 1.5 GeV in the center-of-momentum\nframe. The cross section is the fit of the Particle Data Group (2016), about 0.3 microbarn.\nThe hadrons are pi+, pi- and pi0 in equal numbers, which take the energy of both photons. Their spectrum is the one\nthat Boyarski et al. (1976) measured for photons on protons, in the direction of the photon.\nThe pions join those of gamma gamma -> pi+ pi- and gamma gamma -> pi0 pi0: the components `get_pions_gamma_gamma` and\n`get_photons_pi0_decay_gamma_gamma`, and the muons, neutrinos and e+- of the photon-photon origin.\nThe process acts only with the hadronic processes, which evolve the pions. Pions below the hadron grid (1 GeV)\nare lost.\nWith `set_process_pion_decay` False, the process still absorbs the photons, but the pi0 make no photons and no\ne+-: their third of the energy is lost.\nA step makes the pions from the photons at its start, while the solver absorbs the photons over the whole\nstep. Take x as the time step over the absorption time of the photons by all processes. A step then makes up\nto x / (1 - e^-x) times the pions of the photons that it absorbs. Keep the time step well below this\nabsorption time (for this process alone, `get_t_photon_gamma_gamma_hadrons()`).\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (no hadrons) / True. Default: True.\n"
+ ],
+ [
+  "set_process_gas_annihilation",
+  "set_process_gas_annihilation(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for the annihilation of positrons with electrons at rest. In flight, the positrons of the grid\nannihilate with the electrons of the target gas (`set_target_electron_density`) and with the cold electrons.\nThe cross section is Dirac's, and the spectrum is Svensson's (1982). The electrons of the grid annihilate\nwith the cold positrons in the same way. The electrons and positrons that cool below a Lorentz factor of\n1.16 become cold ones (`get_cold_electron_density`, `get_cold_positron_density`) instead of leaving. At the\ngas temperature (`set_target_gas_temperature`), a cold positron forms positronium or annihilates directly\n(`get_positronium_fraction`). The photons are the component `get_photons_gas_annihilation`: those in flight,\nthe 511 keV line and the continuum of ortho-positronium. The gas is fully ionized hydrogen.\nA step makes the photons of the positrons in flight on the gas from the positrons at its start. The solver\nremoves the positrons that annihilate over the whole step. Take x as the time step over their annihilation\ntime. A step then makes up to x / (1 - e^-x) times the photons of the positrons that it removes. Keep the\ntime step well below the annihilation time, which is 1.3e14 s / n_e or more. Here n_e is the electron\ndensity of the gas [cm-3]. The solver takes the annihilations of the grid's electrons and positrons with the\ncold ones at the cold densities of the step's start. The step of the cold ones then corrects them for the\ndensities at its end. Each of these annihilations takes one particle of the grid and one of the store, and\nmakes the photons of that pair. So a steady state, and its 511 keV line, do not depend on the time step. But\nwhere the cold densities fall within a step, the grid keeps the electrons and positrons that the cold ones\nno longer take. They cool or escape in the next steps. If the cold densities fall many-fold in one step, the\ngrid can keep up to all particles that went through a bin in the step. Where the cold densities rise within\na step, the cold ones take too few particles higher up, and the lower bins get the rest. Keep the time step\nbelow the time in which the cold densities change much.\nThe 511 keV line needs a photon grid that starts at or below 418 keV (`update_energy_grid`). Above 418 keV,\nthe line falls into the two lowest bins of the grid, which the solver keeps empty, and `init_kernels` warns.\nOn grids that start above 208 keV, some photons in flight fall into these two bins too. On grids that start\nabove 254 keV, some fall below the grid. These photons are lost.\nThe process needs `set_process_merge_positrons_into_electrons(False)` (the default).\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (cold electrons and positrons leave, as in AM3) / True. Default: True.\n"
+ ],
+ [
+  "set_process_gas_annihilation_emission",
+  "set_process_gas_annihilation_emission(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the photons from the annihilation of positrons with electrons at rest.\nSet to False / True. Default: True.\nThe master switch `set_process_gas_annihilation` must be True for emission to be on.\n"
+ ],
+ [
+  "set_process_gas_compton",
+  "set_process_gas_compton(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for the Compton scattering of the photons on the electrons of the target gas\n(`set_target_electron_density`), gamma e -> gamma e. The cross section is that of Klein-Nishina for\nelectrons at rest. A scattered photon keeps its number and loses the energy that the electron takes. On the\ngrid, the photons that leave their energy bin are the component `get_photons_gas_compton`. The recoil\nelectrons join the e+- as part of the component `get_pairs_target_gas` (`set_process_gas_compton_emission`).\nThe scattering changes the energies only: it does not delay the escape of the photons, which holds while the\nThomson depth of the region is below 1. The gas is cold: the process leaves out thermal Comptonization.\nThe process acts only with an electron density above 0.\nA step makes the scattered photons and the recoil electrons from the photons at its start. The solver\nremoves the photons that scatter over the whole step. Take x as the time step over the loss time of the\nphotons by all processes, the scattering included. A step then makes up to x / (1 - e^-x) times the\nproducts of the photons that it removes. Keep the time step well below this loss time (for the\nscattering alone, `get_t_photon_gas_compton()`).\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (no scattering on the gas) / True. Default: True.\n"
+ ],
+ [
+  "set_process_gas_compton_emission",
+  "set_process_gas_compton_emission(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the recoil electrons of the Compton scattering of photons in the target gas: the electrons\nthat the photons knock out of the gas, with the energy that the photons lose. Those below a Lorentz factor\nof e^0.1 = 1.105 stay in the gas, and those below e^0.2 = 1.221 stay in part.\nSet to False / True. Default: True.\nThe master switch `set_process_gas_compton` must be True for the step to inject the electrons.\n"
+ ],
+ [
+  "set_process_gas_pair_production",
+  "set_process_gas_pair_production(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for the pair production of the photons in the Coulomb field of the charges of the target gas:\nfully ionized hydrogen of `set_pp_target_proton_density` protons and `set_target_electron_density`\nelectrons per cm³. On the protons, gamma p -> p e+ e- has the Bethe-Heitler cross section of an unscreened\ncharge (Born approximation), differential in the positron energy. On the electrons, gamma e -> e e+ e- has\nthe total cross section of triplet pair production on an electron at rest. The pair takes the Bethe-Heitler\nspectrum. The process absorbs the photons, and the step injects and evolves the pairs as part of the\ncomponent `get_pairs_target_gas`. The process acts only where the sum of the two densities is above 0.\nA step makes the pairs from the photons at its start, while the solver absorbs the photons over the whole\nstep. Take x as the time step over the absorption time of the photons by all processes. A step then makes\nup to x / (1 - e^-x) times the pairs of the photons that it absorbs. Keep the time step well below this\nabsorption time (for this process alone, `get_t_photon_gas_pair_production()`).\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (no pair production on the gas) / True (photon absorption and pair emission, the\nemission with its own switch). Default: True.\n"
+ ],
+ [
+  "set_process_gas_pair_production_emission",
+  "set_process_gas_pair_production_emission(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the emission of the pairs that the photons make in the target gas.\nSet to False / True. Default: True.\nThe master switch `set_process_gas_pair_production` must be True for the emission to be on.\n"
+ ],
+ [
+  "set_process_hyperons",
+  "set_process_hyperons(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the hyperons Lambda, Sigma+-, Sigma0, Xi0 and Xi- of pp collisions. They decay at once (their mean\nlives are 0.3 ns or shorter). Their pi+ and pi- go into the pp pions. The neutrinos of these pions and their\nmuons also have an array of their own: `get_neutrinos_hyperon_decay_proton_proton`. Their pi0 go into\npi0 -> gamma gamma, whatever `set_process_pp_emission_pi0_into_cascade`. The photons of Sigma0 -> Lambda gamma\ngo into the pp pi0-decay photons. The protons lose the energy of these products. The nucleon of the decay is\nthe proton that continues, or one of the neutrons of `set_process_pp_neutrons`. The process needs the pp\nprocess with its emission.\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (no hyperons) / True. Default: True.\n"
+ ],
+ [
+  "set_process_kaon_compton",
+  "set_process_kaon_compton(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for the inverse Compton scattering of charged kaons, treated as for charged pions.\nSet to False (turn off kaon inverse Compton emission and cooling) / True (turn both on, but each can be switched off separately). Default: True.\n"
+ ],
+ [
+  "set_process_kaon_compton_cooling",
+  "set_process_kaon_compton_cooling(self: am3.AM3, arg0: bool) -> None\n\nSwitch for kaon inverse Compton cooling.\nSet to False / True. Default: True.\nThe master switch `set_process_kaon_compton` must be True for cooling to be on.\n"
+ ],
+ [
+  "set_process_kaon_compton_emission",
+  "set_process_kaon_compton_emission(self: am3.AM3, arg0: bool) -> None\n\nSwitch for kaon inverse Compton emission.\nSet to False / True. Default: True.\nThe master switch `set_process_kaon_compton` must be True for emission to be on.\n"
+ ],
+ [
+  "set_process_kaon_decay",
+  "set_process_kaon_decay(self: am3.AM3, arg0: bool) -> None\n\nSwitch for kaon decay: every non-radiative mode of K+-, K0_S and K0_L with a\nbranching ratio above 0.1 % (PDG 2026). Kaon decay also includes the smaller K0_S semileptonic and\nK0_L -> pi0 pi0 modes.\nSet to False (kaons do not decay) / True. Default: True.\n"
+ ],
+ [
+  "set_process_kaon_syn",
+  "set_process_kaon_syn(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for the synchrotron radiation of charged kaons.\nSet to False (turn off kaon synchrotron emission and cooling) / True (turn both on, but each can be switched off separately). Default: True.\n"
+ ],
+ [
+  "set_process_kaon_syn_cooling",
+  "set_process_kaon_syn_cooling(self: am3.AM3, arg0: bool) -> None\n\nSwitch for kaon synchrotron cooling.\nSet to False / True. Default: True.\nThe master switch `set_process_kaon_syn` must be True for cooling to be on.\n"
+ ],
+ [
+  "set_process_kaon_syn_emission",
+  "set_process_kaon_syn_emission(self: am3.AM3, arg0: bool) -> None\n\nSwitch for kaon synchrotron emission.\nSet to False / True. Default: True.\nThe master switch `set_process_kaon_syn` must be True for emission to be on.\n"
+ ],
+ [
+  "set_process_kaons",
+  "set_process_kaons(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for kaons: K+-, K0_S and K0_L from photo-hadronic interactions of protons and neutrons and from\npp collisions. Their escape, cooling and decay come with them. The cooling of K+- is synchrotron and inverse\nCompton. Their decay products come with them too: pions, muons, e+- and neutrinos. The process needs the\nphoto-pion or the pp process with its emission. With kaons on, the energy of the kaons reduces the pion yields\nof the photo-hadronic multi-pion types. In pp collisions, the protons also lose the kaons' energy. The kaons\nof charm decays come with the charm hadrons (set_process_charm), whatever the value of this switch.\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive. Switched off\nduring a run, it stops their production. The kaons that are left still escape, cool and decay\n(`set_process_escape`, `set_process_kaon_syn`, `set_process_kaon_compton`, `set_process_kaon_decay`). Their\ndecays still make pions, muons, e+- and neutrinos.\nSet to False (no kaons are made) / True. Default: True.\n"
+ ],
+ [
+  "set_process_magnetic_pair_production",
+  "set_process_magnetic_pair_production(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the pair production of single photons in the magnetic field, gamma -> e+ e-. It is the counterpart\nof the quantum regime of the synchrotron emission. It acts on photons whose energy times the field is above\nabout 5e18 eV G, for example 0.5 PeV at 1e4 G. The rate and the spectrum are those of a constant field far\nbelow the critical field of 4.4e13 G (Elkina et al. 2011). They are averages over the directions of\nunpolarized photons.\nThe e+- join those of gamma gamma -> e+ e- (the component `get_pairs_annihilation`).\nThe process acts only with the quantum regime of the synchrotron emission, `set_process_quantum_syn(True)`,\nwhich is off by default. Once chi exceeds about 1, the classical spectrum gives photons more energy than the\ne+- that emits them has.\nYou can also switch it on after `init_kernels`: it then acts from the next step.\nSet to False (no magnetic pairs) / True. Default: True.\n"
+ ],
+ [
+  "set_process_muon_pair_production",
+  "set_process_muon_pair_production(self: am3.AM3, arg0: bool) -> None\n\nSwitch for muon pair production in photon-photon collisions, gamma gamma -> mu+ mu-. The cross\nsection is that of Breit-Wheeler pair production for the muon mass (Landau & Lifshitz, Sec. 88).\nIn an isotropic photon field, the process absorbs the photons at the mean rate over their directions. AM3's\ngamma gamma -> e+ e- does the same (Klinger et al. 2024, App. A.3).\nThe muons take the energy of both photons, with the angular distribution of the cross section.\nThey are unpolarized. The step injects them into the muons and into the component `get_muons_gamma_gamma`.\nTheir decays feed the neutrinos and the e+-, whose part is in `get_pairs_annihilation`. The process acts\nonly with the hadronic processes, which evolve the muons. Muons below the hadron grid (1 GeV) are lost.\nA step makes the muons from the photons at its start, while the solver absorbs the photons over the whole\nstep. Take x as the time step over the absorption time of the photons by all processes. A step then makes\nup to x / (1 - e^-x) times the muons of the photons that it absorbs. Keep the time step well below this\nabsorption time (for this process alone, `get_t_photon_muon_pair()`).\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (no muon pairs) / True. Default: True.\n"
+ ],
+ [
+  "set_process_neutral_pion_pair_production",
+  "set_process_neutral_pion_pair_production(self: am3.AM3, arg0: bool) -> None\n\nSwitch for neutral pion pair production in photon-photon collisions, gamma gamma -> pi0 pi0. The cross\nsection is that of the f2(1270) resonance of PDG 2026. It takes the parameters of the model for gamma\ngamma -> pi+ pi- (`set_process_pion_pair_production`) and 1/3 of the two-pion decays of the f2.\nPhotons do not couple to point-like neutral pions, so the model has no Born term. The model fits no\nparameter: it gives about 0.7 of the cross sections that Crystal Ball and Belle measured\n(tests/literature_checks/gamma_gamma/README.md, Neutral pion pairs).\nThe process absorbs the photons at the mean rate over their directions, as for muon pairs\n(`set_process_muon_pair_production`). The two pi0 take the energy of both photons, with the angular\ndistribution of the f2. They decay at once. Their photons are the component\n`get_photons_pi0_decay_gamma_gamma`, a part of `get_photons_pi0_decay`. The e+ e- pairs of their Dalitz\ndecays (`set_process_pion_dalitz_decay`) join the e+- of the photon-photon origin, `get_pairs_annihilation`.\nThe process acts only with the hadronic processes, which compute the pi0 decays. With\n`set_process_pion_decay` False, the process still absorbs the photons, but the pi0 make no photons and no\ne+-: their energy is lost. The pi0 below the hadron grid (1 GeV) are lost.\nA step makes the pi0 from the photons at its start, while the solver absorbs the photons over the whole step.\nTake x as the time step over the absorption time of the photons by all processes. A step then makes up to\nx / (1 - e^-x) times the pi0 of the photons that it absorbs. Keep the time step well below this absorption\ntime (for this process alone, `get_t_photon_neutral_pion_pair()`).\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (no neutral pion pairs) / True. Default: True.\n"
+ ],
+ [
+  "set_process_neutron_decay",
+  "set_process_neutron_decay(self: am3.AM3, arg0: bool) -> None\n\nSwitch for neutron decay, n -> p e- anti-nu_e, at the rate 1/(gamma tau_n) with the mean life of PDG 2026. The\nstep injects the protons, electrons and electron anti-neutrinos with the spectra of the decay. These spectra\ncome from the allowed beta spectrum with the Coulomb correction, boosted exactly to the neutron energy. The\nelectrons and anti-neutrinos are also components (`get_electrons_neutron_decay`,\n`get_electron_anti_neutrinos_neutron_decay`). The process needs the hadronic processes.\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (neutrons do not decay) / True. Default: True.\n"
+ ],
+ [
+  "set_process_pair_annihilation",
+  "set_process_pair_annihilation(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for electron-positron annihilation, e+ e- -> gamma gamma, with Svensson's (1982) exact rates and\nphoton spectra. This process is not the photon-photon annihilation into pairs of `set_process_annihilation`.\nThe process needs `set_process_merge_positrons_into_electrons(False)` (the default). A step's sinks and\nphotons come from the densities at its start. Keep the time step below about 0.05 of the shortest annihilation\ntime (`get_t_electron_annihilation()`, `get_t_positron_annihilation()`).\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (no e+e- annihilation) / True (photon emission and e+/- loss, each with its own switch). Default: True.\n"
+ ],
+ [
+  "set_process_pair_annihilation_cooling",
+  "set_process_pair_annihilation_cooling(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the loss of electrons and positrons by e+e- annihilation.\nSet to False / True. Default: True.\nThe master switch `set_process_pair_annihilation` must be True for the loss to be on.\n"
+ ],
+ [
+  "set_process_pair_annihilation_emission",
+  "set_process_pair_annihilation_emission(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the photons from e+e- annihilation.\nSet to False / True. Default: True.\nThe master switch `set_process_pair_annihilation` must be True for emission to be on.\n"
+ ],
+ [
+  "set_process_pion_dalitz_decay",
+  "set_process_pion_dalitz_decay(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the Dalitz decay of the pi0, pi0 -> e+ e- gamma. The branching fraction is 1.174 % (PDG 2026).\nThe spectra are those of Kroll & Wada (1955) with the form factor of the pi0. The pi0 that decay this way\nmake one photon for two and an e+ e- pair. The pair joins the e+- of the decays of its origin (the\ncomponents `get_pairs_photopion` and `get_pairs_proton_proton`). The direct photons of the pp collisions\ncome without their pi0. For them, a pair of the energy of a photon takes the place of the fraction\nB / (2 - B) of the photons. The photons stay as they are.\nYou can also switch it on after `init_kernels`: it then acts from the next step.\nSet to False (all pi0 decay into two photons) / True. Default: True.\nThe hadronic switch `set_process_hadronic` and `set_process_pion_decay` must be True for the decay to act.\n"
+ ],
+ [
+  "set_process_pion_pair_production",
+  "set_process_pion_pair_production(self: am3.AM3, arg0: bool) -> None\n\nSwitch for pion pair production in photon-photon collisions, gamma gamma -> pi+ pi-. The cross\nsection is a model fitted to the measured cross sections (Mark II, CELLO, ALEPH and Belle): the\nBorn term of point-like pions times a form factor, plus the f2(1270) resonance of PDG 2026.\nThe process absorbs the photons at the mean rate over their directions, as for muon pairs\n(`set_process_muon_pair_production`). The pions take the energy of both photons, with the angular\ndistribution of the model. The step injects them into the pions and into the component\n`get_pions_gamma_gamma`. Their decays feed the muons and the neutrinos of the photon-photon origin.\nThe process acts only with the hadronic processes, which evolve the pions. Pions below the hadron grid\n(1 GeV) are lost.\nA step makes the pions from the photons at its start, while the solver absorbs the photons over the whole\nstep. Take x as the time step over the absorption time of the photons by all processes. A step then makes\nup to x / (1 - e^-x) times the pions of the photons that it absorbs. Keep the time step well below this\nabsorption time (for this process alone, `get_t_photon_pion_pair()`).\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (no pion pairs) / True. Default: True.\n"
+ ],
+ [
+  "set_process_pp_low_energy",
+  "set_process_pp_low_energy(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the pions of pp collisions of protons below about 11 GeV. AM3's delta approximation puts the\ncharged pions of these protons below the hadron grid, which the solver keeps empty. For protons below about\n9.6 GeV, it puts their pi0 below the grid too. So these protons lose energy but make few products. With the\nswitch, they make the pions of a model for low energies. The model takes the pi0 cross section of Kafexhiu et\nal. (2014). It takes the charge ratios of the isospin of the Delta(1232) and of Blattnig et al. (2000). Its\nspectra are those of the isobar model below 3 GeV and of Blattnig et al. above 7 GeV. The pions on the hadron\ngrid join the pions of pp collisions. Those below it decay at once, with the polarization of the muons. Their\ne+- join the pairs of pp collisions, and their neutrinos join those of pp collisions. The photons of their pi0\njoin the photons of pi0 decays. The model makes pi0 only with `set_process_pp_emission_pi0_into_cascade`,\nbecause otherwise the photons of Kafexhiu et al. stand for the pi0 of all protons. The model takes the protons\nup to the energy at which AM3's delta approximation puts their pions on the grid. This energy is about 11 GeV\nat the default transition energy (`set_pp_transition_energy_to_delta_approx`). Above a fifth of the transition\nenergy, AM3's kernel takes the protons too. There the model fills only the pion bins below those of the\nkernel. Below a transition energy of about 14.9 GeV, the kernel takes the protons above a fifth of it. Its\nloss there pays for no pions below the grid. So the model then takes the protons only up to a fifth of the\ntransition energy. It needs the pp process with its emission, and the decays need pion and muon decay. If\n`init_kernels` built AM3's pp kernels, a change of the switch after `init_kernels` acts from the next step.\nSet to False (as in AM3) / True.\nDefault: True.\n"
+ ],
+ [
+  "set_process_pp_neutrons",
+  "set_process_pp_neutrons(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the neutrons of pp collisions and for the collisions of neutrons with the protons of the target gas.\nA collision turns a proton into a neutron with the probability 0.36. The neutron takes 43 % of the proton's\nenergy on average, for protons far above 1 GeV. These numbers follow from the neutrons that NA49 measured at\n158 GeV/c, with those of the hyperon decays. By charge symmetry, a neutron turns into a proton in the same\nway. It loses energy as fast as a proton (`get_t_neutron_proton_proton`) and makes the same pions, photons and\nother products. The energy of these products does not change: a nucleon that turns into the other one loses a\npart of it, and the others lose less.\nThe neutrons can escape and decay (`set_process_neutron_decay`). The change between protons and neutrons and the energy\nloss of the neutrons need the pp process with its cooling. The products that the neutrons make need its emission.\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (protons stay protons in pp collisions, and the neutrons do not collide with the gas) / True.\nDefault: True.\n"
+ ],
+ [
+  "set_process_slow_electron_compton",
+  "set_process_slow_electron_compton(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the Compton scattering of photons by slow electrons and positrons. AM3's inverse-Compton\nkernel (Jones 1968) holds for Lorentz factors well above 1. With the switch, the electrons and positrons\nbelow a Lorentz factor of 10 scatter with an exact kernel. It is that of Sarkar, Chluba & Lee (2019) for\nisotropic photons and particles. While the step follows the cold electrons and positrons below the grid\n(`set_process_gas_annihilation`), they scatter as electrons at rest. The photons kick some of them back\nonto the grid, into the target-gas component of the pairs. The photons are the component\n`get_photons_slow_electron_compton`. The photons follow `set_process_electron_compton_emission`, the\nelectrons and positrons follow `set_process_electron_compton_cooling`, and the photon loss follows\n`set_process_compton_photon_energy_loss`. The process needs `set_process_electron_compton(True)`.\nThe moves of the electrons and positrons by two bins or more, and up, act inside the solver's step. It\ntakes them out of their bins over the whole step, and brings them into their new bins in the same step.\nSo a step keeps their number, and a steady state does not depend on the time step. This is exact except\nwhere the cooling crosses ten bins or more in a step and the escape matters too. There it is approximate.\nThe components of the pairs take shares of the moves of all electrons and positrons. The shares are exact\nwhere the inflow into a bin changes linearly in the step. Where the moves take more than a tenth of the\nelectrons and positrons of a bin in a step, the step solves for them. This costs a solution of the step\nfor each bin that they leave. The photons kick a cold electron or positron at a rate r of at most n\nsigma_T c. Here n is the density of the photons above about 150 keV. A step kicks only the cold ones of\nits start, and those that cool below the grid in the step wait for the next one. So in a steady state\nwith a time step dt above 1/r, the steps kick about 1/(r dt) of what the photons kick. Keep the time step\nwell below 1/r where the kicks matter.\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (as in AM3) / True. Default: True.\n"
+ ],
+ [
+  "set_process_triplet_pair_production",
+  "set_process_triplet_pair_production(self: am3.AM3, arg0: bool) -> None\n\nMaster switch for triplet pair production, e+- gamma -> e+- e+ e-. The process uses the lowest-order QED\nmatrix element (all eight diagrams), for ultra-relativistic leptons on photons below m_e c^2. The leptons lose\nthe energy that the pairs take (a continuous loss). The step injects and evolves the pairs as the component\n`get_pairs_triplet`, and the process absorbs the photons.\nSet it before `init_kernels`: switched on after an `init_kernels` without it, it stays inactive.\nSet to False (no triplet pair production) / True (pair emission and e+/- loss, each with its own switch). Default: True.\n"
+ ],
+ [
+  "set_process_triplet_pair_production_cooling",
+  "set_process_triplet_pair_production_cooling(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the energy loss of electrons and positrons by triplet pair production:\nthe energy of the produced pairs, as a continuous loss.\nSet to False / True. Default: True.\nThe master switch `set_process_triplet_pair_production` must be True for the loss to be on.\n"
+ ],
+ [
+  "set_process_triplet_pair_production_emission",
+  "set_process_triplet_pair_production_emission(self: am3.AM3, arg0: bool) -> None\n\nSwitch for the emission of the pairs made in triplet pair production.\nSet to False / True. Default: True.\nThe master switch `set_process_triplet_pair_production` must be True for the emission to be on.\n"
+ ],
+ [
+  "set_t_charm_extra_cooling",
+  "set_t_charm_extra_cooling(self: am3.AM3, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.float64]) -> None\n\nSet extra cooling timescale of charm hadrons (all eight species) as an array. [s]\n"
+ ],
+ [
+  "set_t_kaon_extra_cooling",
+  "set_t_kaon_extra_cooling(self: am3.AM3, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.float64]) -> None\n\nSet extra cooling timescale of kaons (all four species) as an array. [s]\n"
+ ],
+ [
+  "set_target_electron_density",
+  "set_target_electron_density(self: am3.AM3, arg0: typing.SupportsFloat | typing.SupportsIndex) -> None\n\nSet density of the electrons of the target gas [cm-3]. Electrons and positrons radiate bremsstrahlung on\nthese electrons (`set_process_bremsstrahlung`). Electrons, positrons and protons lose energy to them in\nCoulomb collisions (`set_process_coulomb_losses`). The photons scatter on these electrons\n(`set_process_gas_compton`) and make pairs in their field (`set_process_gas_pair_production`). Positrons\nannihilate with them in flight and at rest (`set_process_gas_annihilation`). The density is an input of its\nown: the code does not take it equal to the density of the protons (`set_pp_target_proton_density`). For\nneutral ionized hydrogen, set both to the same value.\nDefault: 0.0\n"
+ ],
+ [
+  "set_target_gas_temperature",
+  "set_target_gas_temperature(self: am3.AM3, arg0: typing.SupportsFloat | typing.SupportsIndex) -> None\n\nSet temperature of the target gas [K]: the temperature of the cold electrons and positrons, which sets\nthe rates at which the cold positrons form positronium and annihilate directly\n(`set_process_gas_annihilation`). The rates hold for a fully ionized gas with kT well below m_e c^2, from\n1.5 K to 5e8 K.\nRange: 1 K or more. A lower value raises, for three reasons. No gas in an astrophysical source is that cold.\nThe fit of the positronium rate holds from 1.5 K. Far below 1 K (near 1e-200 K), its formula overflows.\nDefault: 10000.0\n"
  ]
 ]

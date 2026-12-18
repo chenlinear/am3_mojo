@@ -5,43 +5,52 @@ them, read from the LaTeX sources.
 
 usage: .venv/bin/python tools/charm_pp_extract.py
        > results/tools/charm_pp_extract.txt
-Takes the arXiv source tarballs from knowledge/papers/arXiv-<id>v<N>.tar.gz
-(git-ignored, the latest version present) and nothing else. If a tarball is
-missing, the script stops and names it. Prints the data block (Python literals,
-between the "generated" markers of the data module, laid out by `ruff format`)
-and, on stderr, the calibration and identification checks.
+The script takes the arXiv source tarballs only from
+knowledge/papers/arXiv-<id>v<N>.tar.gz (git-ignored). It takes the latest
+version present. If a tarball is missing, the script stops and names it. It
+prints the data block as Python literals, in the layout of `ruff format`. The
+block goes between the "generated" markers of the data module. On stderr, the
+script prints the calibration and identification checks.
 
-Figures (vector PDFs inside the tarballs, read without rendering):
+Figures (vector PDFs inside the tarballs, which the script reads without
+rendering):
   * Bhattacharya et al. 2015 (arXiv:1502.01076) Fig. 2, dsigdx1.pdf:
     dsigma/dx_c [pb] of the charm quark against x_c = E_c/E_p at E_p = 1e3, 1e6
     and 1e9 GeV (legends "10^3 GeV", "10^6 GeV" and "10^9 GeV").
   * Bhattacharya et al. 2016 (arXiv:1607.00193) Fig. 12, dsdxf-pert-xx3.pdf:
     charm-quark dsigma/dx_F [mub] at E_p = 1e6 and 1e9 GeV, legends
     "nCTEQ15-Proton" and "BERSS". The figure uses Mathematica subset fonts
-    without character maps. So the glyph codes of every label are matched
-    against the printed strings (one consistent glyph -> character map per
-    font, checked).
+    without character maps. So the script matches the glyph codes of every label
+    against the printed strings. It checks that each font has one consistent
+    map from glyph to character.
+  * Bhattacharya et al. 2016 Fig. 3 (left), sigqqb_pert.pdf: the NLO
+    sigma(pp -> b bbar X) [mub] against E_p, the central curve of the free
+    proton target. The bottom page (tests/literature_checks/bottom/README.md)
+    takes its cross section from this curve.
   * Carpio et al. 2020 (arXiv:2007.07945) Fig. 7, dsdx_D0_ErrorBars.pdf: x_E
     dsigma/dx_E [mub] of pp -> D0 X at E_p = 1e11 GeV, legend "NLO QCD".
-Tables (LaTeX sources): Bhattacharya et al. 2016 Table 1, Carpio et al. Table I,
-Lisovyi et al. 2016 (arXiv:1509.01061) Table 12 (file Tables/average_tab2.txt,
-"Constrained S" column) and Kniehl & Kramer 2006 (arXiv:hep-ph/0607306) Table I
-(LO, c -> hadron). Of the last three, the block keeps the rows of D+, D0, Ds+
-and Lambda_c+. Of Bhattacharya et al.'s Table 1, it keeps every row (one per
-proton energy).
+Tables (LaTeX sources):
+  * Bhattacharya et al. 2016 Table 1. The block keeps every row (one per proton
+    energy).
+  * Carpio et al. Table I.
+  * Lisovyi et al. 2016 (arXiv:1509.01061) Table 12 (file
+    Tables/average_tab2.txt, "Constrained S" column).
+  * Kniehl & Kramer 2006 (arXiv:hep-ph/0607306) Table I (LO, c -> hadron).
+Of the last three tables, the block keeps the rows of D+, D0, Ds+ and
+Lambda_c+.
 
-The residuals of the axis calibration are printed (all below 0.02 pt). Vertices
-on the upper or lower frame edge are the plotting program's clipping and are
-dropped. The coordinates in the files have three decimals (1e-3 pt). The curves
-are polylines through the plotted points, so the digitization adds no error
-beyond that of the plotted curves themselves.
+The script prints the residuals of the axis calibration (all below 0.02 pt).
+Vertices on the upper or lower frame edge are the plotting program's clipping,
+and the script drops them. The coordinates in the files have three decimals
+(1e-3 pt). The curves are polylines through the plotted points, so the
+digitization adds no error beyond that of the plotted curves themselves.
 """
 
 import glob, math, os, re, subprocess, sys, tarfile, zlib
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 KNOWLEDGE = os.path.join(ROOT, "knowledge", "papers")
-# the data module of the block, whose path gives `ruff format` its settings
+# `ruff format` takes its settings from the path of this data module.
 MODULE = os.path.join(ROOT, "tests", "support", "measured", "charm_pp.py")
 HADRONS = ("D+", "D0", "Ds+", "Lc+")
 
@@ -219,8 +228,8 @@ def _parse(tokens, t):
 
 
 class PDF:
-    """The indirect objects of a PDF without object streams (the output of
-    cairo, Mathematica and matplotlib used here)."""
+    """This reader supports only a PDF without object streams. The figures of
+    cairo, Mathematica and matplotlib that the script reads have none."""
 
     def __init__(self, data):
         self.data = data
@@ -438,7 +447,6 @@ def _rgb(args):
 
 
 def page_items(pdf):
-    """(paths, texts) of the first page in PDF points (y up)."""
     pg = pdf.first_page()
     c = pg["Contents"]
     data = b"\n".join(
@@ -583,7 +591,6 @@ def _run(pdf, res, data, gs, paths, texts, depth):
                 continue
             runs, run = [], []
             for s in a[-1] if op == "TJ" else [a[-1]]:
-                # a gap: new run
                 if isinstance(s, (int, float)) and abs(s) > 300 and run:
                     runs.append(run)
                     run = []
@@ -754,8 +761,7 @@ def lines(texts, sel):
 
 
 def decode(labels, printed, key):
-    """labels and printed are in the same order, and key collects the
-    glyph -> character map."""
+    """labels and printed must be in the same order."""
     for lab, s in zip(labels, printed):
         if lab["text"] is not None:
             if lab["text"].replace(" ", "") != s.replace(" ", ""):
@@ -792,7 +798,6 @@ def value(label):
 
 
 def calibrate(paths, texts, fr, axis, scale, printed=None, key=None):
-    """(a, b): position = a + b v, v the value (lin) or its log10 (log)."""
     x0, y0, x1, y1 = fr
     tk = ticks(paths, fr, axis)
     if axis == "x":
@@ -942,7 +947,9 @@ def to_data(pts, cx, cy, xscale, yscale):
         u, v = (px - cx[0]) / cx[1], (py - cy[0]) / cy[1]
         x = 10**u if xscale == "log" else u
         y = 10**v if yscale == "log" else v
-        out[round(x, 7)] = y
+        # On a log axis, the key has 6 significant digits, because 7 decimals
+        # moved the points below 3e-6 by up to 3.2 %.
+        out[float(f"{x:.6g}") if xscale == "log" else round(x, 7)] = y
     return sorted(out.items())
 
 
@@ -991,7 +998,7 @@ def berss16_fig12():
         ["1", "10", "100", "1000", "10^4", "10^5", "10^6"],
         key,
     )
-    # The curve labels inside the frame, bottom to top as printed:
+    # As printed, the curve labels inside the frame are, from bottom to top:
     # E_p = 10^6 GeV, E_p = 10^9 GeV (subscript p). The decoding checks that the
     # lower exponent is the glyph '6' of the axis label 10^6.
     inner = sorted(
@@ -1020,7 +1027,8 @@ def berss16_fig12():
         g = curve(paths, fr, st, sample)
         if len(g) != 2:
             raise ValueError(f"{len(g)} paths for {name}")
-        # one path per energy, and the 1e9 GeV curve is above the 1e6 GeV one
+        # Each energy has one path, and the 1e9 GeV curve is above the 1e6 GeV
+        # curve.
         g.sort(key=lambda pts: max(p[1] for p in pts))
         for E, pts in zip(energies, g):
             out[(name, E)] = to_data(pts, cx, cy, "lin", "log")
@@ -1034,6 +1042,76 @@ def berss16_fig12():
         "over all labels"
     )
     return out
+
+
+def berss16_fig3_bottom():
+    """The caption names dashed curves for a free proton target, solid curves
+    for nitrogen, and a dashed black curve (BERSS). Charm and bottom have
+    three curves each: the central scales, an upper one and a lower one. The
+    charm curves start inside the frame, at 100 GeV. The bottom curves enter
+    through the lower frame edge (1 mub), where the figure cuts them. The
+    central curve is the median of the three at each plotted energy."""
+    data, src = member("1607.00193", "sigqqb_pert.pdf")
+    log(f"Bhattacharya et al. 2016 Fig. 3, left (sigqqb_pert.pdf in {src})")
+    paths, texts = page_items(PDF(data))
+    fr = frame(paths)
+    key = {}
+    cx = calibrate(
+        paths,
+        texts,
+        fr,
+        "x",
+        "log",
+        ["10^2", "10^4", "10^6", "10^8", "10^10"],
+        key,
+    )
+    cy = calibrate(
+        paths,
+        texts,
+        fr,
+        "y",
+        "log",
+        ["1", "10", "100", "1000", "10^4", "10^5", "10^6"],
+        key,
+    )
+    dashed = {}
+    for p in paths:
+        st = style(p)
+        if p["op"] == "S" and st[1] and st[0] != (0.0, 0.0, 0.0):
+            dashed.setdefault(st, []).append(
+                [pt for sub in p["subpaths"] for pt in sub]
+            )
+    if len(dashed) != 1:
+        raise ValueError(f"{len(dashed)} styles of dashed colored curves")
+    ((st, groups),) = dashed.items()
+    # (The figure's cut leaves the first vertex on the lower frame edge.)
+    cut = [g for g in groups if len(g) > 2 and abs(g[0][1] - fr[1]) < 0.01]
+    if len(cut) != 3:
+        raise ValueError(f"{len(cut)} dashed curves from the lower edge")
+    curves = [to_data(g, cx, cy, "log", "log") for g in cut]
+    decades = [10.0**k for k in range(5, 11)]
+
+    def at(c, E):
+        hit = [y for x, y in c if abs(x / E - 1) < 2e-4]
+        if len(hit) != 1:
+            raise ValueError(f"{len(hit)} vertices at {E:.0e} GeV")
+        return hit[0]
+
+    ranks = [
+        tuple(sorted(range(3), key=lambda i: at(curves[i], E))) for E in decades
+    ]
+    middle = {r[1] for r in ranks}
+    if len(middle) != 1:
+        raise ValueError("no curve is the median at every energy")
+    pts = curves[middle.pop()]
+    if len(pts) != len(decades) + 1:
+        raise ValueError(f"{len(pts)} vertices on the central curve")
+    log(
+        f"    style {st}: 3 curves from the lower edge. The central one has "
+        f"{len(pts)} vertices, the first on the edge at "
+        f"({pts[0][0]:.4g} GeV, {pts[0][1]:.4g} mub)"
+    )
+    return pts
 
 
 def carpio20_fig7():
@@ -1178,6 +1256,7 @@ def ruff_format(text):
 
 def main():
     f2, f12, f7 = berss15_fig2(), berss16_fig12(), carpio20_fig7()
+    f3 = berss16_fig3_bottom()
     t1, ct, lis, kk = (
         berss16_table1(),
         carpio20_table1(),
@@ -1208,6 +1287,11 @@ def main():
         "pA/A m_c [mub], ratio m_T, ratio m_c)",
     )
     L += [f"    {E:.0e}: {row!r}," for E, row in t1.items()] + ["}"]
+    L += head(
+        "BERSS16_FIG3_BB = [",
+        "(E_p [GeV], sigma(pp -> b bbar X) [mub]), free proton, central scales",
+    )
+    L += fmt_pts(f3, ".6g", ".5g") + ["]"]
     L += fmt_dict("CARPIO20_TABLE1", ct, "hadron: (N, epsilon)")
     L += fmt_dict(
         "LISOVYI16_TABLE12", lis, "hadron: (f, error), constrained-S column"

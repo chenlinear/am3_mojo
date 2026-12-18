@@ -1,18 +1,18 @@
 """Plot am3_mojo against the C++ AM3, patched (with the fixes of
-tests/reference/am3_fixes.patch, as in the reference tests) and original. The
-figures show the photon, e+/-, proton and neutrino spectra of every scenario
-with the per-bin relative deviation from each. They also show the worst flux
-deviation from each at every checkpoint. The deviation is that of
-tests/support/compare.py, max(r, 1/r) - 1 with r = am3_mojo / C++. The red line
-marks the criterion of the patched C++ (RTOL there).
-results/reference/summary.md has the worst deviations. The original has no
-criterion, because am3_mojo fixes its bugs (tests/reference/README.md). Where
-only one of the two has particles in a bin, the deviation is infinite:
-deviations from OFF_SCALE up are drawn at the dotted line.
+tests/reference/am3_fixes.patch, as in the reference tests) and original.
+
+The original has no criterion, because am3_mojo fixes its bugs
+(tests/reference/README.md).
+
+Where only one of the two codes has particles in a bin, the deviation is
+infinite. So the figures draw the deviations from OFF_SCALE up at the dotted
+line.
+
+The figures have no titles, because the README describes them.
 
 usage: python tests/plots/plot_spectra.py
-Uses the runs cached in results/runs/ by the reference tests (runs whatever is
-missing).
+The script uses the runs that the reference tests cache in results/runs/ (it
+runs whatever is missing).
 Figures: results/plots/spectra_<scenario>.png, deviation_vs_time.png
 """
 
@@ -29,7 +29,7 @@ from support.runs import cached_scenario, checkpoints
 from support.scenarios import SCENARIOS
 from deviation import IDENT, plt, rel
 
-# (mojo-am3 and the C++ AM3 have no nu_tau)
+# mojo-am3 and the C++ AM3 have no nu_tau.
 SPECIES = [
     ("get_photons", "get_egrid_photons", r"$\gamma$"),
     ("get_pairs", "get_egrid_lep", r"$\mathrm{e}^{-} + \mathrm{e}^{+}$"),
@@ -41,15 +41,13 @@ SPECIES = [
     ),
 ]
 CRITERION = rf"criterion, C++ patched: $10^{{{round(np.log10(RTOL))}}}$"
-# where larger deviations and infinite ones are drawn
 OFF_SCALE = 1e2
 OFF_SCALE_LABEL = r"$10^{2}$ or more, or $\infty$"
 C_MOJO, C_ORIGINAL = "#1f77b4", "#009e73"
-DEVIATION = r"$\max(r, 1/r) - 1$"
 VS_PATCHED, VS_ORIGINAL = "am3_mojo vs C++ patched", "am3_mojo vs C++ original"
-# What the original leaves empty where the positrons are merged into the
-# electrons. The original evolves only all pairs, which am3_mojo and the patched
-# C++ split into these.
+# The original leaves these empty where the positrons are merged into the
+# electrons. It evolves only all pairs, which am3_mojo and the patched C++ split
+# into these.
 EMPTY_IN_ORIGINAL_IF_MERGED = ("get_electrons", "get_positrons")
 
 
@@ -58,17 +56,12 @@ def mark_limits(ax):
     ax.axhline(OFF_SCALE, color="k", lw=1.0, ls=":", label=OFF_SCALE_LABEL)
 
 
-def shown(x):
-    return r"$\infty$" if np.isinf(x) else f"{x:.1e}"
-
-
 def worst_flux(R, T, step, original=False):
-    """Worst deviation over all fluxes of T from R, as the reference tests check
-    it (tests/support/compare.py). original: R is the original C++, without
-    EMPTY_IN_ORIGINAL_IF_MERGED where the positrons are merged, because
-    get_pairs holds their particles. (Without this exception, they deviate
-    infinitely in every bin.) A flux that T lacks or holds in another shape is
-    an infinite deviation, because compare() lists it as a mismatch."""
+    """With `original`, the function leaves out EMPTY_IN_ORIGINAL_IF_MERGED
+    where the positrons are merged, because get_pairs holds their particles.
+    Without this exception, they deviate infinitely in every bin. A flux that
+    T lacks or holds in another shape is an infinite deviation, because
+    compare() lists it as a mismatch."""
     w = 0.0
     for k in R.files:
         if (
@@ -102,7 +95,8 @@ def plot_scenario(sc, R, O, M, outdir):
     )
     for c, (getter, grid, label) in enumerate(SPECIES):
         ax, axd = axes[0, c], axes[1, c]
-        # (the original's photon and e+/- grids differ by its constants)
+        # The photon and e+/- grids of the original differ, because of its
+        # constants.
         E, EO = R[f"{last:06d}/{grid}"], O[f"{last:06d}/{grid}"]
         ref = R[f"{last:06d}/{getter}"]
         ax.set_title(label)
@@ -147,7 +141,8 @@ def plot_scenario(sc, R, O, M, outdir):
                 label=f"am3_mojo, step {step}",
             )
         pk = np.max(E * ref)
-        ax.set_ylim(pk * FLOOR, pk * 10)  # the range the reference tests check
+        # The axis shows the range that the reference tests check.
+        ax.set_ylim(pk * FLOOR, pk * 10)
         ax.grid(alpha=0.25)
         mojo = M[f"{last:06d}/{getter}"]
         axd.semilogy(
@@ -176,8 +171,7 @@ def plot_scenario(sc, R, O, M, outdir):
         if c == 0:
             ax.set_ylabel(r"$E^2\,dN/dE\,dV$" + "\n" + r"[eV cm$^{-3}$]")
             axd.set_ylabel(f"deviation\nat step {last}")
-    # the same lines in every panel: one legend below them, by column the lines
-    # of each code, then the deviations
+    # Every panel has the same lines, so the figure has one legend below them.
     c = next(c for c in range(4) if axes[0, c].get_legend_handles_labels()[0])
     (h, l), (hd, ld) = (
         axes[0, c].get_legend_handles_labels(),
@@ -191,14 +185,8 @@ def plot_scenario(sc, R, O, M, outdir):
         ncol=5,
         fontsize=12,
     )
-    # (inches: some room above the legend)
+    # This pad (in inches) leaves some room above the legend.
     fig.get_layout_engine().set(h_pad=0.1)
-    fig.suptitle(
-        f"{sc}: am3_mojo vs C++ AM3, patched (am3_fixes.patch) and original, "
-        f"at step {last}\nworst deviation {DEVIATION} over all fluxes, with "
-        f"$r$ = am3_mojo / C++: {shown(worst_flux(R, M, last))} from patched, "
-        f"{shown(worst_flux(O, M, last, original=True))} from original"
-    )
     path = os.path.join(outdir, f"spectra_{sc}.png")
     fig.savefig(path, dpi=130, bbox_inches="tight")
     plt.close(fig)
@@ -250,12 +238,8 @@ def main():
         ncol=4,
         fontsize=12,
     )
-    # (inches: some room above the legend)
+    # This pad (in inches) leaves some room above the legend.
     fig.get_layout_engine().set(h_pad=0.1)
-    fig.suptitle(
-        f"am3_mojo vs C++ AM3, patched and original, at every checkpoint: "
-        f"{DEVIATION} with $r$ = am3_mojo / C++"
-    )
     path = os.path.join(outdir, "deviation_vs_time.png")
     fig.savefig(path, dpi=130, bbox_inches="tight")
     written.append(path)

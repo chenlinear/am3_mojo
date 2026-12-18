@@ -1,6 +1,4 @@
-"""Set-ups of am3_mojo shared by the tests (tests/unit/, the solver tests of
-tests/reference/) and the triplet scripts
-(tests/literature_checks/triplet/below_grid.py, steady_states.py)."""
+"""Set-ups shared by the tests of tests/unit/."""
 
 import functools
 
@@ -10,8 +8,8 @@ from support.output import quiet
 from support.paths import new_am3
 from support.units import DLNE, MEC2_EV
 
-# processes off so that the leptons' own synchrotron cooling and escape act
-# alone (with the switches of a test)
+# These processes are off so that the leptons' own synchrotron cooling and
+# escape act alone (with the switches of a test).
 LEPTONS_ALONE = (
     "hadronic",
     "electron_compton",
@@ -21,15 +19,23 @@ LEPTONS_ALONE = (
     "expansion",
     "adiabatic_cooling",
 )
-# also without radiation and escape: one process acting in a closed box
+# Without radiation and escape as well, one process acts in a closed box.
 CLOSED_BOX = LEPTONS_ALONE + ("electron_syn", "escape")
-ADDED_LEPTONIC = ("pair_annihilation", "triplet_pair_production")
-# update_energy_grid to 1e21 eV for the kaons of the highest proton energies
-# (photons from 1e-6, neutrinos from 1e2 eV)
+# The added processes of the e+- and photons. Gas annihilation is among them,
+# because it also acts without gas, on the cold e+- below the grid.
+ADDED_LEPTONIC = (
+    "slow_electron_compton",
+    "pair_annihilation",
+    "triplet_pair_production",
+    "magnetic_pair_production",
+    "double_pair_production",
+    "gas_annihilation",
+)
+GAS_PHOTONS = ("gas_compton", "gas_pair_production")
+# The grid reaches 1e21 eV for the kaons of the highest proton energies.
 GRID_TO_1E21_EV = (1e-6, 1e2, 1e21)
-# set_powerlaw_injection_parameters_protons: 1e46 erg/s into 1e48 cm^3 as E^-2
-# from 1e10 to 1e20 eV
 PROTONS_TO_1E20_EV = (1e48, 1e46, 1e10, 1e10, 1e20, 2.0, 2.0, 1.0)
+GAMMA_GAMMA_DT = 1e-3
 
 
 def new(impl="mojo", off=(), dt=None, grid=None, init=True, **switches):
@@ -67,7 +73,6 @@ def line(n, E0):
 
 
 def power_law(n0, emin, emax, s=2.0):
-    """n0 (E/emin)^(1-s) per ln E from emin to emax [eV]."""
     return lambda E: np.where(
         (E >= emin) & (E <= emax), n0 * (E / emin) ** (1 - s), 0.0
     )
@@ -77,10 +82,12 @@ def per_ln_e(E):
     return np.where((E >= 1e9) & (E <= 1e12), 1e9 / E, 0.0)
 
 
-def triplet_box(ele, pho=None, dt=1.0, **switches):
-    """Only triplet pair production acts. `ele` is a function of the lepton
-    energy [eV] and `pho` of the photon energy [eV] -> E dN/dE dV."""
-    a = new(off=CLOSED_BOX + ("pair_annihilation",), dt=dt, **switches)
+def flat(emin, emax):
+    return lambda E: np.where((E >= emin) & (E <= emax), 1.0, 0.0)
+
+
+def triplet_box(ele, pho=None, dt=1.0):
+    a = new(off=CLOSED_BOX + ("pair_annihilation",), dt=dt)
     E, Eg = a.get_egrid_lep(), a.get_egrid_photons()
     a.set_current_densities_electrons(ele(E))
     a.set_current_densities_photons(
@@ -91,25 +98,10 @@ def triplet_box(ele, pho=None, dt=1.0, **switches):
     return a, n0
 
 
-def triplet_steady(n_gamma, dt, steps, t_esc, **switches):
-    """The electrons and photons escape in t_esc, and triplet pair production is
-    the only other process."""
-    a = new(
-        off=LEPTONS_ALONE + ("electron_syn", "pair_annihilation"),
-        dt=dt,
-        **switches,
-    )
-    a.set_escape_timescale(t_esc)
-    E, Eg = a.get_egrid_lep(), a.get_egrid_photons()
-    a.set_injection_rate_electrons(per_ln_e(E))
-    a.set_injection_rate_photons(line(n_gamma / t_esc, 0.03 * MEC2_EV)(Eg))
-    return evolve(a, steps)
-
-
-def pulse_source(dt, **switches):
-    """Over the first steps, the cooling grows hundreds of times (inverse
-    Compton on the first synchrotron photons)."""
-    a = new(off=("hadronic",), **switches)
+def pulse_source(dt):
+    """Over the first steps, the cooling grows hundreds of times, because of
+    inverse Compton scattering on the first synchrotron photons."""
+    a = new(off=("hadronic",))
     a.set_mag_field(1.0)
     a.set_escape_timescale(1e6)
     a.set_solver_time_step(dt)
@@ -119,13 +111,96 @@ def pulse_source(dt, **switches):
     return a
 
 
+# ------------------------------------------------------------ the estimates
+def electrons_in_1_gauss(off, dt):
+    a = new(off=off, dt=dt, init=False)
+    a.set_estimate_max_energies(True)
+    quiet(a.init_kernels)
+    a.set_mag_field(1.0)
+    a.set_escape_timescale(1e6)
+    a.set_powerlaw_injection_parameters_electrons(
+        1e48, 1e46, 1e9, 1e9, 1e16, 2.0, 2.0, 1.0
+    )
+    return a
+
+
+# ------------------------------------------------------------ the solver
+def cooling_jump(t_mid, t_esc_mid=1e8, n0=None, off=()):
+    """Electrons cool in 1e3 s per e-fold above 1e10 eV and in t_mid from 1e8
+    to 1e10 eV. So |A| jumps 1e3 / t_mid times between two bins. The matrix
+    threshold of 0.5 keeps the bins above the jump out of a Chang & Cooper
+    window, whose cells the windows below do not read. They take its outflow
+    instead."""
+    a = new(off=LEPTONS_ALONE + ("electron_syn",) + off, dt=100.0, init=False)
+    a.set_solver_threshold_matrix(0.5)
+    quiet(a.init_kernels)
+    E = a.get_egrid_lep()
+    t_cool = np.where(E > 1e10, 1e3, np.where(E > 1e8, t_mid, 1e7))
+    t_esc = np.where(E > 1e10, 1e8, t_esc_mid)
+    a.set_t_pair_extra_cooling(t_cool)
+    a.set_t_pair_escape(t_esc)
+    q = flat(1.2e10, 1e11)(E)
+    if n0 is None:
+        a.set_injection_rate_electrons(q)
+    else:
+        a.set_current_densities_electrons(n0(E))
+    return a, E, q, t_cool, t_esc
+
+
+def window_after_its_source(t_esc, off):
+    """The electrons are in a Chang & Cooper window at a Courant number of 7
+    (steps of 1e3 s)."""
+    a = new(off=LEPTONS_ALONE + ("electron_syn",) + off, dt=1e3)
+    E = a.get_egrid_lep()
+    a.set_t_pair_extra_cooling(np.full(E.size, 1429.0))
+    a.set_t_pair_escape(np.full(E.size, t_esc))
+    a.set_injection_rate_electrons(np.exp(-0.5 * np.log(E / 1e10) ** 2))
+    evolve(a, 30)
+    a.set_injection_rate_electrons(np.zeros(E.size))
+    return a
+
+
+# ------------------------------------------------------------ gamma-gamma
+def gamma_gamma_box(off):
+    a = new(
+        off=CLOSED_BOX + off, dt=GAMMA_GAMMA_DT, init=False, annihilation=True
+    )
+    a.set_optimize_annihilation_pair_emission(False)
+    quiet(a.init_kernels)
+    return a
+
+
+def gamma_gamma_pairs(a, photons):
+    """The pairs of a step come from the photons that the loss rates of the
+    step before absorb. So the pairs are those of the second step."""
+    a.clear_am3()
+    a.set_current_densities_photons(photons)
+    a.evolve_step()
+    absorbed = a.get_photons() * GAMMA_GAMMA_DT / a.get_t_photon_annihilation()
+    before = a.get_pairs()
+    a.evolve_step()
+    return absorbed, a.get_pairs() - before
+
+
+# ------------------------------------------------------------ Bethe-Heitler
+def bethe_heitler_share(a, protons, photons):
+    a.clear_am3()
+    a.set_current_densities_protons(protons)
+    a.set_current_densities_photons(photons)
+    a.evolve_step()
+    Eh, El = a.get_egrid_had(), a.get_egrid_lep()
+    lost = energy(protons / a.get_t_proton_bethe_heitler(), Eh) * 1e-3
+    return energy(a.get_pairs_bethe_heitler(), El) / lost
+
+
 def hadronic_source(bfield, steps, pp_density=0.0, electrons=True, **kw):
-    """bfield is in G and pp_density in cm^-3."""
     a = new(grid=GRID_TO_1E21_EV, **kw)
     a.set_mag_field(bfield)
     a.set_escape_timescale(1e5)
-    a.set_solver_time_step(1e2)  # stable for fast-cooling pions
+    # This time step is stable for fast-cooling pions.
+    a.set_solver_time_step(1e2)
     a.set_pp_target_proton_density(pp_density)
+    a.set_target_electron_density(pp_density)
     a.set_powerlaw_injection_parameters_protons(*PROTONS_TO_1E20_EV)
     if electrons:
         a.set_powerlaw_injection_parameters_electrons(
@@ -136,15 +211,12 @@ def hadronic_source(bfield, steps, pp_density=0.0, electrons=True, **kw):
 
 @functools.lru_cache(maxsize=1)
 def pp_source(**switches):
-    """The pp-dominated source of test_pp_kaons_in_a_source and
-    test_pp_charm_in_a_source (tests/unit/test_added_processes.py). The last one
-    made is kept, so that both tests use the one without charm."""
     return hadronic_source(
         10.0, 20, 1e10, electrons=False, photopion=False, pp=True, **switches
     )
 
 
-# the pair components, which add up to all pairs
+# The pair components add up to all pairs.
 PAIR_COMPONENTS = (
     "get_pairs_injected",
     "get_pairs_bethe_heitler",
@@ -152,4 +224,44 @@ PAIR_COMPONENTS = (
     "get_pairs_photopion",
     "get_pairs_proton_proton",
     "get_pairs_triplet",
+    "get_pairs_target_gas",
+)
+
+# The photon components add up to all photons except the injected ones
+# (get_photons_except_injected).
+PHOTON_COMPONENTS = (
+    "get_photons_injected_electrons_syn",
+    "get_photons_injected_electrons_compton",
+    "get_photons_bethe_heitler_pairs_syn",
+    "get_photons_bethe_heitler_pairs_compton",
+    "get_photons_annihilation_pairs_syn",
+    "get_photons_annihilation_pairs_compton",
+    "get_photons_photo_pion_pairs_syn",
+    "get_photons_photo_pion_pairs_compton",
+    "get_photons_proton_proton_pairs_syn",
+    "get_photons_proton_proton_pairs_compton",
+    "get_photons_pi0_decay_photopion",
+    "get_photons_pi0_decay_proton_proton",
+    "get_photons_protons_syn",
+    "get_photons_protons_compton",
+    "get_photons_pions_syn",
+    "get_photons_pions_compton",
+    "get_photons_muons_syn",
+    "get_photons_muons_compton",
+    "get_photons_slow_electron_compton",
+    "get_photons_pair_annihilation",
+    "get_photons_triplet_pairs_syn",
+    "get_photons_triplet_pairs_compton",
+    "get_photons_pi0_decay_gamma_gamma",
+    "get_photons_bremsstrahlung",
+    "get_photons_gas_annihilation",
+    "get_photons_gas_compton",
+    "get_photons_target_gas_pairs_syn",
+    "get_photons_target_gas_pairs_compton",
+    "get_photons_neutron_decay_electrons_syn",
+    "get_photons_neutron_decay_electrons_compton",
+    "get_photons_kaons_syn",
+    "get_photons_kaons_compton",
+    "get_photons_charm_syn",
+    "get_photons_charm_compton",
 )

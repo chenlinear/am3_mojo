@@ -1,14 +1,15 @@
-"""Write src/am3_mojo/physics/triplet_tables.mojo from the Monte Carlo tables
-(produce.py).
+"""Write src/am3_mojo/physics/electron_gamma/triplet_tables.mojo from the Monte
+Carlo tables (produce.py).
 
 usage: .venv/bin/python tools/triplet/make_tables.py TABLE_DIR OUT.mojo
-For every k node, the script writes sigma / (alpha r_e^2) and the
-per-interaction distributions dN/dln y of the three products (see the header
-that it writes). The distributions have tpp_nbins(k) bins, as in
-physics/triplet.mojo. Above the last node, physics/triplet.mojo uses asymptotic
-laws that it fits to these tables. Like the rest of the Mojo code, OUT.mojo is
-then formatted with `mojo format`, the one next to the Python that runs this
-script (.venv/bin/mojo).
+The distributions of a table have tpp_nbins(k) bins, as in
+physics/electron_gamma/triplet.mojo. The script formats OUT.mojo like the rest
+of the Mojo code, with the `mojo format` next to the Python that runs it
+(.venv/bin/mojo).
+
+The script stops and writes nothing unless TABLE_DIR holds one file for each k
+of produce.K_NODES and no other file. Each file must come from the current bins
+(LY0, DLY) and the current code and settings (produce.digest()).
 """
 
 import glob, os, subprocess, sys
@@ -23,11 +24,39 @@ def tpp_nbins(k):
 
 
 def load(d):
+    # The import is here, because produce.py imports this module.
+    from produce import K_NODES, digest
+
+    current = digest()
     rows = []
     for fn in glob.glob(os.path.join(d, "k_*.npz")):
         z = np.load(fn)
+        # A file made with other bins, code or settings holds other numbers.
+        if (
+            z.get("ly0") != LY0
+            or z.get("dly") != DLY
+            or str(z.get("digest")) != current
+        ):
+            raise RuntimeError(
+                f"{fn} was made with ly0 {z.get('ly0')}, dly {z.get('dly')} "
+                f"and digest {str(z.get('digest'))[:12]}, not the current "
+                f"{LY0}, {DLY} and {current[:12]}: run produce.py again"
+            )
         rows.append({key: z[key] for key in z.files})
     rows.sort(key=lambda r: float(r["k"]))
+    # A set without some nodes (a run that stopped or still runs) leaves gaps.
+    # Without the top nodes, the fit of triplet.mojo above the last node has
+    # fewer than two nodes (0/0) or starts lower.
+    ks = [float(r["k"]) for r in rows]
+    if ks != sorted(K_NODES):
+        missing = [f"{k:g}" for k in sorted(set(K_NODES) - set(ks))]
+        other = [f"{k:g}" for k in sorted(set(ks) - set(K_NODES))]
+        raise RuntimeError(
+            f"{d} holds {len(ks)} files for the {len(K_NODES)} k values of "
+            f"produce.K_NODES (missing: {' '.join(missing) or 'none'}; not in "
+            f"K_NODES: {' '.join(other) or 'none'}): run produce.py to the end, "
+            "and remove the files of other k values"
+        )
     return rows
 
 

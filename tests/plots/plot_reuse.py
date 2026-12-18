@@ -3,20 +3,14 @@ and reusing them (am3_mojo).
 
 usage: python tests/plots/plot_reuse.py
 
-Uses the runs of tests/support/reuse_runner.py (its modes and CONFIGS) that the
-unit and reference tests cache in results/reuse/, and runs the missing ones.
-The 4th configuration repeats the 1st. am3_mojo runs fresh, reused and in the
-two modes wrong on purpose (no_clear, no_escape_reset). mojo-am3 (only AM3's
-processes, the C++ run's baseline) and the C++ AM3 (cpp-fixed, if built) run
-reused. The differences are those of tests/support/compare.py, on the bins that
-the reference tests check. The C++ run is the reference of mojo-am3 (as
-tests/reference/test_reuse_vs_cpp.py compares them).
+The script uses the runs of tests/support/reuse_runner.py (its modes and
+CONFIGS) that the unit tests cache in results/reuse/. It runs the missing ones.
 
-Figures in results/plots/:
-  reuse_<setup>.png   per configuration, photon spectra with and without
-                      re-initialization and their per-bin relative difference
-  reuse_summary.png   worst difference in the four spectra per configuration,
-                      and the time spent in init_kernels
+The C++ AM3 (cpp-fixed, if built) has only AM3's processes. So the script
+compares mojo-am3 with it, and the C++ run is the reference.
+
+Figures: results/plots/reuse_<setup>.png, reuse_summary.png
+The figures have no titles, because the README describes them.
 """
 
 import os, sys
@@ -28,7 +22,7 @@ sys.path.insert(
 )
 from support.compare import FLOOR, compare, mismatches
 from support.paths import available, published_dir
-from support.reuse_runner import CONFIGS, N_STEPS, SETUPS
+from support.reuse_runner import CONFIGS, SETUPS
 from support.runs import config, run_reuse
 from deviation import IDENT, plt, rel
 
@@ -54,8 +48,8 @@ SPECIES = [
     ),
 ]
 DIFFERENCE, RATIO = r"$\max(r, 1/r) - 1$", r"$r$ = x / re-initialised"
-# where the summary draws larger differences, and infinite ones (particles in a
-# bin where only one of the two runs has them)
+# The summary draws larger differences at this value, and infinite ones too. A
+# difference is infinite where only one of the two runs has particles in a bin.
 OFF_SCALE = 1e30
 C_CPP = "#7f7f7f"
 WRONG = [
@@ -170,7 +164,8 @@ def plot_setup(setup, D):
                 color=col,
                 label=f"reused vs re-init: {name}",
             )
-        # (the C++ code has only AM3's processes: mojo-am3 against it)
+        # The C++ code has only AM3's processes, so the figure compares
+        # mojo-am3 with it.
         if CP is not None:
             axd.semilogy(
                 E,
@@ -200,7 +195,8 @@ def plot_setup(setup, D):
             axd.set_ylabel(
                 f"{DIFFERENCE}\n{RATIO}\n" + r"(bins > $10^{-12}$ of peak)"
             )
-    # one legend for all panels, with the wrong runs once
+    # Both rows have the wrong runs. The legend must name them only once, so it
+    # leaves out those of the lower row.
     top, bottom = (
         axes[0, 1].get_legend_handles_labels(),
         axes[1, 1].get_legend_handles_labels(),
@@ -215,14 +211,8 @@ def plot_setup(setup, D):
         ncol=3,
         fontsize=15,
     )
-    # (inches: some room above the legend)
+    # This pad (in inches) leaves some room above the legend.
     fig.get_layout_engine().set(h_pad=0.1)
-    fig.suptitle(
-        f"{setup} setup, am3_mojo: kernels initialised once and "
-        "reused (clear_am3() between runs)\nvs init_kernels() before "
-        f"every run — {N_STEPS} steps per run",
-        fontsize=18,
-    )
     out = os.path.join(FIGS, f"reuse_{setup}.png")
     fig.savefig(out, dpi=130, bbox_inches="tight")
     plt.close(fig)
@@ -285,13 +275,9 @@ def plot_summary(D_all):
         + r"in the $\gamma$, $\mathrm{e}^{\pm}$, "
         r"$\mathrm{p}$, $\nu$ spectra"
     )
-    ax.set_title(
-        "Difference from re-initialising the kernels before every run\n"
-        "(filled: blazar setup, open: leptohadronic setup)",
-        fontsize=15,
-    )
     ax.grid(alpha=0.25)
-    # (below the off-scale line, above the differences of order 1)
+    # At this place, the legend is below the off-scale line and above the
+    # differences of order 1.
     ax.legend(
         fontsize=12,
         loc="center right",
@@ -319,21 +305,16 @@ def plot_summary(D_all):
     )
     for xi, (a, b) in enumerate(zip(ini_f, ini_r)):
         axt.text(
-            xi - 0.2, a, f"{a:.1f} s", ha="center", va="bottom", fontsize=12
+            xi - 0.2, a, f"{a:.2f} s", ha="center", va="bottom", fontsize=12
         )
         axt.text(
-            xi + 0.2, b, f"{b:.1f} s", ha="center", va="bottom", fontsize=12
+            xi + 0.2, b, f"{b:.2f} s", ha="center", va="bottom", fontsize=12
         )
     axt.set_xticks(
-        x, [f"{s}\n(evolving:\n{e:.1f} s)" for s, e in zip(SETUPS, ev)]
+        x, [f"{s}\n(evolving:\n{e:.2f} s)" for s, e in zip(SETUPS, ev)]
     )
     axt.set_ylim(0, max(ini_f) * 1.5)
     axt.set_ylabel("time in init_kernels() [s]")
-    axt.set_title(
-        f"Kernel set-up time for {N_CONFIGS} runs\nof {N_STEPS} "
-        "steps (am3_mojo)",
-        fontsize=15,
-    )
     axt.legend(fontsize=12, loc="upper center")
     out = os.path.join(FIGS, "reuse_summary.png")
     fig.savefig(out, dpi=130, bbox_inches="tight")

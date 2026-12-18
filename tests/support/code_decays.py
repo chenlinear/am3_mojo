@@ -1,20 +1,21 @@
-"""The code's decay modes, read as text from src/am3_mojo/physics/decays.mojo
-(charm_decay_modes, tau_decay_modes, short_lived_modes) for
-tests/unit/test_added_processes.py and
-literature_checks/kaons/multibody_strangeness.py.
-A final state is a key of charm/charm_decays.py: the sorted names of
-pdg_charm.py, K0 and anti-K0 alike (the code's X_K0)."""
+"""The final states that this module reads do not tell K0 from anti-K0 (the
+X_K0 of the code)."""
 
 import re
 from pathlib import Path
 
 import sympy as sp
 
-from support.paths import ROOT, load_derivation
+from support.paths import MOJO_SRC, load_derivation
 
 L = load_derivation("latex")
 key = load_derivation("charm_decays").key
-DECAYS_MOJO = Path(ROOT, "src", "am3_mojo", "physics", "decays.mojo")
+DECAY_DIR = Path(MOJO_SRC, "am3_mojo", "physics", "decay")
+DEF_FILES = {
+    "charm_decay_modes": "charm.mojo",
+    "tau_decay_modes": "short_lived.mojo",
+    "short_lived_modes": "short_lived.mojo",
+}
 
 
 def mojo_def(src, name):
@@ -25,7 +26,7 @@ def mojo_def(src, name):
 
 
 def decays_def(name):
-    return mojo_def(L.text(DECAYS_MOJO), name)
+    return mojo_def(L.text(DECAY_DIR / DEF_FILES[name]), name)
 
 
 def flat(text):
@@ -36,7 +37,6 @@ def code_number(text):
     return sp.sympify(text.strip(), rational=True)
 
 
-# X_K0 is a K0 or an anti-K0.
 X_NAMES = {
     "X_PIP": "pi+",
     "X_PIM": "pi-",
@@ -127,7 +127,8 @@ LEPTONS = {"e": ("e+", "nu_e"), "mu": ("mu+", "nu_mu")}
 
 
 def code_charm_modes():
-    """The branching ratio br of a mode is as written, before the scaling."""
+    """The branching ratio br of a mode is the value as the code writes it,
+    before the scaling."""
     out = {}
     for s, text in branches(
         decays_def("charm_decay_modes"), "s", BRANCH.get
@@ -223,3 +224,44 @@ def code_short_lived():
         ]
         out[x] = [dict(br=br, fs=fs) for br, fs, _ in modes]
     return out
+
+
+KAON_PARAMETERS = ("P0", "g", "h", "k", "l1", "l2", "l0")
+
+
+def code_kaon_decays():
+    src = L.text(DECAY_DIR / "kaons.mojo")
+    constants = {
+        n: code_number(v)
+        for n, v in re.findall(
+            r"^comptime ((?:BR|AL)_\w+) = ([^\s#]+)", src, re.M
+        )
+    }
+    index = {
+        n: int(i)
+        for n, i in re.findall(r"^comptime (_M_\w+) = (\d+)$", src, re.M)
+    }
+    body = "\n".join(
+        ln.split("#")[0]
+        for ln in mojo_def(src, "kaon_decay_modes").splitlines()
+    )
+    modes = []
+    for call in re.findall(r"KDecayMode\(([^()]*)\)", body):
+        args = [a.strip() for a in call.split(",") if a.strip()]
+        given = dict(a.split("=") for a in args if "=" in a)
+        kind, *masses = [a for a in args if "=" not in a]
+        modes.append(
+            dict(
+                kind=kind,
+                masses=tuple(masses),
+                sym3=given.pop("sym3", "False") == "True",
+                **{p: code_number(given.pop(p, "0")) for p in KAON_PARAMETERS},
+            )
+        )
+        if given:
+            raise ValueError(f"kaon_decay_modes: unknown parameters {given}")
+    if sorted(index.values()) != list(range(len(modes))):
+        raise ValueError(
+            f"kaon_decay_modes: {len(modes)} modes, indices {index}"
+        )
+    return constants, {n: modes[i] for n, i in index.items()}

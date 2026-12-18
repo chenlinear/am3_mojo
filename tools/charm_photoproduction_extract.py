@@ -7,21 +7,23 @@ PDG/COMPAS fit.
 usage: uv run --no-project --with pymupdf --with numpy python -I
        tools/charm_photoproduction_extract.py [pdf]
        > results/tools/charm_photoproduction_extract.txt
-pdf: the PDG figure below (default:
-knowledge/papers/PDG-2026_rpp2022-totalxsec_ReImAmp.pdf if present, else
-downloaded from the PDG into a temporary directory, which needs network
-access). The arXiv source of Goncalves et al. is taken from
-knowledge/papers/arXiv-0905.2067v1.tar.gz (git-ignored) and nothing else. Prints
-the block, laid out by the `ruff format` of .venv. On stderr, it prints the data
-points of the dipole-model figure and the pixel runs of the PDG curve.
+pdf: the PDG figure below. The default is
+knowledge/papers/PDG-2026_rpp2022-totalxsec_ReImAmp.pdf. If that file is not
+present, the script downloads the figure from the PDG into a temporary
+directory, which needs network access.
+The arXiv source of Goncalves et al. comes only from
+knowledge/papers/arXiv-0905.2067v1.tar.gz (git-ignored). The script prints the
+block in the layout of the `ruff format` of .venv. On stderr, it prints the
+data points of the dipole-model figure and the pixel runs of the PDG curve.
 
-* GMM09_IIM, GMM09_BCGC, GMM09_IPSAT: Fig. 1 (left, charm) of Goncalves et al.,
-  the vector file charm_nucleon.eps of the arXiv source (xmgr). The tick marks
-  give x = 435 + 560 log10(W / GeV) and y = 369 + 343 (log10(sigma / nb) - 1)
-  in device units (1/0.24 pt). The legend (lines 966-1014 of the file) names
-  the curves: solid black IIM, dashed blue ([20 20]) bCGC, dash-dotted red
-  ([40 20 12 20]) IP-SAT. One device unit is 0.67 % in sigma, the resolution of
-  the digitization.
+* GMM09_IIM, GMM09_BCGC, GMM09_IPSAT: the curves of Fig. 1 (left, charm) of
+  Goncalves et al. The script reads them from the vector file
+  charm_nucleon.eps of the arXiv source (xmgr). The tick marks give
+  x = 435 + 560 log10(W / GeV) and y = 369 + 343 (log10(sigma / nb) - 1) in
+  device units (1/0.24 pt). The legend (lines 966-1014 of the file) names the
+  curves: solid black IIM, dashed blue ([20 20]) bCGC, dash-dotted red
+  ([40 20 12 20]) IP-SAT. One device unit is 0.67 % in sigma. This is the
+  resolution of the digitization.
 * PDG_CURVE_2026: the gamma p fit curve of the summary figure that the PDG 2026
   web page serves
   (https://pdg.lbl.gov/2026/hadronic-xsections/rpp2022-totalxsec_ReImAmp.pdf,
@@ -45,7 +47,7 @@ PDG_LOCAL = os.path.join(
 PDG_URL = (
     "https://pdg.lbl.gov/2026/hadronic-xsections/rpp2022-totalxsec_ReImAmp.pdf"
 )
-# the data module of the block, whose path gives `ruff format` its settings
+# `ruff format` takes its settings from the path of this data module.
 MODULE = os.path.join(
     ROOT, "tests", "support", "measured", "charm_photoproduction.py"
 )
@@ -58,8 +60,8 @@ MODELS = {
     ("1 0 0", "[40 20 12 20]"): "IP-SAT",
 }
 
-# the PDG figure: log10 sqrt(s) -> column, log10 sigma [mb] -> row (centers of
-# the grid lines)
+# The PDG figure: log10 sqrt(s) -> column and log10 sigma [mb] -> row, at the
+# centers of the grid lines.
 COLS = {
     0: 374.5,
     1: 1271.5,
@@ -80,9 +82,8 @@ ROWS = {
     -3: 4728.5,
     -4: 5401.5,
 }
-# sqrt(s) = 5 GeV x 10^(0.05 k): 25 GeV ... 28 TeV
 SAMPLE_K = (14, 20, 26, 34, 40, 46, 55, 66, 75)
-MAX_RUN = 10  # px: a longer run means a data point covers the line
+MAX_RUN = 10  # A longer run means that a data point covers the line.
 
 
 def log(*a):
@@ -148,8 +149,7 @@ def gmm_curves():
         if m:
             symbols.append((m.group(4), int(m.group(2)), int(m.group(3))))
     curves = {}
-    # the model curves: width 5, more than 10 points, above the bottom of the
-    # frame
+    # The model curves have width 5 and more than 10 points.
     for p in paths:
         name = MODELS.get((p["colour"], p["dash"]))
         if p["width"] == 5 and name and len(p["pts"]) > 10:
@@ -232,7 +232,7 @@ def pdg_curve():
         if rows.size == 0:
             continue
         runs = np.split(rows, np.nonzero(np.diff(rows) > 1)[0] + 1)
-        run = max(runs, key=len)  # the line's own run of pixels
+        run = max(runs, key=len)  # The longest run is that of the line.
         rs, sig = 10**lg, 10 ** ((run.mean() - prow[1]) / prow[0]) * 1e3
         log(
             f"PDG gamma p curve: sqrt(s) = {rs:9.5g} GeV, sigma = {sig:7.2f} "
@@ -255,7 +255,7 @@ def rows_of(cells):
 
 
 def ruff_format(text):
-    """The ruff is that of .venv, because this script runs in a uv environment
+    """The script calls the ruff of .venv, because it runs in a uv environment
     of its own."""
     ruff = os.path.join(ROOT, ".venv", "bin", "ruff")
     return subprocess.run(

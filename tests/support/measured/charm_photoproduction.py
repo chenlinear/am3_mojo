@@ -2,20 +2,21 @@
 curves) behind the charm hadrons of the multi-pion types M4-M7
 (tests/literature_checks/charm/README.md, "Production in photo-hadronic
 interactions"). tests/literature_checks/charm/charm_production.py (cp.*) derives
-that page's table from them and checks the values taken from HEPData records
-against the local copies in knowledge/HEPData/ (git-ignored).
+the table of that page from them. It also checks the values taken from HEPData
+records against the local copies in knowledge/HEPData/ (git-ignored).
 
-Units, unless a docstring says otherwise: photon energies E [GeV] in the nucleon
-rest frame (the page's eps_r), gamma p center-of-momentum energies W [GeV], and
-cross sections [mubarn] per nucleon. Errors are (stat, syst) or (+, -), and the
-values not in a HEPData record were read from the papers, as each docstring
-says. The block between the "generated" markers is digitized by
-tools/charm_photoproduction_extract.py.
+Unless a docstring says otherwise, the photon energies E [GeV] are in the
+nucleon rest frame (the eps_r of the page). The energies W [GeV] are those of
+the gamma p center of momentum, and the cross sections [mubarn] are per nucleon.
+The errors are (stat, syst) or (+, -). The values that are not in a HEPData
+record come from the papers, as each docstring says.
+tools/charm_photoproduction_extract.py digitizes the block between the
+"generated" markers.
 """
 
 SIGMA_CC = (
-    # SLAC Hybrid Facility Photon Collaboration, 20 GeV photons on hydrogen
-    # (bubble chamber)
+    # The SLAC Hybrid Facility Photon Collaboration measured with 20 GeV photons
+    # on hydrogen (bubble chamber).
     dict(
         key="SLAC86",
         exp="SLAC HFP",
@@ -28,8 +29,8 @@ SIGMA_CC = (
         stat=(0.008, 0.008),
         syst=(0.015, 0.010),
     ),
-    # Photon Emulsion Collaboration (WA58), 20-70 GeV photons, emulsion,
-    # 36 c cbar events
+    # The Photon Emulsion Collaboration (WA58) measured with 20-70 GeV photons
+    # on emulsion. It has 36 c cbar events.
     dict(
         key="PEC",
         exp="PEC (WA58)",
@@ -45,7 +46,8 @@ SIGMA_CC = (
         "250 +- 57; Goncalves et al. 2009 (Fig. 1) plot 230 +- 57 "
         "(digitised: 229.9 nb, bar 173.4-286.9 nb)",
     ),
-    # NA14/2, CERN SPS, 40-160 GeV photons, silicon active target
+    # NA14/2 at the CERN SPS measured with 40-160 GeV photons on a silicon
+    # active target.
     dict(
         key="NA14/2",
         exp="NA14/2",
@@ -59,8 +61,8 @@ SIGMA_CC = (
         syst=(0.100, 0.100),
         note="total non-diffractive open charm",
     ),
-    # E691 (Tagged Photon Spectrometer), Fermilab, 80-230 GeV photons on
-    # beryllium, x_F > 0
+    # E691 (Tagged Photon Spectrometer) at Fermilab measured with 80-230 GeV
+    # photons on beryllium, for x_F > 0.
     dict(
         key="E691",
         exp="E691",
@@ -76,8 +78,8 @@ SIGMA_CC = (
         "p. 15); the record's second row, 0.50 +- 0.01 +- 0.05 "
         "(labelled alpha = 0.9), is sigma_Be / 9, i.e. alpha = 1",
     ),
-    # BFP (Berkeley-Fermilab-Princeton multimuon spectrometer), 209 GeV muons on
-    # iron, extrapolated to Q^2 = 0
+    # BFP (Berkeley-Fermilab-Princeton multimuon spectrometer) measured with
+    # 209 GeV muons on iron. It extrapolated the values to Q^2 = 0.
     dict(
         key="BFP100",
         exp="BFP",
@@ -104,8 +106,8 @@ SIGMA_CC = (
         stat=(0.0, 0.0),
         syst=(0.180, 0.130),
     ),
-    # ZEUS, HERA (ep, Q^2 < 4 GeV^2), D*+- extrapolated to all of phase space
-    # with m_c = 1.5 GeV
+    # ZEUS at HERA (ep, Q^2 < 4 GeV^2) extrapolated its D*+- to all of phase
+    # space with m_c = 1.5 GeV.
     dict(
         key="ZEUS163",
         exp="ZEUS",
@@ -130,9 +132,10 @@ SIGMA_CC = (
         stat=(5.2, 5.2),
         syst=(13.9, 8.5),
     ),
-    # H1, HERA: tagged (Q^2 < 0.01 GeV^2) and untagged (Q^2 < 4 GeV^2) samples.
-    # syst = experimental, pdf = the extrapolation with other parton densities
-    # (the paper's third error).
+    # H1 at HERA has a tagged (Q^2 < 0.01 GeV^2) and an untagged
+    # (Q^2 < 4 GeV^2) sample. syst is the experimental error. pdf is that of
+    # the extrapolation with other parton densities (the third error of the
+    # paper).
     dict(
         key="H1tag200",
         exp="H1",
@@ -174,13 +177,11 @@ SIGMA_CC = (
     ),
 )
 """Total charm photoproduction cross sections sigma(gamma N -> c cbar X) per
-nucleon [mubarn], one dict per point. Each dict holds the photon energy E [GeV]
-(fixed target, E_range: the beam's range) or the gamma p energy W [GeV] (HERA,
-W_range: the bin). It also holds the value and its statistical and systematic
-errors as (up, down), and for H1 the extrapolation error of the parton
-densities (pdf). The fit of the charm page adds the errors of a point in
-quadrature, on each side. Left out: the combined W bins of ZEUS and H1 (the same
-events as the two bins each), and SLAC HFP 1984. The 1986 value supersedes
+nucleon [mubarn]. E_range is the range of the beam (fixed target) and W_range is
+the bin (HERA). The errors are (up, down). The fit of the charm page adds the
+errors of a point in quadrature, on each side. The list leaves out the combined
+W bins of ZEUS and H1, because they hold the same events as the two bins of each
+experiment. It also leaves out SLAC HFP 1984. The 1986 value supersedes
 SLAC HFP 1984 and uses the sensitivity of both experiments: SLAC-PUB-3722,
 Sec. II.C.3. E687 (preliminary) is in E687_FN555."""
 
@@ -200,22 +201,22 @@ E687_FN555 = dict(
     extra_syst=0.05,
 )
 """E687 preliminary (FN-555, Table 1): the D*+- photoproduction cross section on
-beryllium, all x_F [mubarn per Be nucleus], (central photon energy [GeV],
-(range), sigma, stat, syst). FN-555 (pp. 15-16) converts it to sigma(c cbar) per
-nucleon: sigma(D*+-)/Be / (0.604 x 9.01^0.93). FN-555 uses 0.604 D*+- per
-c cbar event (LUND string fragmentation, its Table 4) and adds a further 5 %
-systematic error. (Its Tables 2 and 3, other selections of the same events, are
-left out.) No refereed E687 total cross section was found (INSPIRE).
-Frixione et al. 1997 (hep-ph/9702287) show E687's later preliminary values
-(Bellini, La Thuile 1994). They call some measurements
-'totally incompatible with one another', and their example is E687 against
-E691."""
+beryllium, all x_F [mubarn per Be nucleus]. Each row is (the bin's corrected
+average photon energy [GeV], (range), sigma, stat, syst). FN-555 (pp. 15-16)
+converts it to sigma(c cbar) per nucleon: sigma(D*+-)/Be / (0.604 x 9.01^0.93).
+FN-555 uses 0.604 D*+- per c cbar event (LUND string fragmentation, its Table 4)
+and adds a further 5 % systematic error. This dict leaves out its Tables 2
+and 3, which are other selections of the same events. A search of INSPIRE found
+no refereed E687 total cross section. Frixione et al. 1997 (hep-ph/9702287) show
+E687's later preliminary values (Bellini, La Thuile 1994). They call some
+measurements 'totally incompatible with one another', and their example is E687
+against E691."""
 
 SLAC_ASSOCIATED = (0.71, 0.11, 0.06)
 """sigma(gamma p -> anti-D Lambda_c+ X) / sigma(gamma p -> charm) at 20 GeV,
 (value, stat, syst): Abe et al. 1986 (PRD 33, 1; SLAC-PUB-3722), abstract and
-Sec. III.C.1: the excess of anti-D over D decays (75 against 23 seen), weighted
-by the inverse detection efficiency, taken as anti-D Lambda_c+ X."""
+Sec. III.C.1. The paper takes the excess of anti-D over D decays (75 against 23
+seen), weighted by the inverse detection efficiency, as anti-D Lambda_c+ X."""
 SLAC_E_GAMMA = 20.0
 """Photon energy of the SLAC HFP experiment [GeV] (a backscattered laser
 beam)."""
@@ -223,13 +224,13 @@ beam)."""
 FOCUS_LC_ASYMMETRY = (0.111, 0.018, 0.012)
 """(sigma(Lambda_c+) - sigma(anti-Lambda_c-)) / (sum), corrected, (value, stat,
 syst): FOCUS (E831), Link et al. 2004, PLB 581, 39 (hep-ex/0311022v1), abstract
-and Table 1. Photons on BeO (nucleons of both kinds). Lambda_c in
+and Table 1. The photons hit BeO (nucleons of both kinds). The Lambda_c are in
 40 < p_L < 200 GeV/c and p_T^2 < 6 GeV^2 (laboratory), that is, forward of the
 center of momentum."""
 FOCUS_E_GAMMA = (175.0, 45.0)
 """Photon energy [GeV] of the FOCUS sample: mean and width of the Gaussian that
-describes it for reconstructed charm events (hep-ex/0311022, data selection, and
-'<E> ~ 175 GeV' in the description of the experiment)."""
+describes it for reconstructed charm events. The sources are hep-ex/0311022,
+data selection, and '<E> ~ 175 GeV' in the description of the experiment."""
 
 FMNR95_W = (30.0, 100.0, 280.0)
 FMNR95_POINTLIKE = (1.090, 2.826, 5.858)
@@ -298,14 +299,14 @@ PDG_FIT = dict(
 """Total gamma p cross section [mb]: the COMPAS group's HPR1R2 fit,
 sigma = delta [H ln^2(s/s_M) + P^pp] + R1^gp (s/s_M)^-eta1,
 s_M = (m_rho + m_p + M)^2 [GeV^2] (m_rho(770) for the photon). The fit uses the
-data at sqrt(s) >= 5 GeV. The parameters were last printed in the PDG 2016
-review "Plots of cross sections and related quantities", Sec. 51 (C. Patrignani
-et al., Chin. Phys. C 40, 100001), table on p. 9 (M, H, eta1, delta, P of
-pbar(p)/p, R1 of gamma/p). m_rho = 775.26 MeV is from that edition. The 2022
-review (Sec. 53.5) refers to the 2016 review for the parametrization. The 2024
-and 2026 reviews have no total-cross-section section. The PDG 2026 web page
-(pdg.lbl.gov/2026/hadronic-xsections) serves the COMPAS plots and data files of
-2022 (rpp2022-*), whose fit curve is PDG_CURVE_2026 below."""
+data at sqrt(s) >= 5 GeV. The last edition that prints the parameters is the
+PDG 2016 review "Plots of cross sections and related quantities", Sec. 51
+(C. Patrignani et al., Chin. Phys. C 40, 100001), table on p. 9 (M, H, eta1,
+delta, P of pbar(p)/p, R1 of gamma/p). m_rho = 775.26 MeV is from that edition.
+The 2022 review (Sec. 53.5) refers to the 2016 review for the parametrization.
+The 2024 and 2026 reviews have no total-cross-section section. The PDG 2026 web
+page (pdg.lbl.gov/2026/hadronic-xsections) serves the COMPAS plots and data
+files of 2022 (rpp2022-*), whose fit curve is PDG_CURVE_2026 below."""
 
 # --- generated by tools/charm_photoproduction_extract.py ---
 GMM09_IIM = (  # (W [GeV], sigma(gamma p -> c cbar X) [nb]), IIM
@@ -399,12 +400,14 @@ PDG_CURVE_2026 = (  # (sqrt(s) [GeV], sigma_tot(gamma p) [mubarn])
 """GMM09_IIM, GMM09_BCGC, GMM09_IPSAT: Goncalves, Machado & Meneses 2009 (PRD
 80, 034021; arXiv:0905.2067v1), Fig. 1 left, sigma(gamma p -> c cbar X) [nb]
 against W [GeV] in three dipole models (IIM, bCGC, IP-SAT, all with
-m_c = 1.4 GeV, direct photon only, times (1 - x)^7 toward threshold), from the
-vector file charm_nucleon.eps of the arXiv source.
-The curves are drawn at every 0.1 in log10 W up to W = 1000 GeV, the end of the
-figure. The digitization is exact to the file's resolution (0.67 % in sigma).
+m_c = 1.4 GeV, direct photon only, times (1 - x)^7 toward threshold). The
+curves come from the vector file charm_nucleon.eps of the arXiv source.
+The figure draws the curves at every 0.1 in log10 W up to W = 1000 GeV, the end
+of the figure. The digitization is exact to the file's resolution (0.67 % in
+sigma). Of the three curves as published, IP-SAT describes the HERA points
+best, so the charm page takes it.
 PDG_CURVE_2026: the gamma p fit curve of the summary figure that the PDG 2026
 web page serves
 (https://pdg.lbl.gov/2026/hadronic-xsections/rpp2022-totalxsec_ReImAmp.pdf,
-raster 5834 x 5671 px, 0.34 % per pixel in sigma). The curve is digitized at
-nine points where no data point covers the line."""
+raster 5834 x 5671 px, 0.34 % per pixel in sigma). The tool digitizes the curve
+at nine points where no data point covers the line."""

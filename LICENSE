@@ -1,8 +1,8 @@
-am3_mojo is a Mojo port of AM3 (https://gitlab.desy.de/am3/am3) and is
-distributed under the same BSD 3-Clause license as AM3. The copyright notice of
-the original AM3 code is retained below.
+am3_mojo is distributed under the BSD 3-Clause license of AM3
+(https://gitlab.desy.de/am3/am3). The copyright notice of the original AM3 code
+is retained below.
 
-Copyright of the port: the am3_mojo contributors.
+Copyright of the am3_mojo code: the am3_mojo contributors.
 
 --------------------------------------------------------------------------------
 

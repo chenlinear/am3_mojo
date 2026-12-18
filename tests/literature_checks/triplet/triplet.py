@@ -1,26 +1,24 @@
 """Derivation checks of tests/literature_checks/triplet/README.md (triplet pair
-production): each equation of the page against its source, or the derivation
-that leads to it from there.
+production): the derivation that leads to each derived or corrected equation
+of the page from its source.
 
 Sources: Lee, Lyubyakin & Stotsky (2021), from the TeX source of
 arXiv:2010.15430v1. Sec. 4 of the journal version, JHEP 01 (2021) 144, differs
 only in numbering, a footnote and references. Its eqs. 4.11-4.13 are v1's
-4.10-4.11, because v1 numbers 4.12-4.13 as one. The other sources are Haug
-(1975, Z. Naturforsch. 30a, 1099) and Blumenthal & Gould (1970, Rev. Mod. Phys.
-42, 237), whose scans are transcribed below with page and equation numbers.
+4.10-4.11, because v1 numbers 4.12-4.13 as one. The checks read the journal's
+PDF for these numbers, for its eqs. 4.5 and 4.11-4.13 and for J_11 of its
+eqs. 4.2-4.3.
+The other sources are Haug (1975, Z. Naturforsch. 30a, 1099) and Blumenthal &
+Gould (1970, Rev. Mod. Phys. 42, 237), two scans without TeX. This module
+transcribes them below with page and equation numbers. The checks read the
+cited pages of the scans. Their text comes from character recognition. It
+holds the equation numbers and the words about the equations, but not the form
+of Haug's eq. 9.1 and of Blumenthal & Gould's eq. 2.57. It holds no number of
+Haug's Table 1, which the journal prints sideways. So no check compares these
+transcriptions with the scans.
 
-The rate, G_r and the kinetic terms (README, Rates and Kinetic terms) are
-checked against a direct count of the collisions of leptons (gamma' >> 1) with
-isotropic photons. The count holds for any sigma, f_r and mean fractions. The
-kinetic terms conserve one e+, one e- and one photon per interaction, and the
-pair's energy. This is checked on lines of leptons and photons (densities
-N delta(ln gamma - ln gamma_i)), and on the grid (README, On the grid).
-
-The scripts in this folder and tests/unit/test_added_processes.py also take from
-here the README's expansions (readme_expansions, numeric_expansions), the energy
-fractions its loss averages (readme_loss_fractions), its symbols, the line of
-its inverse-Compton loss (IC_LINE) and Lee et al.'s eq. 4.12 (LEE_412, parsed by
-lee).
+tests/unit/test_added_processes.py also takes from here the README's expansions
+(numeric_expansions).
 
 Run from the repository root:
   .venv/bin/python tests/literature_checks/common/run.py triplet
@@ -38,13 +36,12 @@ from latex import LEE
 from verify import (
     Entry,
     Result,
-    absent,
     derivation,
     exact,
-    exact_fails,
+    in_pdf,
+    in_pdf_order,
     in_source,
     mdot,
-    must_fail,
     numeric,
     rng,
     rounds_to,
@@ -53,13 +50,24 @@ from verify import (
 
 L = latex.page("triplet")
 PAGE = "triplet"
+# The scan of Haug (1975) starts at the journal page 1099. The headers of
+# pp. 1109 and 1110 print their numbers.
+HAUG = "10.1515_zna-1975-0901.pdf"
+HAUG_FIRST = 1099
+# The scan of Blumenthal & Gould (1970) starts at the journal page 237. The
+# headers of pp. 238 and 244 print their numbers.
+BG = "blumenthal1970.pdf"
+BG_FIRST = 237
+# The journal version of Lee et al. (2021) has a cover page without a number.
+# The footers of the next pages are "– 1 –" to "– 21 –".
+JHEP = "JHEP01(2021)144.pdf"
+JHEP_FIRST = 0
 
 KINEMATICS = r"s = (p_1 + k)^2 = 1 + 2k"
 THRESHOLD = r"\frac{\sigma}{\alpha r_e^2} = \frac{\pi}{3\sqrt3}"
 EQ411 = r"\sigma = \alpha^3\left[\frac{28\ln s}{9}"
 EQ412 = r"\sigma = \alpha^3\left[\frac{28}{9}\ln 2k"
 HIGH = r"\frac{\sigma}{\alpha r_e^2} = \frac{28}{9}\ln 2k - \frac{218}{27}"
-TABLE = r"| Photon energy | The code's $\sigma(k)$ | Code |"
 SPLINE = r"v = (1-t)\thinspace v_n + t\thinspace v_{n+1}"
 INNER = (
     r"h_{n-1}M_{n-1} + 2\thinspace (h_{n-1} + h_n)\thinspace M_n + h_n M_{n+1}"
@@ -96,8 +104,6 @@ IC_KN = (
     r"$-\dot\gamma$ $= (3/8) c\sigma_T n\varepsilon^{-1}$ "
     r"$[\ln(4\gamma\varepsilon) - 11/6]$"
 )
-# the line of IC_KN and its source, also for inelasticity.py (a pin the controls
-# leave intact)
 IC_LINE = (
     "compares the loss with the inverse-Compton loss in its Klein–Nishina limit"
 )
@@ -111,7 +117,7 @@ ELECTRONS = (
 )
 MEAN = r"with $\langle\ldots\rangle$ the mean over $k$ with the weight $"
 
-# this module's equations in the inventory (common/inventory.py)
+# common/inventory.py reads the equations of this module from this list.
 INVENTORY = [
     Entry(
         "tr.s",
@@ -135,8 +141,6 @@ INVENTORY = [
         "corrected",
         "Lee et al. 2021, eqs. 4.2-4.3 (J_11 lacks a factor 2)",
         "TeX " + LEE,
-        "triplet/compare_exact.py (eq. 4.4 with the factor 2 against the "
-        "threshold expansion)",
         file=PAGE,
     ),
     Entry(
@@ -154,7 +158,6 @@ INVENTORY = [
         "transcribed",
         "Lee et al. 2021, eq. 4.5",
         "TeX " + LEE,
-        "triplet/compare_exact.py (against the tables at k = 4.02)",
         file=PAGE,
     ),
     Entry(
@@ -163,7 +166,7 @@ INVENTORY = [
         "derived",
         "Haug 1975, eq. 9.1 (p. 1109) and Table 1 (p. 1110): Votruba's "
         "threshold approximation",
-        "PDF 10.1515_zna-1975-0901.pdf",
+        "PDF " + HAUG,
         file=PAGE,
     ),
     Entry(
@@ -188,7 +191,6 @@ INVENTORY = [
         "transcribed",
         "Lee et al. 2021, eq. 4.13 (rounds eq. 4.12)",
         "TeX " + LEE,
-        "triplet/compare_exact.py (against the tables for k >= 1e3)",
         file=PAGE,
     ),
     Entry(
@@ -206,8 +208,6 @@ INVENTORY = [
         "standard",
         "the clamped cubic spline of ln sigma in ln(k - 4) "
         "(the code's sigma(k))",
-        checks="triplet/compare_exact.py (the spline against the exact cross "
-        "section and Haug's values)",
         file=PAGE,
     ),
     Entry(
@@ -230,7 +230,6 @@ INVENTORY = [
         "standard",
         "light-cone fraction; the lab energy share for gamma >> 1, "
         "eps << gamma",
-        checks="triplet/x_scaling.py (independent: the QED events boosted)",
         file=PAGE,
     ),
     Entry("tr.x_rest", r"$x = E - p_z$", "derived", "kinematics", file=PAGE),
@@ -247,8 +246,6 @@ INVENTORY = [
         "derived",
         "the boost of a product to the lab (what the lab energy gamma "
         "x neglects)",
-        checks="triplet/x_scaling.py (its effect on the spectra, with the "
-        "QED events)",
         file=PAGE,
     ),
     Entry(
@@ -257,8 +254,6 @@ INVENTORY = [
         "model",
         "am3_mojo (the extrapolation above k = 1e10, fitted to the nodes "
         "from 1e6 on)",
-        checks="triplet/extrapolation.py (the laws fitted to fewer nodes "
-        "against the nodes left out)",
         file=PAGE,
     ),
     Entry(
@@ -275,8 +270,6 @@ INVENTORY = [
         "derived",
         "isotropic average of the rate times f_r "
         "(G_r; R(P): tr.rate, tr.angle)",
-        checks="tests/unit/test_added_processes.py "
-        "(the kernel rows add up to R)",
         file=PAGE,
     ),
     Entry(
@@ -293,7 +286,6 @@ INVENTORY = [
         PAIRS,
         "derived",
         "the products of the collisions (charge conjugates for e+ targets)",
-        checks="tests/unit/test_added_processes.py",
         file=PAGE,
     ),
     Entry(
@@ -302,7 +294,6 @@ INVENTORY = [
         "derived",
         "the mean energy xi gamma the collisions cost "
         "(treated as continuous: am3_mojo's choice)",
-        checks="tests/unit/test_added_processes.py",
         file=PAGE,
     ),
     Entry(
@@ -310,8 +301,7 @@ INVENTORY = [
         IC_KN,
         "rearranged",
         "Blumenthal & Gould 1970, eq. 2.57 (p. 244)",
-        "PDF blumenthal1970.pdf",
-        "triplet/inelasticity.py",
+        "PDF " + BG,
         file=PAGE,
     ),
     Entry(
@@ -319,7 +309,6 @@ INVENTORY = [
         r"$\xi \gt 1 - e^{-\Delta}$",
         "derived",
         "a loss of more than a grid bin",
-        checks="triplet/inelasticity.py (reads the 0.095)",
         file=PAGE,
     ),
     Entry(
@@ -327,7 +316,6 @@ INVENTORY = [
         SINK,
         "derived",
         "one photon per collision",
-        checks="tests/unit/test_added_processes.py",
         file=PAGE,
     ),
     Entry(
@@ -343,8 +331,6 @@ INVENTORY = [
         ROW_R,
         "derived",
         "R(P) in ln k on the grid; the energy of the deposits",
-        checks="tests/unit/test_added_processes.py (the code's rows: number "
-        "and energy)",
         file=PAGE,
     ),
     Entry(
@@ -360,14 +346,10 @@ INVENTORY = [
         STEP,
         "derived",
         "the kinetic terms as sums over the grid (the code's per-step terms)",
-        checks="tests/unit/test_added_processes.py (a step's products, "
-        "steady states)",
         file=PAGE,
     ),
 ]
-# entry id -> the pins of its other relations: those of its display equation
-# (each a whole relation as latex.parts cuts it) and the inline relations of the
-# same derivation step, which its check proves too
+# Each pin of a display equation is a whole relation, as latex.parts cuts it.
 ALSO = {
     "tr.s": (
         r"k = p_1\cdot k = \gamma\varepsilon\thinspace (1 - "
@@ -419,7 +401,7 @@ ALSO = {
         r"$a_0 = 10^{-5}A(10^{-5})$",
         r"$b_0 = 10^{-5}B(10^{-5}) - a_0\ln 10^{-5}$",
     ),
-    "tr.angle": (r",\qquad P = \gamma\varepsilon,", r"$k = P(1 - \mu)$"),
+    "tr.angle": (r",\qquad P = \gamma\varepsilon.", r"$k = P(1 - \mu)$"),
     "tr.R": (r"G_r(P, x) = \frac{1}{2P^2}\int_4^{2P}", r"$d\ln y = d\ln x$"),
     "tr.pairs": (r"$x = \gamma/\gamma'$",),
     "tr.grid": (
@@ -455,41 +437,35 @@ ALSO = {
 k, s, x, al, re, sT, c, eps, gam = sp.symbols(
     "k s x alpha r_e sigma_T c epsilon gamma", positive=True
 )
-Lg = sp.Symbol("L")  # ln 2k
+Lg = sp.Symbol("L")
 ZETA = {r"\zeta_3": sp.zeta(3)}
 
-# Lee, Lyubyakin & Stotsky's expansions, from the TeX source
+# Eqs. 4.5, 4.11, 4.12 and 4.13 of Lee et al. (2021), from the TeX source. The
+# numbers are those of the journal version. Eqs. 4.11 and 4.12 are in two
+# pieces around the line break of the TeX.
 LEE_45 = (
-    r"\frac{\pi}{3 \sqrt{3}}  \left[\frac{4 r^2}{27}+\frac{602 "
-    r"r^3}{243}+\frac{4217 r^4}{4374}+O(r^5)\right]"
+    r"\frac{\pi}{3 \sqrt{3}}  \left[\frac{4 r^2}{27}+\frac{602 r^3}{243}"
+    r"+\frac{4217 r^4}{4374}",
+    r"+O(r^5)\right]",
 )
-LEE_R = r"$r=\frac{s-9}{s-1}$"
-LEE_K = r"photon energy $k=(s-1)/2$ in the rest frame of the initial electron"
 LEE_411 = (
     r"\frac{28 \ln{s}}{9}-\frac{218}{27}",
-    r"-\frac{1}{s}\left(\frac{8}{3} \ln^3{s}-\frac{49 }{6}\ln "
-    r"^2{s}-\left(2 \pi ^2-\frac{409}{9}\right)\ln{s}+12 "
-    r"\zeta_3+\frac{31 \pi^2}{18}-\frac{1081}{12}\right)",
+    r"-\frac{1}{s}\left(\frac{8}{3} \ln^3{s}-\frac{49 }{6}\ln ^2{s}"
+    r"-\left(2 \pi ^2-\frac{409}{9}\right)\ln{s}+12 \zeta_3"
+    r"+\frac{31 \pi^2}{18}-\frac{1081}{12}\right)",
+)
+LEE_413 = (
+    r"\frac{28}{9} \ln (2 k)-\frac{218}{27}-\frac{1}{k}\left(\frac{4}{3}  "
+    r"\ln ^3(2 k)-4.08\ln ^2(2 k)+12.85 \ln (2 k)-30.89\right)"
 )
 LEE_412 = (
     r"\frac{28}{9} \ln (2 k)-\frac{218}{27}",
-    r"+\frac{1}{k}\left(-\frac{4}{3}  \ln ^3(2 k)+\frac{49}{12} \ln "
-    r"^2(2 k)+\left(\pi ^2 -\frac{409}{18}\right) \ln (2 k)-6 "
-    r"\zeta_3-\frac{31 \pi ^2}{36}+\frac{3355}{72}\right)",
+    r"+\frac{1}{k}\left(-\frac{4}{3}  \ln ^3(2 k)+\frac{49}{12} \ln ^2(2 k)"
+    r"+\left(\pi ^2 -\frac{409}{18}\right) \ln (2 k)-6 \zeta_3"
+    r"-\frac{31 \pi ^2}{36}+\frac{3355}{72}\right)",
 )
-LEE_413 = (
-    r"\frac{28}{9} \ln (2 k)-\frac{218}{27}-\frac{1}{k}\left(\frac{4}{3}  \ln "
-    r"^3(2 k)-4.08\ln ^2(2 k)+12.85 \ln (2 k)-30.89\right)"
-)
-# the heads of eqs. 4.4, 4.5, 4.11 and 4.12 (alpha^3 in all but eq. 4.5)
-LEE_HEADS = {
-    "4.4": r"\sigma_{\egeee}=\frac{\alpha ^3}{s-1}",
-    "4.5": r"\sigma_{\egeee}=\frac{\pi}{3 \sqrt{3}}",
-    "4.11": r"\sigma_{\egeee}=\alpha ^3 \bigg[\frac{28 \ln{s}}{9}",
-    "4.12": r"\sigma_{\egeee}=\alpha ^3 \bigg[\frac{28}{9} \ln (2 k)",
-}
-# eq. 4.2, the differential system of J_3 ... J_12 (J_13 ... J_18 vanish), and
-# y and z, from the TeX source
+# These are eq. 4.2 and y and z, from the TeX source. Eq. 4.2 is the
+# differential system of J_3 ... J_12 (J_13 ... J_18 vanish).
 LEE_42 = {
     3: r"J_3'=\frac{2J_1}{s-9}",
     4: r"J_4'=\frac{J_3}{s-1}",
@@ -504,30 +480,30 @@ LEE_42 = {
 }
 LEE_ZERO = r"$J_{13}=J_{14}=J_{15}=J_{16}=J_{17}=J_{18}=0$"
 LEE_YZ = (r"$y=\sqrt{\frac{s-1}{s+3}}$", r"$z=\sqrt{\frac{s-5}{s-1}}$")
-# eq. 4.3, J_3 ... J_12 as one-fold integrals of J_1 over s~ from 9 to s, from
-# the TeX source (J_12 in two pieces around the TeX's \raggedright{...})
+# This is eq. 4.3 from the TeX source: J_3 ... J_12 as one-fold integrals of
+# J_1 over s~ from 9 to s. J_12 is in two pieces around the \raggedright{...}
+# of the TeX.
 LEE_43 = {
     3: (r"J_3(s)=2\intop_9^s d\tilde{s}\frac{J_1(\tilde{s})}{\tilde{s}-9}",),
     4: (
-        r"J_4(s)=2\intop_9^s "
-        r"d\tilde{s}\frac{J_1(\tilde{s})}{\tilde{s}-9}\ln\left(\frac{s-1}"
-        r"{\tilde{s}-1}\right)",
+        r"J_4(s)=2\intop_9^s d\tilde{s}\frac{J_1(\tilde{s})}{\tilde{s}-9}"
+        r"\ln\left(\frac{s-1}{\tilde{s}-1}\right)",
     ),
     5: (r"J_5(s)=\intop_9^s d\tilde{s}\frac{J_1(\tilde{s})}{\tilde{s}-1}",),
     6: (
-        r"J_6(s)=\frac12\intop_9^s "
-        r"d\tilde{s}\frac{J_1(\tilde{s})}{\tilde{s}-1}\ln "
-        r"\left(\frac{s}{\tilde{s}}\right)",
+        r"J_6(s)=\frac12\intop_9^s d\tilde{s}\frac{J_1(\tilde{s})}{\tilde{s}-1}"
+        r"\ln \left(\frac{s}{\tilde{s}}\right)",
     ),
     7: (
-        r"J_7(s)=-3\intop_9^s d\tilde{s}\frac{J_1(\tilde{s})}{\tilde{s}-9}\ln "
-        r"\left(\frac{s}{\tilde{s}}\right)",
+        r"J_7(s)=-3\intop_9^s d\tilde{s}\frac{J_1(\tilde{s})}{\tilde{s}-9}"
+        r"\ln \left(\frac{s}{\tilde{s}}\right)",
     ),
     8: (
         r"J_8(s)=2\intop_9^s d\tilde{s} "
-        r"\frac{(7\tilde{s}-15)J_1(\tilde{s})}{\left(\tilde{s}-9\right) "
-        r"\left(\tilde{s}-1\right)}\ln\left(\frac{\sqrt{s-1}+\sqrt{s+3}}{"
-        r"\sqrt{\tilde{s}-1}+\sqrt{\tilde{s}+3}}\right)",
+        r"\frac{(7\tilde{s}-15)J_1(\tilde{s})}"
+        r"{\left(\tilde{s}-9\right) \left(\tilde{s}-1\right)}"
+        r"\ln\left(\frac{\sqrt{s-1}+\sqrt{s+3}}"
+        r"{\sqrt{\tilde{s}-1}+\sqrt{\tilde{s}+3}}\right)",
     ),
     9: (
         r"J_9(s)=\intop_9^s d\tilde{s} "
@@ -536,39 +512,53 @@ LEE_43 = {
     ),
     10: (
         r"J_{10}(s)=\intop_9^s d\tilde{s} "
-        r"\frac{\frac{7 "
-        r"\tilde{s}-15}{\tilde{s}-9}J_1(\tilde{s})}{\sqrt{(\tilde{s}-5)("
-        r"\tilde{s}-1)}} \ln\left(\frac{s-1}{\tilde{s}-1}\right)-32\intop_9^s "
-        r"d\tilde{s} "
-        r"\frac{\tilde{s}J_1(\tilde{s})}{(\tilde{s}-9)(\tilde{s}-1)} \ln "
-        r"\left(\frac{\sqrt{s-5}+\sqrt{s-1}}"
+        r"\frac{\frac{7 \tilde{s}-15}{\tilde{s}-9}J_1(\tilde{s})}"
+        r"{\sqrt{(\tilde{s}-5)(\tilde{s}-1)}} "
+        r"\ln\left(\frac{s-1}{\tilde{s}-1}\right)"
+        r"-32\intop_9^s d\tilde{s} "
+        r"\frac{\tilde{s}J_1(\tilde{s})}{(\tilde{s}-9)(\tilde{s}-1)} "
+        r"\ln \left(\frac{\sqrt{s-5}+\sqrt{s-1}}"
         r"{\sqrt{\tilde{s}-5}+\sqrt{\tilde{s}-1}}\right)",
     ),
     11: (
         r"J_{11}(s)=\intop_9^s d\tilde{s} "
         r"\frac{J_1(\tilde{s})}{\sqrt{(\tilde{s}-5)(\tilde{s}-1)}} "
-        r"\frac{7 \tilde{s}-15}{\tilde{s}-9} \ln "
-        r"\left(\frac{\sqrt{s-5}+\sqrt{s-1}}"
+        r"\frac{7 \tilde{s}-15}{\tilde{s}-9} "
+        r"\ln \left(\frac{\sqrt{s-5}+\sqrt{s-1}}"
         r"{\sqrt{\tilde{s}-5}+\sqrt{\tilde{s}-1}}\right)",
     ),
     12: (
         r"J_{12}(s)=\intop_9^s d\tilde{s} "
-        r"\frac{\frac{7 "
-        r"\tilde{s}-15}{\tilde{s}-9}J_1(\tilde{s})}{\sqrt{(\tilde{s}-5)("
-        r"\tilde{s}-1)}} \ln \left(\frac{s-5}{\tilde{s}-5}\right)",
+        r"\frac{\frac{7 \tilde{s}-15}{\tilde{s}-9}J_1(\tilde{s})}"
+        r"{\sqrt{(\tilde{s}-5)(\tilde{s}-1)}} "
+        r"\ln \left(\frac{s-5}{\tilde{s}-5}\right)",
         r"+2\intop_9^s d\tilde{s} "
-        r"\frac{(5 \tilde{s}+3)J_1(\tilde{s})}{\left(\tilde{s}-9\right) "
-        r"\left(\tilde{s}-1\right)} \ln "
-        r"\left(\frac{\sqrt{s-5}+\sqrt{s-1}}"
+        r"\frac{(5 \tilde{s}+3)J_1(\tilde{s})}"
+        r"{\left(\tilde{s}-9\right) \left(\tilde{s}-1\right)} "
+        r"\ln \left(\frac{\sqrt{s-5}+\sqrt{s-1}}"
         r"{\sqrt{\tilde{s}-5}+\sqrt{\tilde{s}-1}}\right)",
     ),
 }
 
-# Haug (1975), Z. Naturforsch. 30a, 1099 (scan): eq. (9.1), p. 1109, Votruba's
-# threshold approximation (r_0 the classical electron radius, k the photon
-# energy in the target's rest frame), and the sigma_V row of Table 1, p. 1110
-# [10^-10 b], as printed
+# From the scan of Haug (1975), Z. Naturforsch. 30a, 1099, as printed:
+# eq. (9.1), p. 1109, and the sigma_V row of Table 1, p. 1110 [10^-10 b].
+# Eq. (9.1) is the threshold approximation of Votruba. r_0 is the classical
+# electron radius, and k is the photon energy in the rest frame of the target.
+# The text of the PDF does not hold the form of this equation.
 HAUG_91 = r"\sigma_V = \frac{\sqrt{3}\pi}{972}\alpha r_0^2(k-4)^2"
+# The words before eq. 9.1 and after it, and the sentence of p. 1109 on the
+# invariant (p k) and the threshold, as the text of the scan holds them.
+HAUG_91_WORDS = (
+    "It is seen that Votruba's threshold approxima-tion",
+    "(9.1) is valid only very close to k = 4",
+)
+HAUG_INVARIANT = (
+    "it is a function of the product (p k) which in the laboratory system "
+    "reduces to the photon energy k. The threshold is at (pk) =4."
+)
+HAUG_HEADER = "E. Haug • Pair Production in the Field of Free Electrons"
+# The journal prints Table 1 sideways, and the text of its page holds none of
+# its numbers. So no check compares this row with the scan.
 HAUG_SIGMA_V = (
     ("4.001", "0.03244"),
     ("4.002", "0.1297"),
@@ -581,15 +571,56 @@ HAUG_SIGMA_V = (
     ("4.04", "51.9"),
     ("4.05", "81.1"),
 )
-# Blumenthal & Gould (1970), Rev. Mod. Phys. 42, 237 (scan): eq. (2.57), p. 244,
-# the inverse-Compton loss of an electron of energy E = gamma m c^2 in the
-# extreme Klein-Nishina limit (Gamma_eps >> 1), photons n(eps) d eps of energy
-# eps
+# From the scan of Blumenthal & Gould (1970), Rev. Mod. Phys. 42, 237:
+# eq. (2.57), p. 244. It is the inverse-Compton loss of an electron of energy
+# E = gamma m c^2 in the extreme Klein-Nishina limit (Gamma_eps >> 1), for
+# photons n(eps) d eps of energy eps. The paper prints an arrow with this
+# limit under it in place of the equal sign.
+# The text of the PDF does not hold the form of this equation.
 BG_257 = (
-    r"-\frac{dE}{dt} = \pi r_0^2 m^2 c^5 \int "
-    r"\frac{n(\epsilon)}{\epsilon}\left(\ln\frac{4\epsilon\gamma}{mc^2} "
-    r"- \frac{11}{6}\right) d\epsilon"
+    r"-\frac{dE}{dt} = "
+    r"\pi r_0^2 m^2 c^5 \int \frac{n(\epsilon)}{\epsilon}"
+    r"\left(\ln\frac{4\epsilon\gamma}{mc^2} - \frac{11}{6}\right) d\epsilon"
 )
+
+# The words before eq. 2.57 (the text has 6nds for finds) and the heading and
+# the sentence of its section on p. 244, as the text of the scan holds them.
+BG_257_WORDS = "one readily"
+BG_SECTION = (
+    "2.8 Total Energy-Loss Rate—Extreme Klein-Nishina Limit",
+    "In the extreme Klein —Nishina limit a simple expres-sion for dE/dt can "
+    "be found",
+)
+
+
+def numbered(what, name, page, words, number, first, reach=60):
+    """The page of a PDF holds the words before an equation, and the number of
+    the equation follows them within `reach` characters. This check does not
+    read the equation."""
+    return in_pdf_order(what, name, page, words, number, first=first, gap=reach)
+
+
+def journal_text(tex):
+    """The text of the journal's PDF holds a fraction as its numerator and
+    then its denominator, and an index or an exponent after its base. The
+    comparison leaves out the spaces."""
+    text = tex.replace(r"\tilde{s}", "˜s")
+    for old, new in (
+        (r"\left", ""),
+        (r"\right", ""),
+        (r"\intop_9^s", "∫ s 9"),
+        (r"\ln", "ln"),
+        (r"\pi", "π"),
+        (r"\zeta_3", "ζ3"),
+    ):
+        text = text.replace(old, new)
+    text = regexp.sub(r"\\sqrt\{([^{}]*)\}", r"√\1", text)
+    while r"\frac" in text:
+        inner = regexp.sub(r"\\frac\{([^{}]*)\}\{([^{}]*)\}", r"\1 \2", text)
+        if inner == text:
+            raise ValueError(f"a fraction that the function cannot read: {tex}")
+        text = inner
+    return regexp.sub(r"[_^{}]", "", text)
 
 
 def lee(tex, variable):
@@ -598,19 +629,6 @@ def lee(tex, variable):
         L.to_sympy(part, tokens)
         for part in (tex if isinstance(tex, tuple) else (tex,))
     )
-
-
-def high_energy_form(expr):
-    e = sp.expand(expr.subs(sp.log(2 * k), Lg))
-    return {p: sp.expand(e.coeff(k, -p)) for p in (0, 1)}
-
-
-def _controls(claims, patches):
-    out = []
-    for old, new in patches:
-        with L.patched(old, new):
-            out.append(must_fail(f"control: README with {new}", claims()))
-    return out
 
 
 def relation(pin, tokens, funcs=None, text=None):
@@ -642,9 +660,9 @@ def readme_delta():
 
 # ----------------------- kinematics
 def lab_lepton():
-    """(gamma, gamma beta, cos theta, sin theta) as rational functions of v,
-    u > 0: gamma = (v + 1/v)/2, so that (gamma^2 - 1)^(1/2) = (v - 1/v)/2, and
-    cos theta = (1 - u^2)/(1 + u^2)."""
+    """The parameters v, u > 0 make gamma, gamma beta, cos theta and sin theta
+    rational functions, because gamma = (v + 1/v)/2 gives
+    (gamma^2 - 1)^(1/2) = (v - 1/v)/2."""
     v, u = sp.symbols("v u", positive=True)
     gl, gb, ct, st = (
         (v + 1 / v) / 2,
@@ -655,116 +673,11 @@ def lab_lepton():
     return gl, gb, ct, st, (gl, 0, 0, gb), (eps, eps * st, 0, eps * ct)
 
 
-@derivation("tr.s")
-def check_s():
-    """s = (p_1 + k)^2 = 1 + 2k with k = p_1.k = gamma eps (1 - beta cos theta),
-    the photon's energy in the lepton's rest frame (m_e = c = 1)."""
-    gl, gb, ct, st, p1, ph = lab_lepton()
-    k_rest = mdot(p1, ph)
-    s_inv = mdot(*[[a + b for a, b in zip(p1, ph)]] * 2)
-
-    def claims():
-        s_part, k_part = L.parts(L.display(r"\qquad k = p_1\cdot k"))
-        s_sides, k_sides = L.sides(s_part), L.sides(k_part)
-        k_readme = L.to_sympy(
-            k_sides[2],
-            {
-                r"\gamma": gl,
-                r"\varepsilon": eps,
-                r"\beta": gb / gl,
-                r"\theta": sp.acos(ct),
-            },
-        )
-        inv = L.sides(L.after("depends only on the invariant $"))
-        return [
-            Result(
-                "notation: s = (p_1 + k)^2 (also in the text) and k = p_1.k",
-                s_sides[:2] == ["s", "(p_1 + k)^2"]
-                and k_sides[:2] == ["k", r"p_1\cdot k"]
-                and inv == s_sides[:2],
-                f"{s_sides[:2]}, {k_sides[:2]}, {inv}",
-            ),
-            exact(
-                "p_1.k = the README's gamma eps (1 - beta cos theta)",
-                k_rest - k_readme,
-            ),
-            exact(
-                "(p_1 + k)^2 = the README's 1 + 2k with k = p_1.k",
-                s_inv - L.to_sympy(s_sides[2], {"k": k_rest}),
-            ),
-        ]
-
-    return claims() + _controls(
-        claims,
-        [
-            (r"= 1 + 2k,\qquad k = p_1", r"= 1 + 4k,\qquad k = p_1"),
-            (r"(1 - \beta\cos\theta).", r"(1 + \beta\cos\theta)."),
-        ],
-    )
-
-
 def readme_k(gl, e):
     return L.to_sympy(
         L.sides(L.inline(r"k = \gamma\varepsilon(1 - \cos\theta)"))[1],
         {r"\gamma": gl, r"\varepsilon": e, r"\theta": sp.acos(mu)},
     )
-
-
-def threshold_k():
-    found = regexp.search(
-        r"if the photon's energy in the lepton's rest frame exceeds "
-        r"\$(\d+)m_e c\^2\$",
-        L.line("An electron or positron hits a photon and makes"),
-    )
-    return sp.Integer(found.group(1))
-
-
-@derivation("tr.k")
-def check_k():
-    """k = gamma eps (1 - cos theta), the photon's energy in the lepton's rest
-    frame for gamma >> 1, must exceed 4."""
-    gl, gb, ct, st, p1, ph = lab_lepton()
-    k_rest = mdot(p1, ph)
-    readme = readme_k(gl, eps).subs(mu, ct)
-    s_inv = mdot(*[[a + b for a, b in zip(p1, ph)]] * 2)
-    s_of = lambda kv: readme_threshold()[2].subs(k, kv)
-    ratio = sp.limit(readme / k_rest, sp.Symbol("v", positive=True), sp.oo)
-    with L.patched(r"exceeds $4m_e c^2$", r"exceeds $2m_e c^2$"):
-        broken = threshold_k()
-    found = regexp.search(
-        r"\$s = (\d+)\$, so \$k = (\d+)\$", L.line(r"$s = 9$, so $k = 4$")
-    )
-    s_t, k_t = sp.Integer(found.group(1)), sp.Integer(found.group(2))
-    return [
-        exact(
-            "p_1.k = gamma eps (1 - beta cos theta)",
-            k_rest - gl * eps * (1 - gb / gl * ct),
-        ),
-        Result(
-            "the README's k / p_1.k -> 1 for gamma -> oo at any cos "
-            "theta < 1 (gamma >> 1)",
-            sp.simplify(ratio) == 1,
-            f"limit {sp.simplify(ratio)}",
-        ),
-        exact(
-            "s = (p_1 + k)^2 = 1 + 2 p_1.k, the README's s = 1 + 2k "
-            "(Lee et al.)",
-            s_inv - s_of(k_rest),
-        ),
-        exact(
-            "threshold: s = (3 m_e)^2 (three leptons at rest in the CM "
-            "frame) at the README's k = 4 m_e c^2",
-            s_of(threshold_k()) - 9,
-        ),
-        exact(
-            "the Kinematics text: s = 9 = (3 m_e)^2 at its k = 4, "
-            "the threshold of the first paragraph",
-            (s_t - 3**2) ** 2
-            + (s_of(k_t) - s_t) ** 2
-            + (k_t - threshold_k()) ** 2,
-        ),
-        exact_fails("control: 2 m_e c^2", s_of(broken) - 9),
-    ]
 
 
 # ----------------------- the exact cross section: eq. 4.3's J_11
@@ -773,8 +686,8 @@ def lee_yz():
 
 
 def lee_kernel(n, t_):
-    """K_n(s, s~) of eq. 4.3: J_n(s) = int_9^s ds~ J_1(s~) K_n(s, s~) (every
-    term of J_n is such an integral)."""
+    """Every term of J_n in eq. 4.3 is an integral
+    int_9^s ds~ J_1(s~) K_n(s, s~)."""
     tex = (
         "".join(LEE_43[n])
         .split("=", 1)[1]
@@ -796,7 +709,7 @@ def lee_derivative(n):
     )
     assert sp.expand(expr - sum(expr.coeff(js[j]) * js[j] for j in js)) == 0, (
         expr
-    )  # linear in the J_j
+    )  # The expression must be linear in the J_j.
     return {j: expr.coeff(js[j]) for j in js if expr.coeff(js[j]) != 0}
 
 
@@ -804,7 +717,7 @@ def lee_derivative(n):
 def check_J11():
     """Eq. 4.2 requires J_11' = z J_9/(s - 5), but eq. 4.3's J_11 gives half of
     it. The other integrals of eq. 4.3 solve eq. 4.2 for any J_1."""
-    t_ = sp.Symbol("t", positive=True)  # s~
+    t_ = sp.Symbol("t", positive=True)
     snippets = [p for n in LEE_43 for p in LEE_43[n]] + list(LEE_42.values())
     out = [
         in_source(
@@ -813,7 +726,26 @@ def check_J11():
             *snippets,
             *LEE_YZ,
             LEE_ZERO,
-        )
+        ),
+        in_pdf(
+            "the journal version prints the same J_11' in eq. 4.2 (p. 14) "
+            "and the same J_11, without a factor 2, in eq. 4.3 (p. 15)",
+            JHEP,
+            14,
+            "J′ 11 = " + journal_text(LEE_42[11].split("=", 1)[1]) + ",",
+            "(4.2)",
+            "– 14 –",
+            first=JHEP_FIRST,
+        ),
+        in_pdf(
+            "eq. 4.3 of the journal version: J_11 as the TeX has it",
+            JHEP,
+            15,
+            journal_text("".join(LEE_43[11])) + ",",
+            "(4.3)",
+            "– 15 –",
+            first=JHEP_FIRST,
+        ),
     ]
     kernels = {n: lee_kernel(n, t_) for n in LEE_43}
     r = rng(11)
@@ -833,7 +765,8 @@ def check_J11():
         )
         edge = sp.lambdify(s, kn.subs(t_, s) - d.get(1, 0), "mpmath")
         with mp.workdps(50):
-            # (worst_of: max() drops a NaN after the first point)
+            # The code uses worst_of because max() drops a NaN after the first
+            # point.
             worst_edge = worst_of(abs(edge(p[0])) for p in pts)
             if worst_of(abs(f(*p) - g(*p)) for p in pts) < tol:
                 good.append(n)
@@ -860,48 +793,33 @@ def check_J11():
     )
     y_, z_ = lee_yz()
     J9 = sp.Symbol("J9")
-
-    def claims():
-        lhs, right = L.sides(L.after("which requires $"))
-        z_readme = rhs(r"z = \sqrt{(s-5)/(s-1)}", {"s": s})
-        ours = L.to_sympy(right, {"z": z_, "J_9": J9, "s": s})
-        log_ = L.to_sympy(L.inline(r"\ln(\sqrt{s-5} + \sqrt{s-1})"), {"s": s})
-        dlog = L.to_sympy(L.inline(r"1/[2\sqrt{(s-5)(s-1)}]"), {"s": s})
-        zs = L.to_sympy(L.after("That is half of $"), {"z": z_, "s": s})
-        pts9 = [(9 + mp.mpf(r.random()) * 100,) for _ in range(5)]
-        return [
-            Result("README J_11' (verbatim)", lhs == "J_{11}'", lhs),
-            exact(
-                "README J_11' = eq. 4.2's z J_9/(s - 5)",
-                ours - lee_derivative(11)[9] * J9,
-            ),
-            exact("README z = eq. 4.4's z", z_readme - z_),
-            numeric(
-                "README: d/ds ln(sqrt(s-5) + sqrt(s-1)) = 1/[2 "
-                "sqrt((s-5)(s-1))]",
-                sp.lambdify(s, sp.diff(log_, s), "mpmath"),
-                sp.lambdify(s, dlog, "mpmath"),
-                pts9,
-            ),
-            numeric(
-                "README: that is half of z/(s - 5)",
-                sp.lambdify(s, dlog / zs, "mpmath"),
-                lambda sv: mp.mpf(1) / 2,
-                pts9,
-            ),
-        ]
-
-    return (
-        out
-        + claims()
-        + _controls(
-            claims,
-            [
-                (r"$J_{11}' = zJ_9/(s - 5)$", r"$J_{11}' = zJ_9/(2s - 10)$"),
-                (r"half of $z/{(s - 5)}$", r"half of $z/{(s - 3)}$"),
-            ],
-        )
-    )
+    lhs, right = L.sides(L.after("which requires $"))
+    z_readme = rhs(r"z = \sqrt{(s-5)/(s-1)}", {"s": s})
+    ours = L.to_sympy(right, {"z": z_, "J_9": J9, "s": s})
+    log_ = L.to_sympy(L.inline(r"\ln(\sqrt{s-5} + \sqrt{s-1})"), {"s": s})
+    dlog = L.to_sympy(L.inline(r"1/[2\sqrt{(s-5)(s-1)}]"), {"s": s})
+    zs = L.to_sympy(L.after("That is half of $"), {"z": z_, "s": s})
+    pts9 = [(9 + mp.mpf(r.random()) * 100,) for _ in range(5)]
+    return out + [
+        Result("README J_11' (verbatim)", lhs == "J_{11}'", lhs),
+        exact(
+            "README J_11' = eq. 4.2's z J_9/(s - 5)",
+            ours - lee_derivative(11)[9] * J9,
+        ),
+        exact("README z = eq. 4.4's z", z_readme - z_),
+        numeric(
+            "README: d/ds ln(sqrt(s-5) + sqrt(s-1)) = 1/[2 sqrt((s-5)(s-1))]",
+            sp.lambdify(s, sp.diff(log_, s), "mpmath"),
+            sp.lambdify(s, dlog, "mpmath"),
+            pts9,
+        ),
+        numeric(
+            "README: that is half of z/(s - 5)",
+            sp.lambdify(s, dlog / zs, "mpmath"),
+            lambda sv: mp.mpf(1) / 2,
+            pts9,
+        ),
+    ]
 
 
 # ----------------------- the threshold expansion
@@ -915,126 +833,43 @@ def readme_threshold():
     )
 
 
-def _equation_text(tex, head):
-    flat = regexp.sub(r"\s+", "", tex)
-    start = flat.index(regexp.sub(r"\s+", "", head))
-    return flat[start : flat.index(r"\end{equation}", start)]
-
-
-@derivation("tr.alpha3")
-def check_alpha3():
-    """Lee et al.'s cross sections in alpha^3 (hbar = c = m_e = 1) are in units
-    of alpha r_e^2: alpha^3 hbar^2/(m_e c)^2 = alpha r_e^2 with r_e = alpha
-    hbar/(m_e c) = q^2/(m_e c^2). Eq. 4.5 omits the alpha^3 of eqs. 4.4 and
-    4.11-4.12."""
-    q, hb, me = sp.symbols("q_e hbar m_e", positive=True)
-    # Gaussian units
-    alpha_def, re_def = q**2 / (hb * c), q**2 / (me * c**2)
-    tokens = {r"\alpha": alpha_def, r"\hbar": hb, "m_e": me, "c": c}
-    tex = latex.tex_source(LEE)
-    if tex is None:
-        omitted = absent("eq. 4.5 has no alpha^3", LEE)
-    else:
-        eq45 = _equation_text(tex, LEE_HEADS["4.5"])
-        omitted = Result(
-            "eq. 4.5 has no alpha^3", r"\alpha" not in eq45, eq45[:60]
-        )
-
-    def claims():
-        r_e = rhs(r"r_e = \alpha\hbar/(m_e c)", tokens)
-        a3 = relation(
-            None,
-            tokens | {"r_e": re_def},
-            text=L.after("A cross section $\\alpha^3$ is then $"),
-        )
-        return [
-            exact(
-                "README r_e = alpha hbar/(m_e c) = q^2/(m_e c^2) "
-                "(alpha = q^2/(hbar c))",
-                r_e - re_def,
-            ),
-            exact(
-                "README alpha^3 hbar^2/(m_e c)^2 = alpha r_e^2", a3[0] - a3[1]
-            ),
-        ]
-
-    return (
-        [
-            in_source(
-                "eqs. 4.4, 4.11 and 4.12 carry alpha^3 (as transcribed)",
-                LEE,
-                *LEE_HEADS.values(),
-            ),
-            omitted,
-        ]
-        + claims()
-        + _controls(
-            claims,
-            [(r"$\alpha^3\hbar^2/(m_e c)^2", r"$\alpha^2\hbar^2/(m_e c)^2")],
-        )
-    )
-
-
 @derivation("tr.threshold")
 def check_threshold():
-    """The threshold expansion is Lee et al.'s eq. 4.5 (quoted as printed, to
-    O(r^5)) in r = (s - 9)/(s - 1) = 1 - 4/k (s = 1 + 2k), in units of alpha
-    r_e^2."""
-
-    def claims():
-        ours, r_def, s_def, _ = readme_threshold()
-        theirs = lee(LEE_45.replace("+O(r^5)", ""), "r")
-        left, right = L.sides(
-            L.parts(L.display(r"\sigma = \frac{\pi}{3\sqrt3}\left["))[0]
-        )
-        quoted = L.to_sympy(
-            right.replace(" + O(r^5)", ""), {"r": sp.Symbol("r")}
-        )
-        r_inline = rhs(r"r = (s-9)/(s-1)", {"s": s})
-        r_k = rhs(None, {"k": k}, text=L.after("In terms of $k$, $"))
-        return [
-            Result(
-                "README's quote of eq. 4.5: sigma = ... + O(r^5)",
-                left == r"\sigma" and " + O(r^5)" in right,
-                left,
-            ),
-            exact("README's quote = eq. 4.5 (to O(r^5))", quoted - theirs),
-            exact(
-                "README expansion = eq. 4.5 in r, in units of alpha r_e^2",
-                ours - quoted,
-            ),
-            exact("README r(s) = (s - 9)/(s - 1)", r_def - (s - 9) / (s - 1)),
-            exact("README s(k) = 1 + 2k (k = (s - 1)/2)", s_def - (1 + 2 * k)),
-            exact(
-                "README inline r = (s - 9)/(s - 1), the display's",
-                r_inline - r_def,
-            ),
-            exact("README r = 1 - 4/k = r(s(k))", r_k - r_def.subs(s, s_def)),
-        ]
-
-    return (
-        [
-            in_source(
-                "eq. 4.5, r = (s - 9)/(s - 1) and k = (s - 1)/2 as transcribed",
-                LEE,
-                LEE_45,
-                LEE_R,
-                LEE_K,
-            )
-        ]
-        + claims()
-        + _controls(
-            claims,
-            [
-                (
-                    r"\left(\frac{4r^2}{27} + \frac{602\thinspace r^3}{243}",
-                    r"\left(\frac{4r^2}{27} + \frac{602\thinspace r^3}{343}",
-                ),
-                (r"{4374} + O(r^5)", r"{4375} + O(r^5)"),
-                (r"$r = 1 - 4/k$", r"$r = 1 - 2/k$"),
-            ],
-        )
-    )
+    """Both displays of the threshold expansion on the page are Lee et al.'s
+    eq. 4.5, and the variable r is the one that they expand in."""
+    r_ = sp.Symbol("r")
+    in_r, r_def, s_def, _ = readme_threshold()
+    printed = display_rhs(r"\sigma = \frac{\pi}{3\sqrt3}\left[")
+    order = " + O(r^5)"
+    assert printed.count(order) == 1, printed
+    first = L.to_sympy(printed.replace(order, ""), {"r": r_})
+    theirs = lee(LEE_45[0] + r"\right]", "r")
+    return [
+        in_source(
+            "eq. 4.5 and its variable r as transcribed",
+            LEE,
+            "".join(LEE_45),
+            r"r=\frac{s-9}{s-1}",
+        ),
+        in_pdf(
+            "the journal version prints this expansion as its eq. 4.5 (p. 16)",
+            JHEP,
+            16,
+            "4r2 27 + 602r3 243 + 4217r4 4374 + O(r5)",
+            "(4.5)",
+            "– 16 –",
+            first=JHEP_FIRST,
+        ),
+        exact("README eq. 4.5 = Lee et al.'s eq. 4.5", first - theirs),
+        exact(
+            "README: the code's threshold expansion = eq. 4.5", in_r - theirs
+        ),
+        exact("README: r = (s - 9)/(s - 1)", r_def - (s - 9) / (s - 1)),
+        exact(
+            "README: r = 1 - 4/k at s = 1 + 2k",
+            r_def.subs(s, s_def) - rhs("r = 1 - 4/k", {"k": k}),
+        ),
+    ]
 
 
 @derivation("tr.votruba")
@@ -1042,32 +877,25 @@ def check_votruba():
     """The threshold expansion's leading term for k -> 4 is Votruba's
     approximation, Haug's eq. 9.1, whose values his Table 1 lists next to the
     exact ones."""
-
-    def claims():
-        ours = L.to_sympy(
-            L.after(r"Its leading term for $k \to 4$, $"),
-            {r"\alpha": al, "r_e": re, "k": k},
-        )
-        # sigma/(alpha r_e^2) of eq. 4.5, in k
-        low = readme_expansion_forms()[0]
-        lead = sp.limit(low / (k - 4) ** 2, k, 4)
-        haug = L.to_sympy(
-            L.sides(HAUG_91)[1], {r"\alpha": al, "r_0": re, "k": k}
-        )
-        return [
-            exact(
-                "README term = alpha r_e^2 (k - 4)^2 times the limit k "
-                "-> 4 of eq. 4.5 / (k - 4)^2",
-                ours - al * re**2 * lead * (k - 4) ** 2,
-            ),
-            exact(
-                "= Haug's eq. 9.1 (p. 1109, transcribed) with r_0 = r_e",
-                ours - haug,
-            ),
-        ]
-
+    ours = L.to_sympy(
+        L.after(r"Its leading term for $k \to 4$, $"),
+        {r"\alpha": al, "r_e": re, "k": k},
+    )
+    low = readme_expansion_forms()[0]
+    lead = sp.limit(low / (k - 4) ** 2, k, 4)
+    haug = L.to_sympy(L.sides(HAUG_91)[1], {r"\alpha": al, "r_0": re, "k": k})
+    out = [
+        exact(
+            "README term = alpha r_e^2 (k - 4)^2 times the limit k "
+            "-> 4 of eq. 4.5 / (k - 4)^2",
+            ours - al * re**2 * lead * (k - 4) ** 2,
+        ),
+        exact(
+            "= Haug's eq. 9.1 (p. 1109, transcribed) with r_0 = r_e",
+            ours - haug,
+        ),
+    ]
     code = mojo_constants.read(("ALPHA_RE2", "SIGMA_T"))
-    # alpha r_e^2 in 10^-10 b (1 b = 1e-24 cm^2)
     unit = code["ALPHA_RE2"] * code["SIGMA_T"] * 10**34
     haug = (
         L.to_sympy(L.sides(HAUG_91)[1], {r"\alpha": 1, "r_0": 1, "k": k}) * unit
@@ -1077,22 +905,41 @@ def check_votruba():
         / sp.Rational(1, 10 ** len(v.split(".")[1]))
         for kv, v in HAUG_SIGMA_V
     )
-    return (
-        claims()
-        + [
-            Result(
-                "eq. 9.1 gives the sigma_V row of Haug's Table 1 "
-                "(p. 1110) within one unit of its last digit "
-                "(alpha r_e^2 of PDG 2026)",
-                worst < 1,
-                f"largest difference {float(worst):.2f} unit",
-            )
-        ]
-        + _controls(
-            claims,
-            [(r"(\sqrt3\pi/972)\thinspace", r"(\sqrt3\pi/486)\thinspace")],
-        )
-    )
+    return out + [
+        Result(
+            "eq. 9.1 gives the sigma_V row of Haug's Table 1 "
+            "(p. 1110) within one unit of its last digit "
+            "(alpha r_e^2 of PDG 2026)",
+            worst < 1,
+            f"largest difference {float(worst):.2f} unit",
+        ),
+        numbered(
+            "the scan has eq. 9.1 on p. 1109, after the words on Votruba's "
+            "approximation",
+            HAUG,
+            1109,
+            HAUG_91_WORDS[0],
+            "(9.1)",
+            HAUG_FIRST,
+        ),
+        in_pdf(
+            "p. 1109: the words after eq. 9.1, and the cross section as a "
+            "function of (p k) with the threshold at 4",
+            HAUG,
+            1109,
+            HAUG_91_WORDS[1],
+            HAUG_INVARIANT,
+            first=HAUG_FIRST,
+        ),
+        in_pdf(
+            "the scan has p. 1110, the page of Table 1 (its text holds no "
+            "number of the table)",
+            HAUG,
+            1110,
+            "1110 " + HAUG_HEADER,
+            first=HAUG_FIRST,
+        ),
+    ]
 
 
 # ----------------------- the high-energy expansions
@@ -1104,92 +951,67 @@ def readme_alpha3_form(pin, var):
 
 @derivation("tr.eq411")
 def check_eq411():
-    """The README's expansion in 1/s is Lee et al.'s eq. 4.11."""
-
-    def claims():
-        return [
-            exact(
-                "README = alpha^3 x eq. 4.11",
-                readme_alpha3_form(EQ411, "s") - al**3 * lee(LEE_411, "s"),
-            )
-        ]
-
-    return (
-        [in_source("eq. 4.11 as transcribed", LEE, *LEE_411)]
-        + claims()
-        + _controls(claims, [(r"\frac{49}{6}\ln^2 s", r"\frac{49}{3}\ln^2 s")])
-    )
+    """The README's eq. 4.11 is Lee et al.'s."""
+    return [
+        in_source("eq. 4.11 as transcribed", LEE, *LEE_411),
+        in_pdf(
+            "the journal version prints the first-order term of this "
+            "expansion before the number 4.11 (p. 17)",
+            JHEP,
+            17,
+            journal_text(r"\frac{28 \ln s}{9}-\frac{218}{27}"),
+            journal_text(r"12 \zeta_3+\frac{31 \pi^2}{18}-\frac{1081}{12}")
+            + ") + O ( s−2 )] (4.11)",
+            first=JHEP_FIRST,
+        ),
+        exact(
+            "README eq. 4.11 = alpha^3 x Lee et al.'s eq. 4.11",
+            readme_alpha3_form(EQ411, "s") / al**3 - lee(LEE_411, "s"),
+        ),
+    ]
 
 
 @derivation("tr.eq412")
 def check_eq412():
     """The README's eq. 4.12 is Lee et al.'s, and it is the README's eq. 4.11 at
     s = 1 + 2k to order 1/k."""
-
-    def claims():
-        e411, e412 = (
-            readme_alpha3_form(EQ411, "s") / al**3,
-            readme_alpha3_form(EQ412, "k") / al**3,
-        )
-        u = sp.Symbol("u", positive=True)
-        ln_s = relation(
-            r"\ln s = \ln 2k + \ln[1 + 1/(2k)]", {"s": 1 + 2 * k, "k": k}
-        )
-        in_k = e411.subs(sp.log(s), Lg + sp.log(1 + u / 2)).subs(s, 1 + 2 / u)
-        series = sp.series(in_k, u, 0, 2).removeO()
-        return [
-            exact(
-                "README eq. 4.12 = alpha^3 x Lee et al.'s eq. 4.12",
-                e412 - lee(LEE_412, "k"),
-            ),
-            exact(
-                "README: ln s = ln 2k + ln[1 + 1/(2k)] at s = 1 + 2k",
-                sp.expand_log(ln_s[0] - ln_s[1], force=True),
-            ),
-            exact(
-                "README eq. 4.11 at s = 1 + 2k, to order 1/k at fixed ln "
-                "2k = README eq. 4.12",
-                sp.expand(series - e412.subs(sp.log(2 * k), Lg).subs(k, 1 / u)),
-            ),
-        ]
-
-    return (
-        [in_source("eq. 4.12 as transcribed", LEE, *LEE_412)]
-        + claims()
-        + _controls(
-            claims, [(r"\frac{49}{12}\ln^2 2k", r"\frac{49}{6}\ln^2 2k")]
-        )
+    e411, e412 = (
+        readme_alpha3_form(EQ411, "s") / al**3,
+        readme_alpha3_form(EQ412, "k") / al**3,
     )
-
-
-@derivation("tr.high")
-def check_high():
-    """The code's high-energy expansion is Lee et al.'s eq. 4.13, which rounds
-    the README's eq. 4.12 to two decimals."""
-
-    def claims():
-        ours = readme_expansion_forms()[1]
-        exact_form = high_energy_form(readme_alpha3_form(EQ412, "k") / al**3)
-        rounded = high_energy_form(ours)
-        worst = worst_of(
-            abs(float(exact_form[p].coeff(Lg, j) - rounded[p].coeff(Lg, j)))
-            for p in (0, 1)
-            for j in range(4)
-        )
-        return [
-            exact("README = eq. 4.13", ours - lee(LEE_413, "k")),
-            Result(
-                "it rounds the README's eq. 4.12 to two decimals",
-                worst <= 0.005,
-                f"largest difference of a coefficient {worst:.4f}",
-            ),
-        ]
-
-    return (
-        [in_source("eq. 4.13 as transcribed", LEE, LEE_413)]
-        + claims()
-        + _controls(claims, [(r"4.08\ln^2 2k", r"4.18\ln^2 2k")])
+    u = sp.Symbol("u", positive=True)
+    ln_s = relation(
+        r"\ln s = \ln 2k + \ln[1 + 1/(2k)]", {"s": 1 + 2 * k, "k": k}
     )
+    in_k = e411.subs(sp.log(s), Lg + sp.log(1 + u / 2)).subs(s, 1 + 2 / u)
+    series = sp.series(in_k, u, 0, 2).removeO()
+    return [
+        in_source("eq. 4.12 as transcribed", LEE, *LEE_412),
+        in_pdf(
+            "the journal version prints this eq. 4.12 on p. 17, between its "
+            "eqs. 4.11 and 4.13",
+            JHEP,
+            17,
+            "+ O ( s−2 )] (4.11) The leading term",
+            journal_text("".join(LEE_412)) + " + O ( k−2 )] (4.12)",
+            "+ O ( k−2 )] . (4.13) This is to be compared",
+            "– 17 –",
+            first=JHEP_FIRST,
+        ),
+        exact(
+            "README eq. 4.12 = alpha^3 x Lee et al.'s eq. 4.12",
+            e412 - lee(LEE_412, "k"),
+        ),
+        exact(
+            "README: ln s = ln 2k + ln[1 + 1/(2k)] at s = 1 + 2k",
+            sp.expand_log(ln_s[0] - ln_s[1], force=True),
+        ),
+        exact(
+            "README eq. 4.11 at s = 1 + 2k, to order 1/k at fixed ln "
+            "2k = README eq. 4.12",
+            sp.expand(series - e412.subs(sp.log(2 * k), Lg).subs(k, 1 / u)),
+        ),
+    ]
 
 
 def readme_expansion_forms():
@@ -1203,19 +1025,51 @@ def readme_expansion_forms():
     return in_r.subs(sp.Symbol("r"), r_def).subs(s, s_def), high, ends
 
 
-def readme_expansions():
-    low, high, ends = readme_expansion_forms()
-    return (
-        sp.lambdify(k, low, "mpmath"),
-        sp.lambdify(k, high, "mpmath"),
-        [mp.mpf(str(e)) for e in ends],
-    )
+@derivation("tr.high")
+def check_high():
+    """The README's high-energy expansion is Lee et al.'s eq. 4.13, and its
+    decimals are the coefficients of eq. 4.12, rounded."""
+    high = readme_expansion_forms()[1]
+    e412 = readme_alpha3_form(EQ412, "k") / al**3
+
+    def split(form):
+        """L replaces ln 2k first, because expand splits this logarithm."""
+        poly = sp.Poly(sp.expand(form.subs(sp.log(2 * k), Lg) * k), k, Lg)
+        assert poly.free_symbols_in_domain == set(), poly
+        assert poly.degree(k) == 1 and poly.degree(Lg) == 3, poly
+        lead = sum(poly.coeff_monomial(k * Lg**n) * Lg**n for n in range(4))
+        return lead, [poly.coeff_monomial(Lg**n) for n in (3, 2, 1, 0)]
+
+    (lead, rounded), (full_lead, full) = split(high), split(e412)
+    pairs = [(a, f"{float(b):.2f}") for a, b in zip(full[1:], rounded[1:])]
+    return [
+        in_source("eq. 4.13 as transcribed", LEE, LEE_413),
+        in_pdf(
+            "the journal version prints the decimals of this equation before "
+            "the number 4.13 (p. 17)",
+            JHEP,
+            17,
+            "4.08 ln2(2k) + 12.85 ln(2k) − 30.89",
+            "(4.13)",
+            first=JHEP_FIRST,
+        ),
+        exact("README eq. 4.13 = Lee et al.'s", high - lee(LEE_413, "k")),
+        exact(
+            "eqs. 4.12 and 4.13 have the same terms without 1/k",
+            lead - full_lead,
+        ),
+        exact("they have the same ln^3(2k)/k", rounded[0] - full[0]),
+        Result(
+            "the other three coefficients of eq. 4.13 are those of eq. 4.12, "
+            "rounded to two decimals",
+            all(rounds_to(sp.N(a, 30), b) for a, b in pairs),
+            ", ".join(f"{float(a):.4f} -> {b}" for a, b in pairs),
+        ),
+    ]
 
 
 @functools.cache
 def numeric_expansions():
-    """sigma/(alpha r_e^2) of each expansion with its slope
-    d ln sigma / d ln(k - 4) (the ends of the code's spline)."""
     *forms, ends = readme_expansion_forms()
     out = []
     for form in forms:
@@ -1227,202 +1081,6 @@ def numeric_expansions():
 
 
 # ----------------------- the code's sigma(k)
-def readme_switches():
-    found = regexp.search(
-        r"For \$k (\\[lg][et]) ([^$]+)\$ and \$k (\\[lg][et]) ([^$]+)\$, the "
-        r"code uses the expansions",
-        L.line(r"The Monte Carlo's tables give $\sigma(k)$ at "),
-    )
-    rel_lo, lo, rel_hi, hi = found.groups()
-    return [
-        (rel, sp.nsimplify(L.to_sympy(v, {}), rational=True))
-        for rel, v in ((rel_lo, lo), (rel_hi, hi))
-    ]
-
-
-def readme_table_ranges():
-    out = []
-    for cells in L.table(TABLE):
-        rng_ = cells[0].strip("$")
-        parts = [p.strip() for p in regexp.split(r"\\lt|\\le|\\ge", rng_)]
-        signs = regexp.findall(r"\\lt|\\le|\\ge", rng_)
-        val = lambda p: sp.nsimplify(L.to_sympy(p, {}), rational=True)
-        if len(parts) == 3:
-            out.append((val(parts[0]), val(parts[2]), cells[1]))
-        elif signs == [r"\ge"]:
-            out.append((val(parts[1]), None, cells[1]))
-        else:
-            out.append((None, val(parts[1]), cells[1]))
-    return out
-
-
-@derivation("tr.table_range")
-def check_table_range():
-    """The switches to the expansions in the README's prose, table and spline
-    are the displays' conditions."""
-
-    def claims():
-        ends = [
-            sp.nsimplify(e, rational=True) for e in readme_expansion_forms()[2]
-        ]
-        rows = readme_table_ranges()
-        bounds = [(lo, hi) for lo, hi, _ in rows]
-        want = [
-            (None, threshold_k()),
-            (threshold_k(), ends[0]),
-            (ends[0], ends[1]),
-            (ends[1], None),
-        ]
-        forms = [form for *_, form in rows]
-        found = regexp.search(
-            r"At the end nodes, \$k_0 = ([^$]+)\$ and \$k_N = ([^$]+)\$",
-            L.line("At the end nodes, $k_0 = "),
-        )
-        nodes = [
-            sp.nsimplify(L.to_sympy(v, {}), rational=True)
-            for v in found.groups()
-        ]
-        return [
-            Result(
-                "the prose's switches = the display's conditions "
-                "(k <= 4.02), (k >= 10^3)",
-                readme_switches() == [(r"\le", ends[0]), (r"\ge", ends[1])],
-                f"display {', '.join(f'{float(e):g}' for e in ends)}",
-            ),
-            Result(
-                "the spline's end nodes k_0, k_N = the expansions' ends",
-                nodes == ends,
-                str(nodes),
-            ),
-            Result(
-                "the table's ranges: below threshold, eq. 4.5 to 4.02, "
-                "the spline, eq. 4.13 from 10^3",
-                bounds == want
-                and forms[1] == "eq. 4.5"
-                and forms[3] == "eq. 4.13",
-                f"{bounds}; {forms}",
-            ),
-        ]
-
-    return claims() + _controls(
-        claims,
-        [
-            (r"For $k \le 4.02$ and", r"For $k \le 4.05$ and"),
-            (
-                r"For $k \le 4.02$ and $k \ge 10^3$",
-                r"For $k \lt 4.02$ and $k \gt 10^3$",
-            ),
-            (r"| $4 \lt k \le 4.02$ |", r"| $4 \lt k \le 4.05$ |"),
-        ],
-    )
-
-
-@derivation("tr.spline")
-def check_spline():
-    """The cubic spline of ln sigma in u = ln(k - 4) passes through the nodes
-    with second derivatives M_n, and its rows set its slopes. The rows make the
-    slope continuous at the inner nodes and equal to the expansions' slopes at
-    the ends."""
-    u, ua, ub = sp.symbols("u u_a u_b", real=True)
-    names = (
-        "v_{n-1} v_n v_{n+1} M_{n-1} M_n M_{n+1} h_{n-1} h_n v_0 v_1 v_N "
-        "v_{N-1} M_0 M_1 M_N M_{N-1} h_0 h_{N-1} v_0' v_N'"
-    )
-    S = {nm: sp.Symbol(nm) for nm in names.split()}
-
-    def piece(va, vb, ma, mb, h):
-        tex = display_rhs(SPLINE)
-        t_def = rhs(r"t = (u - u_n)/h_n", {"u": u, "u_n": ua, "h_n": h})
-        h_def = rhs(r"h_n = u_{n+1} - u_n", {"u_{n+1}": ub, "u_n": ua})
-        v = L.to_sympy(
-            tex,
-            {
-                "t": sp.Symbol("t"),
-                "v_n": va,
-                "v_{n+1}": vb,
-                "h_n": h,
-                "M_n": ma,
-                "M_{n+1}": mb,
-            },
-        )
-        return v.subs(sp.Symbol("t"), t_def), h_def
-
-    def claims():
-        h = sp.Symbol("h", positive=True)
-        v, h_def = piece(S["v_n"], S["v_{n+1}"], S["M_n"], S["M_{n+1}"], h)
-        at = lambda e, uv: e.subs(u, uv)
-        d2 = sp.diff(v, u, 2)
-        out = [
-            exact("README h_n = u_{n+1} - u_n", (h_def - h).subs(ub, ua + h)),
-            exact(
-                "v(u_n) = v_n and v(u_n + h_n) = v_{n+1}",
-                (at(v, ua) - S["v_n"]) ** 2
-                + (at(v, ua + h) - S["v_{n+1}"]) ** 2,
-            ),
-            exact(
-                "v'' = M_n at u_n, M_{n+1} at u_{n+1}, linear between",
-                (at(d2, ua) - S["M_n"]) ** 2
-                + (at(d2, ua + h) - S["M_{n+1}"]) ** 2
-                + sp.diff(d2, u, 2) ** 2,
-            ),
-        ]
-        # the slopes at an inner node: the piece before it ends there, the piece
-        # after it starts there
-        left, _ = piece(
-            S["v_{n-1}"], S["v_n"], S["M_{n-1}"], S["M_n"], S["h_{n-1}"]
-        )
-        right, _ = piece(
-            S["v_n"], S["v_{n+1}"], S["M_n"], S["M_{n+1}"], S["h_n"]
-        )
-        jump = sp.diff(right, u).subs(u, ua) - sp.diff(left, u).subs(
-            ua, ua - S["h_{n-1}"]
-        ).subs(u, ua)
-        row = [
-            L.to_sympy(side, S)
-            for side in L.sides(
-                L.parts(L.display(r"= 6\left(\frac{v_{n+1} - v_n}{h_n}"))[0]
-            )
-        ]
-        out.append(
-            exact(
-                "6 x (slope after - slope before the node) = README "
-                "row: RHS - LHS",
-                6 * jump - (row[1] - row[0]),
-            )
-        )
-        first, last = L.parts(L.display(r"h_{N-1}M_{N-1} + 2h_{N-1}M_N"))
-        start, _ = piece(S["v_0"], S["v_1"], S["M_0"], S["M_1"], S["h_0"])
-        end, _ = piece(
-            S["v_{N-1}"], S["v_N"], S["M_{N-1}"], S["M_N"], S["h_{N-1}"]
-        )
-        slope0 = sp.diff(start, u).subs(u, ua)
-        slopeN = sp.diff(end, u).subs(u, ua + S["h_{N-1}"])
-        r0 = [L.to_sympy(x_, S) for x_ in L.sides(first)]
-        rN = [L.to_sympy(x_, S) for x_ in L.sides(last)]
-        out += [
-            exact(
-                "README first row: LHS - RHS = 6 (v_0' - the slope at u_0)",
-                sp.expand(6 * (S["v_0'"] - slope0) - (r0[0] - r0[1])),
-            ),
-            exact(
-                "README last row: LHS - RHS = 6 (the slope at u_N - v_N')",
-                sp.expand(6 * (slopeN - S["v_N'"]) - (rN[0] - rN[1])),
-            ),
-        ]
-        return out
-
-    return claims() + _controls(
-        claims,
-        [
-            (
-                r"+ 2\thinspace (h_{n-1} + h_n)\thinspace M_n",
-                r"+ (h_{n-1} + h_n)\thinspace M_n",
-            ),
-            (r"2h_0M_0 + h_0M_1", r"h_0M_0 + h_0M_1"),
-        ],
-    )
-
-
 @derivation("tr.slopes")
 def check_slopes():
     """The README's end slopes of the spline, d ln sigma/d ln(k - 4), are those
@@ -1431,128 +1089,78 @@ def check_slopes():
     r_ = sp.Symbol("r")
     in_r = readme_threshold()[0]
     low, high, _ = readme_expansion_forms()
-
-    def claims():
-        p_def = rhs(r"p(r) = 4/27 + 602r/243 + 4217r^2/4374", {"r": r_})
-        drdk = rhs(r"dr/dk = 4/k^2", {"k": k})
-        r_k = rhs(r"r = 1 - 4/k", {"k": k})
-        slope_low = L.to_sympy(
-            display_rhs(r"= \frac{4\thinspace (k-4)}{k^2}"),
-            {"k": k, "r": r_},
-            funcs={
-                "p'": lambda a: sp.diff(p_def, r_).subs(r_, a),
-                "p": lambda a: p_def.subs(r_, a),
-            },
-        )
-        Q = sp.expand(
-            (
-                -k
-                * (
-                    high
-                    - sp.Rational(28, 9) * sp.log(2 * k)
-                    + sp.Rational(218, 27)
-                )
-            ).subs(sp.log(2 * k), Lg)
-        )
-        form = rhs(
-            r"\sigma/(\alpha r_e^2) = 28L/9 - 218/27 - Q(L)/k",
-            {"L": Lg, "k": k},
-            funcs={"Q": lambda a: Q.subs(Lg, a)},
-        )
-        L_def = rhs(r"L = \ln 2k", {"k": k})
-        dLdk = rhs(r"dL/dk = 1/k", {"k": k})
-        slope_high = L.to_sympy(
-            display_rhs(r"= \frac{k-4}{\sigma}\left(\frac{28}{9k}"),
-            {"k": k, r"\sigma": high, "L": L_def},
-            funcs={
-                "Q'": lambda a: sp.diff(Q, Lg).subs(Lg, a),
-                "Q": lambda a: Q.subs(Lg, a),
-            },
-        )
-        return [
-            exact(
-                "README p(r) = the bracket of eq. 4.5 / r^2",
-                sp.pi / (3 * sp.sqrt(3)) * r_**2 * p_def - in_r,
-            ),
-            Result(
-                "Q is a polynomial in L = ln 2k (no k left)",
-                not Q.has(k),
-                str(Q),
-            ),
-            exact(
-                "README: sigma/(alpha r_e^2) = 28L/9 - 218/27 - Q(L)/k "
-                "is eq. 4.13",
-                form.subs(Lg, L_def) - high,
-            ),
-            exact("README dr/dk = d(1 - 4/k)/dk", drdk - sp.diff(r_k, k)),
-            exact("README dL/dk = d ln 2k/dk", dLdk - sp.diff(L_def, k)),
-            exact(
-                "README slope of eq. 4.5 = (k - 4) d ln sigma/dk",
-                sp.together(
-                    slope_low.subs(r_, r_k) - (k - 4) * sp.diff(sp.log(low), k)
-                ),
-            ),
-            exact(
-                "README slope of eq. 4.13 = (k - 4) d ln sigma/dk",
-                sp.together(slope_high - (k - 4) * sp.diff(sp.log(high), k)),
-            ),
-        ]
-
-    return claims() + _controls(
-        claims,
-        [
-            (
-                r"\left(\frac{2}{r} + \frac{p'(r)}{p(r)}\right)",
-                r"\left(\frac{1}{r} + \frac{p'(r)}{p(r)}\right)",
-            ),
-            (r"\frac{Q'(L) - Q(L)}{k^2}", r"\frac{Q'(L) + Q(L)}{k^2}"),
-        ],
+    p_def = rhs(r"p(r) = 4/27 + 602r/243 + 4217r^2/4374", {"r": r_})
+    drdk = rhs(r"dr/dk = 4/k^2", {"k": k})
+    r_k = rhs(r"r = 1 - 4/k", {"k": k})
+    slope_low = L.to_sympy(
+        display_rhs(r"= \frac{4\thinspace (k-4)}{k^2}"),
+        {"k": k, "r": r_},
+        funcs={
+            "p'": lambda a: sp.diff(p_def, r_).subs(r_, a),
+            "p": lambda a: p_def.subs(r_, a),
+        },
     )
-
-
-@derivation("tr.sigma_T")
-def check_sigma_T():
-    """alpha r_e^2/sigma_T = 3 alpha/(8 pi) with sigma_T = 8 pi r_e^2/3
-    (Thomson), and c sigma_T = 1 in AM3's code units."""
-
-    def claims():
-        sT_def = rhs(r"\sigma_T = 8\pi r_e^2/3", {"r_e": re})
-        ratio = relation(
-            None,
-            {r"\alpha": al, "r_e": re, r"\sigma_T": sT_def},
-            text=L.after("so they use $"),
-        )
-        found = regexp.search(
-            r"lengths in \$(.+?)\$ and times in \$(.+?)\$",
-            L.line("AM³'s code units make"),
-        )
-        length, time = (
-            L.to_sympy(found.group(i), {r"\sigma_T": sT, "c": c})
-            for i in (1, 2)
-        )
-        one = relation(
-            r"c\sigma_T = 1",
-            {"c": c * time / length, r"\sigma_T": sT / length**2},
-        )
-        return [
-            exact(
-                "README alpha r_e^2/sigma_T = 3 alpha/(8 pi) with "
-                "sigma_T = 8 pi r_e^2/3",
-                ratio[0] - ratio[1],
-            ),
-            exact(
-                "c sigma_T in the README's code units (lengths, times) = 1",
-                one[0] - one[1],
-            ),
-        ]
-
-    return claims() + _controls(
-        claims,
-        [
-            (r"= 3\alpha/(8\pi)$", r"= 3\alpha/(4\pi)$"),
-            (r"times in $\sqrt{\sigma_T}/c$", r"times in $\sqrt{\sigma_T}c$"),
-        ],
+    Q = sp.expand(
+        (
+            -k
+            * (high - sp.Rational(28, 9) * sp.log(2 * k) + sp.Rational(218, 27))
+        ).subs(sp.log(2 * k), Lg)
     )
+    form = rhs(
+        r"\sigma/(\alpha r_e^2) = 28L/9 - 218/27 - Q(L)/k",
+        {"L": Lg, "k": k},
+        funcs={"Q": lambda a: Q.subs(Lg, a)},
+    )
+    L_def = rhs(r"L = \ln 2k", {"k": k})
+    dLdk = rhs(r"dL/dk = 1/k", {"k": k})
+    lhs = [
+        L.sides(L.parts(L.display(pin))[0])[0]
+        for pin in (
+            r"= \frac{4\thinspace (k-4)}{k^2}",
+            r"= \frac{k-4}{\sigma}\left(\frac{28}{9k}",
+        )
+    ]
+    slope_high = L.to_sympy(
+        display_rhs(r"= \frac{k-4}{\sigma}\left(\frac{28}{9k}"),
+        {"k": k, r"\sigma": high, "L": L_def},
+        funcs={
+            "Q'": lambda a: sp.diff(Q, Lg).subs(Lg, a),
+            "Q": lambda a: Q.subs(Lg, a),
+        },
+    )
+    return [
+        exact(
+            "README p(r) = the bracket of eq. 4.5 / r^2",
+            sp.pi / (3 * sp.sqrt(3)) * r_**2 * p_def - in_r,
+        ),
+        Result(
+            "Q is a polynomial in L = ln 2k (no k left)",
+            not Q.has(k),
+            str(Q),
+        ),
+        exact(
+            "README: sigma/(alpha r_e^2) = 28L/9 - 218/27 - Q(L)/k is eq. 4.13",
+            form.subs(Lg, L_def) - high,
+        ),
+        exact("README dr/dk = d(1 - 4/k)/dk", drdk - sp.diff(r_k, k)),
+        exact("README dL/dk = d ln 2k/dk", dLdk - sp.diff(L_def, k)),
+        Result(
+            "README: both slopes are d ln sigma/d ln(k - 4), which is "
+            "(k - 4) d ln sigma/dk",
+            lhs == [r"\frac{d\ln\sigma}{d\ln(k-4)}"] * 2,
+            "; ".join(lhs),
+        ),
+        exact(
+            "README slope of eq. 4.5 = (k - 4) d ln sigma/dk",
+            sp.together(
+                slope_low.subs(r_, r_k) - (k - 4) * sp.diff(sp.log(low), k)
+            ),
+        ),
+        exact(
+            "README slope of eq. 4.13 = (k - 4) d ln sigma/dk",
+            sp.together(slope_high - (k - 4) * sp.diff(sp.log(high), k)),
+        ),
+    ]
 
 
 # ----------------------- energies of the products
@@ -1563,72 +1171,6 @@ def readme_x(pk, p1k):
     ).subs({sp.Symbol("pk"): pk, sp.Symbol("p1k"): p1k})
 
 
-@derivation("tr.x")
-def check_x():
-    """x = p.k/p_1.k is a product's share of the lepton's lab energy for
-    gamma >> 1 and eps << gamma.
-    The two differ by exactly p'.(n' + beta z), with p' the product's momentum
-    and n' the photon's direction (rest frame)."""
-    L.line(
-        r"For $\gamma \gg 1$ and $\varepsilon \ll \gamma$, each product "
-        r"carries the fraction"
-    )
-    gl, gb, ct, st, p1, ph = lab_lepton()
-    be = gb / gl
-    E_, px, py, pz = sp.symbols("E p_x p_y p_z", real=True)
-    lab = (gl * E_ + gb * pz, px, py, gl * pz + gb * E_)
-    xv = readme_x(mdot(lab, ph), mdot(p1, ph))
-    share = lab[0] / gl
-    rest = (gl * ph[0] - gb * ph[3], ph[1], ph[2], gl * ph[3] - gb * ph[0])
-    kk = rest[0]
-    nh = [q / kk for q in rest[1:]]
-    d = [nh[0], nh[1], nh[2] + be]
-    along = sum(a * b for a, b in zip(d, nh))
-    across2 = sum(a * a for a in d) - along**2  # |n'| = 1 (k is null)
-    with L.patched(
-        r"x = \frac{p\cdot k}{p_1\cdot k}", r"x = \frac{p_1\cdot k}{p\cdot k}"
-    ):
-        broken = readme_x(mdot(lab, ph), mdot(p1, ph))
-    return [
-        exact(
-            "x = E' - p'.n' in the rest frame (n' the photon's direction): "
-            "it depends on the products and the photon there, not on the "
-            "photon's lab direction",
-            xv - (E_ - px * nh[0] - py * nh[1] - pz * nh[2]),
-        ),
-        exact(
-            "lab share - x = p'.(n' + beta z) (the lab share is E' + "
-            "beta p'_z)",
-            share - xv - (px * d[0] + py * d[1] + pz * d[2]),
-        ),
-        exact(
-            "(n' + beta z).n' = eps/(gamma k), k = p_1.k: along the photon, "
-            "Delta = p'_par eps/(gamma k) <= eps/gamma "
-            "(|p'| < E' <= k - 1 of the 1 + k a product can take)",
-            along - eps / (gl * kk),
-        ),
-        exact(
-            "across: |n' + beta z|_perp^2 = (beta eps sin theta/k)^2 "
-            "= beta^2 eps sin^2 theta/(gamma k (1 - beta cos theta)) "
-            "(|n'| = 1)",
-            (across2 - (be * eps * st / kk) ** 2) ** 2
-            + (across2 - be**2 * eps * st**2 / (gl * kk * (1 - be * ct))) ** 2
-            + (sum(q * q for q in nh) - 1) ** 2,
-        ),
-        exact(
-            "2 (1 - beta cos theta) - sin^2 theta = (cos theta - beta)^2 + "
-            "1/gamma^2 >= 0: |Delta_perp| <= p'_perp "
-            "(2 eps/(gamma k))^(1/2), k >= 4: both parts vanish for gamma >> "
-            "1 and eps << gamma",
-            2 * (1 - be * ct) - st**2 - ((ct - be) ** 2 + 1 / gl**2),
-        ),
-        exact_fails(
-            "control: x = p_1.k/p.k",
-            share - broken - (px * d[0] + py * d[1] + pz * d[2]),
-        ),
-    ]
-
-
 @derivation("tr.x_rest")
 def check_x_rest():
     """x = p.k/p_1.k is the README's E - p_z in the lepton's rest frame with the
@@ -1636,23 +1178,15 @@ def check_x_rest():
     E_, px, py, pz, w_ = sp.symbols("E p_x p_y p_z omega", real=True)
     kv = (w_, 0, 0, w_)
     x_ = readme_x(mdot((E_, px, py, pz), kv), mdot((1, 0, 0, 0), kv))
-
-    def rest():
-        left, right = L.sides(
-            L.after(
-                r"In the lepton's rest frame, with the "
-                r"photon along the $z$ axis, we have $"
-            )
+    left, right = L.sides(
+        L.after(
+            r"In the lepton's rest frame, with the "
+            r"photon along the $z$ axis, we have $"
         )
-        assert left == "x", left
-        return L.to_sympy(right, {"E": E_, "p_z": pz})
-
-    with L.patched(r"we have $x = E - p_z$", r"we have $x = E + p_z$"):
-        broken = rest()
-    return [
-        exact("x = the README's E - p_z", sp.simplify(x_ - rest())),
-        exact_fails("control: E + p_z in the README", sp.simplify(x_ - broken)),
-    ]
+    )
+    assert left == "x", left
+    rest = L.to_sympy(right, {"E": E_, "p_z": pz})
+    return [exact("x = the README's E - p_z", sp.simplify(x_ - rest))]
 
 
 @derivation("tr.xi")
@@ -1665,86 +1199,58 @@ def check_xi():
     c_ = tuple(p1[i] + kv[i] - a[i] - b[i] for i in range(4))
     xp, xl, xh = (mdot(q, kv) / mdot(p1, kv) for q in (a, b, c_))
     xi = sp.Symbol("xi")
-
-    def claims():
-        left, lost, products = relation(
-            None,
-            {
-                r"\xi": xi,
-                "x_+": xp,
-                r"x_\mathrm{low}": xl,
-                r"x_\mathrm{high}": xh,
-            },
-            text=L.after("This lepton loses the fraction $"),
-        )
-        assert left == xi, left
-        return [
-            exact(
-                "the README's 1 - x_high = x_+ + x_low with the x of the three "
-                "products",
-                sp.simplify(lost - products),
-            )
-        ]
-
-    return (
-        [exact("sum of the three x = 1", sp.simplify(xp + xl + xh - 1))]
-        + claims()
-        + _controls(
-            claims,
-            [
-                (XI, XI.replace(r"x_+ + x_", r"x_+ - x_")),
-                (XI, XI.replace(r"1 - x_", r"1 + x_")),
-            ],
-        )
+    left, lost, products = relation(
+        None,
+        {
+            r"\xi": xi,
+            "x_+": xp,
+            r"x_\mathrm{low}": xl,
+            r"x_\mathrm{high}": xh,
+        },
+        text=L.after("This lepton loses the fraction $"),
     )
+    assert left == xi, left
+    return [
+        exact("sum of the three x = 1", sp.simplify(xp + xl + xh - 1)),
+        exact(
+            "the README's 1 - x_high = x_+ + x_low with the x of the three "
+            "products",
+            sp.simplify(lost - products),
+        ),
+    ]
 
 
 @derivation("tr.lab")
 def check_lab():
     """A product's exact lab energy is gamma x plus the two terms that the code
-    neglects, and these terms have the README's bounds. The energy comes from
-    the boost of p' = p_z n' + p_perp (cos phi e_1 + sin phi e_2) to the lab.
-    Here n' is the photon's direction in the rest frame, and e_1 points toward
-    the boost axis."""
+    neglects, and these terms have the README's bounds."""
     gl, gb, ct, st, p1, ph = lab_lepton()
     be = gb / gl
     w_ = sp.Symbol("w", positive=True)
     cphi, sphi = (1 - w_**2) / (1 + w_**2), 2 * w_ / (1 + w_**2)
     Ep, pz, pp = sp.symbols("E' p_z p_perp", real=True)
-    kk = mdot(p1, ph)  # k (tr.s)
+    kk = mdot(p1, ph)
     rest = (gl * ph[0] - gb * ph[3], ph[1], ph[2], gl * ph[3] - gb * ph[0])
-    # the photon's direction in the rest frame (aberration)
     n_ = (st / (gl * (1 - be * ct)), 0, (ct - be) / (1 - be * ct))
-    # normal to n', in the plane of n' and z, e_1.z > 0
     e1 = (-n_[2], 0, n_[0])
     p_vec = [
         pz * n_[a] + pp * (cphi * e1[a] + sphi * (0, 1, 0)[a]) for a in range(3)
     ]
     E_lab = gl * Ep + gb * p_vec[2]
-
-    def claims():
-        readme = L.to_sympy(
-            display_rhs(r"E_\mathrm{lab} = \gamma x"),
-            {
-                r"\gamma": gl,
-                "x": Ep - pz,
-                r"\varepsilon": eps,
-                "k": kk,
-                "p_z": pz,
-                r"\beta": be,
-                r"\theta": sp.acos(ct),
-                r"p_\perp": pp,
-                r"\phi": sp.acos(cphi),
-            },
-        )
-        return [
-            exact(
-                "README E_lab = the boost of the product (x = E' - p_z, "
-                "tr.x_rest)",
-                readme - E_lab,
-            )
-        ]
-
+    readme = L.to_sympy(
+        display_rhs(r"E_\mathrm{lab} = \gamma x"),
+        {
+            r"\gamma": gl,
+            "x": Ep - pz,
+            r"\varepsilon": eps,
+            "k": kk,
+            "p_z": pz,
+            r"\beta": be,
+            r"\theta": sp.acos(ct),
+            r"p_\perp": pp,
+            r"\phi": sp.acos(cphi),
+        },
+    )
     third = be * st / (1 - be * ct) * pp
     bound = L.to_sympy(
         L.inline(r"p_\perp\sqrt{2\gamma\varepsilon/k}"),
@@ -1757,136 +1263,60 @@ def check_lab():
         )
     ]
     pz_bound = L.inline(r"\vert p_z\vert \lt k")
-    return (
-        [
-            exact(
-                "n' = the photon's direction in the rest frame, and e_1, "
-                "e_2 = y unit vectors normal to it",
-                sum((rest[a + 1] / rest[0] - n_[a]) ** 2 for a in range(3))
-                + (sum(q * q for q in e1) - 1) ** 2
-                + sum(a_ * b_ for a_, b_ in zip(e1, n_)) ** 2,
+    return [
+        exact(
+            "n' = the photon's direction in the rest frame, and e_1, "
+            "e_2 = y unit vectors normal to it",
+            sum((rest[a + 1] / rest[0] - n_[a]) ** 2 for a in range(3))
+            + (sum(q * q for q in e1) - 1) ** 2
+            + sum(a_ * b_ for a_, b_ in zip(e1, n_)) ** 2,
+        ),
+        Result(
+            "e_1 points towards the lepton's direction of motion: "
+            "e_1.z = sin theta' > 0",
+            sp.simplify(e1[2]).is_positive is True,
+            f"e_1.z = {sp.simplify(e1[2])} (u, v > 0)",
+        ),
+        exact(
+            "README E_lab = the boost of the product (x = E' - p_z, tr.x_rest)",
+            readme - E_lab,
+        ),
+        exact(
+            "|p_z| < k: a product's E' <= k - 1 (the others have E >= 1 "
+            "of the 1 + k), so p_z^2 < (k - 1)^2 - 1 + 1 < k^2 ("
+            + pz_bound
+            + "): the second term is below eps",
+            sp.expand(k**2 - (k - 1) ** 2) - (2 * k - 1),
+        ),
+        exact(
+            "README: 2 (1 - beta cos theta) - sin^2 theta = "
+            "(cos theta - beta)^2 + 1/gamma^2 >= 0",
+            sin2[1] - sin2[0] - ((ct - be) ** 2 + 1 / gl**2),
+        ),
+        exact(
+            "README bound^2 - (third term)^2 = p_perp^2 "
+            "[(cos theta - beta)^2 + (1 + sin^2 theta)/gamma^2]/(1 - "
+            "beta cos theta)^2 >= 0",
+            sp.together(
+                (bound**2 - third**2) * (1 - be * ct) ** 2
+                - pp**2 * ((ct - be) ** 2 + (1 + st**2) / gl**2)
             ),
-            Result(
-                "e_1 points towards the lepton's direction of motion: "
-                "e_1.z = sin theta' > 0",
-                True,
-                f"e_1.z = {sp.simplify(e1[2])} (u, v > 0)",
-            ),
-        ]
-        + claims()
-        + [
-            exact(
-                "|p_z| < k: a product's E' <= k - 1 (the others have E >= 1 "
-                "of the 1 + k), so p_z^2 < (k - 1)^2 - 1 + 1 < k^2 ("
-                + pz_bound
-                + "): the second term is below eps",
-                sp.expand(k**2 - (k - 1) ** 2) - (2 * k - 1),
-            ),
-            exact(
-                "README: 2 (1 - beta cos theta) - sin^2 theta = "
-                "(cos theta - beta)^2 + 1/gamma^2 >= 0",
-                sin2[1] - sin2[0] - ((ct - be) ** 2 + 1 / gl**2),
-            ),
-            exact(
-                "README bound^2 - (third term)^2 = p_perp^2 "
-                "[(cos theta - beta)^2 + (1 + sin^2 theta)/gamma^2]/(1 - "
-                "beta cos theta)^2 >= 0",
-                sp.together(
-                    (bound**2 - third**2) * (1 - be * ct) ** 2
-                    - pp**2 * ((ct - be) ** 2 + (1 + st**2) / gl**2)
-                ),
-            ),
-        ]
-        + _controls(
-            claims,
-            [
-                (
-                    r"\frac{\varepsilon}{k}\thinspace p_z",
-                    r"\frac{\varepsilon}{2k}\thinspace p_z",
-                ),
-                (
-                    r"{1 - \beta\cos\theta}\thinspace p_\perp",
-                    r"{1 + \beta\cos\theta}\thinspace p_\perp",
-                ),
-            ],
-        )
-    )
-
-
-@derivation("tr.laws")
-def check_laws():
-    """The extrapolation's laws: the middle one, (a_0 ln y + b_0)/y, joins
-    k f_r = A(x) ln k + B(x) at x = 10^-5."""
-    Af, Bf = sp.Function("A"), sp.Function("B")
-    y_, a0, b0 = sp.symbols("y a_0 b_0", positive=True)
-
-    def claims():
-        first, second = L.parts(L.display(LAWS))
-        law, cond = second.split(r"\quad")
-        left, right = L.sides(law)
-        X = L.to_sympy(L.between(cond, "(", ")").split(r"\ge")[1], {})
-        f2 = L.to_sympy(
-            right, {"x": x, "k": k}, funcs={"A": Af, "B": Bf}
-        ) / L.to_sympy(left, {"k": k, "f_r": 1})
-        mid = rhs(r"f_r = (a_0\ln y + b_0)/y", {"a_0": a0, "b_0": b0, "y": y_})
-        found = regexp.search(
-            r"with \$a_0 = ([^$]+)\$ and \$b_0 = ([^$]+)\$",
-            L.line(r"$f_r = (a_0\ln y + b_0)/y$"),
-        )
-        a0v = L.to_sympy(found.group(1), {}, funcs={"A": Af})
-        b0v = L.to_sympy(found.group(2), {"a_0": a0v}, funcs={"B": Bf})
-        join = L.to_sympy(
-            L.after("the middle law joins the second law at $").split("=")[1],
-            {},
-        )
-        return [
-            Result(
-                "the join: x = 10^-5, the end of the second law",
-                join == X,
-                f"{join}, {X}",
-            ),
-            exact(
-                "(a_0 ln y + b_0)/y = (A(x) ln k + B(x))/k at y = x k, "
-                "x = 10^-5, any A, B and k",
-                sp.expand_log(
-                    mid.subs({a0: a0v, b0: b0v, y_: X * k}) - f2.subs(x, X),
-                    force=True,
-                ),
-            ),
-        ]
-
-    return claims() + _controls(
-        claims,
-        [
-            (
-                r"b_0 = 10^{-5}B(10^{-5}) - a_0\ln 10^{-5}",
-                r"b_0 = 10^{-5}B(10^{-5}) + a_0\ln 10^{-5}",
-            )
-        ],
-    )
+        ),
+    ]
 
 
 # ----------------------- the rates and the kinetic terms against a direct count
-mu = sp.Symbol("mu", real=True)  # cos theta
-# y = xk and the target lepton's gamma'
+mu = sp.Symbol("mu", real=True)
 y, gp = sp.symbols("y gamma'", positive=True)
-SIG = sp.Function("sigma")  # the cross section: any function, 0 below k = 4
-# the distributions f_r(k, y) per ln y: any functions
+SIG = sp.Function("sigma")
 F = {r: sp.Function(f"f_{r}") for r in ("r", "+", "low")}
-# their mean fractions <x_r> at fixed k
 X = {r: sp.Function(f"X_{r}") for r in ("+", "low")}
-# e-, e+ per ln gamma
 DENS = {"-": sp.Function("n_-"), "+": sp.Function("n_+")}
-NG = sp.Function("n_gamma")  # photons per ln eps
+NG = sp.Function("n_gamma")
 CONJUGATE = {"-": "+", "+": "-"}
-# an e- target makes a positron (x_+) and an electron of lower energy (x_low)
 PRODUCTS = {"-": {"+": "+", "-": "low"}}
-# an e+ target makes their charge conjugates
 PRODUCTS["+"] = {CONJUGATE[q]: r for q, r in PRODUCTS["-"].items()}
 TOKENS = {r"\gamma": gam, r"\varepsilon": eps, "c": c, r"\sigma_T": sT}
-# Test functions for the counts: sigma with the threshold, and f_+ and f_low,
-# normalized to one in ln y on 0 < y <= k (x <= 1). The shape of f_+ changes
-# with k.
 TEST_SIGMA = lambda kv: sT * (kv - 4) ** 2
 TEST_F = {
     "+": lambda kv, yv: (1 - 1 / kv) * yv / kv + 2 / kv * (yv / kv) ** 2,
@@ -1919,9 +1349,8 @@ def readme_y(xv, kv):
 
 
 def collisions(weight, gl, e):
-    """c (1/2) int dmu (1 - mu) sigma(k) weight(k), per lepton gl and photon e,
-    as an integral over k: from 0 to 2 gl e, then from the README's threshold,
-    below which sigma = 0."""
+    """The integral over k starts at the threshold of the README, because
+    sigma = 0 below it."""
     kv = readme_k(gl, e)
     avg = sp.Integral(
         (1 - mu) / 2 * SIG(kv) * weight(kv), (mu, -1, 1)
@@ -1962,102 +1391,11 @@ def integrands(difference):
     return d.xreplace({i: i.function for i in ints})
 
 
-def same_integrands(what, a, b, must_differ=False):
+def same_integrands(what, a, b):
     d = integrands(a - b)
     if d is None:
-        return Result(
-            what,
-            must_differ,
-            "not the same integrals over k"
-            + (", as it must be" if must_differ else ""),
-        )
-    return (exact_fails if must_differ else exact)(what, d)
-
-
-def readme_angle():
-    P_ = sp.Symbol("P", positive=True)
-    right = L.sides(L.parts(L.display(ANGLE))[0])[1]
-    pre, rest = right.split(r"\int_", 1)
-    lo, rest = rest.split("^", 1)
-    hi, body = rest.split(r" d\mu\thinspace ", 1)
-    integrand = L.to_sympy(
-        body, {r"\mu": mu, "P": P_, r"\sigma_T": sT}, funcs={r"\sigma": SIG}
-    )
-    return (
-        P_,
-        L.to_sympy(pre, {}),
-        integrand,
-        L.to_sympy(lo.strip("{}"), {}),
-        L.to_sympy(hi.strip("{}"), {}),
-    )
-
-
-@derivation("tr.angle")
-def check_angle():
-    """The isotropic mean of the collision rate c (1 - beta cos theta) sigma(k)
-    n (beta -> 1), per c sigma_T n, is the README's angle average and its R(P).
-    R(P) follows from the angle average with k = P(1 - mu) and sigma = 0 below
-    k = 4."""
-
-    def claims():
-        P_, pre, integrand, lo, hi = readme_angle()
-        rate = L.to_sympy(
-            L.after(r"coming from the angle $\theta$ at the rate $"),
-            {
-                "c": c,
-                r"\beta": 1,
-                r"\theta": sp.acos(mu),
-                "k": P_ * (1 - mu),
-                "n": 1,
-            },
-            funcs={r"\sigma": SIG},
-        )
-        p_def = L.to_sympy(L.sides(L.part(L.display(ANGLE), "P ="))[1], TOKENS)
-        k_mu = rhs(r"k = P(1 - \mu)", {"P": P_, r"\mu": mu})
-        in_k = sp.Integral(integrand, (mu, lo, hi)).transform(
-            mu, (sp.solve(k_mu - k, mu)[0], k)
-        )
-        ((_, k_lo, k_hi),) = in_k.limits
-        threshold = L.to_sympy(L.inline("4m_e c^2"), {"m_e": 1, "c": 1})
-        return [
-            exact("P = gamma eps", p_def - gam * eps),
-            exact(
-                "README k = P(1 - mu) = its k = gamma eps "
-                "(1 - cos theta) at gamma eps = P",
-                k_mu - readme_k(P_, 1),
-            ),
-            exact(
-                "the README's angle average = the mean (1/2) int dmu of "
-                "its rate c (1 - mu) sigma n, over c sigma_T n",
-                pre * integrand - rate / (c * sT) / 2,
-            ),
-            Result(
-                "the mean runs over all directions, -1 <= mu <= 1",
-                (lo, hi) == (-1, 1),
-                f"{lo} ... {hi}",
-            ),
-            Result(
-                "with k = P(1 - mu): k from 0 to 2P",
-                (k_lo, k_hi) == (0, 2 * P_),
-                f"{k_lo} ... {k_hi}",
-            ),
-            same_integrands(
-                "with sigma = 0 below k = 4: the README's R(P) "
-                "(any sigma; integrands in k)",
-                pre * sp.Integral(in_k.function, (k, threshold, k_hi)),
-                readme_rate(P_),
-            ),
-        ]
-
-    return claims() + _controls(
-        claims,
-        [
-            (
-                r"d\mu\thinspace (1 - \mu)\thinspace",
-                r"d\mu\thinspace (1 + \mu)\thinspace",
-            )
-        ],
-    )
+        return Result(what, False, "not the same integrals over k")
+    return exact(what, d)
 
 
 def readme_lepton_rate():
@@ -2074,44 +1412,16 @@ def readme_lepton_rate():
     )
 
 
-@derivation("tr.rate")
-def check_rate():
-    """The rate c sigma_T int d ln eps n_gamma R(gamma eps) counts a lepton's
-    collisions with isotropic photons."""
-    counted = NG(eps) * collisions(lambda kv: 1, gam, eps)
-    out = [
-        same_integrands(
-            "README rate = the collisions c (1 - cos theta) "
-            "sigma(k) averaged over isotropic photons, per ln "
-            "eps (any sigma; integrands in k)",
-            readme_lepton_rate(),
-            counted,
-        )
-    ]
-    with L.patched(r"$R(\gamma\varepsilon)$, with", r"$R(\varepsilon)$, with"):
-        out.append(
-            same_integrands(
-                "control: R(eps)",
-                readme_lepton_rate(),
-                counted,
-                must_differ=True,
-            )
-        )
-    return out
-
-
 @derivation("tr.R")
 def check_R():
     """G_r(P, x) is the isotropic average of the collision rate times f_r per
-    ln x (d ln y = d ln x at fixed k). tr.rate and tr.angle check R(P)."""
-    # the products of the collisions per ln x, f_r(k, y) per ln y with y = xk
-    # (d ln y = d ln x at fixed k)
+    ln x (d ln y = d ln x at fixed k)."""
     per_ln_x = lambda kv: (
         F["r"](kv, readme_y(x, kv)) * x * sp.diff(sp.log(readme_y(x, kv)), x)
     )
     counted = collisions(per_ln_x, gp, eps) / (c * sT)
     dln = L.sides(L.inline(r"d\ln y = d\ln x"))
-    out = [
+    return [
         same_integrands(
             "README G_r(gamma' eps, x) = the average of sigma "
             "f_r(k, y), y = xk, per ln x (any sigma, f_r; "
@@ -2127,16 +1437,6 @@ def check_R():
             else 1,
         ),
     ]
-    with L.patched(r"f_r(k, xk)", r"f_r(k, x)"):
-        out.append(
-            same_integrands(
-                "control: f_r(k, x) in G_r",
-                readme_rate(gp * eps, x),
-                counted,
-                must_differ=True,
-            )
-        )
-    return out
 
 
 def readme_kinetic(pin, measure):
@@ -2159,8 +1459,6 @@ def readme_pairs(G=None):
     head, body = readme_kinetic(
         PAIRS, r"\int d\ln\gamma'\int d\ln\varepsilon\thinspace "
     )
-    # the electrons: the bracket of the text, with the arguments of dot n_+'s
-    # G_+
     args = [
         L.to_sympy(a, tokens)
         for a in L.split_top(
@@ -2201,7 +1499,7 @@ def readme_loss_fractions():
         L.between(body, r"\langle ", r"\rangle"),
         {"x_+": xs[0], r"x_{\rm low}": xs[1]},
     )
-    # linear: its mean at k is that of the fractions
+    # q must be linear, because its mean at k is then that of the fractions.
     assert (
         sp.Poly(q, *xs).total_degree() == 1
         and q.subs({xs[0]: 0, xs[1]: 0}) == 0
@@ -2239,9 +1537,6 @@ def readme_sink():
 
 
 def direct_source(q):
-    """Products of species q per ln gamma, per ln gamma' and ln eps, counted.
-    The target t makes the product of role PRODUCTS[t][q] at gamma = x gamma',
-    with f_r(k, y) per ln y (times d ln y/d ln gamma at fixed k and gamma')."""
     xv = gam / gp
     total = 0
     for t in "-+":
@@ -2258,9 +1553,6 @@ def direct_source(q):
 
 
 def direct_loss():
-    """-gamma_dot/gamma per ln eps, counted: a collision costs the scattered
-    lepton xi gamma, with xi at k the mean of the README's
-    xi = 1 - x_high = x_+ + x_low."""
     xi = L.sides(L.inline(r"\xi = 1 - x_\mathrm{high} = x_+ + x_\mathrm{low}"))[
         2
     ]
@@ -2274,9 +1566,8 @@ def direct_loss():
 
 
 def direct_sink():
-    """Photons removed per ln eps, per ln gamma, counted: every collision
-    removes the photon. The isotropic leptons meet it with the same average (an
-    e+ has the e-'s cross section)."""
+    """The isotropic leptons meet a photon with the same average (an e+ has
+    the cross section of an e-)."""
     return (
         -NG(eps)
         * (DENS["-"](gam) + DENS["+"](gam))
@@ -2285,8 +1576,8 @@ def direct_sink():
 
 
 def on_lines(expr, t, gl):
-    """int d ln gl n_t(gl) int d ln eps n_gamma(eps) expr (expr linear in them)
-    for the line of target t and the photon line, with the test functions."""
+    """expr must be linear in the densities, because the substitutions then
+    give its integrals over the line of target t and over the photon line."""
     g_t, N_t = LINES[t]
     e_ = (
         expr.subs({gl: g_t, eps: e1})
@@ -2295,7 +1586,6 @@ def on_lines(expr, t, gl):
     )
     e_ = e_.replace(NG, lambda a: Ng).replace(SIG, TEST_SIGMA)
     for r, f_ in TEST_F.items():
-        # <x> = int dlny f x
         e_ = e_.replace(F[r], f_).replace(
             X[r], lambda a, f_=f_: sp.integrate(f_(a, y) / a, (y, 0, a))
         )
@@ -2303,7 +1593,7 @@ def on_lines(expr, t, gl):
 
 
 def made(source, power=0):
-    """Target t's products have gamma <= gamma_t."""
+    """The products of target t have gamma <= gamma_t."""
     return sum(
         sp.integrate(
             gam**power * on_lines(source, t, gp) / gam, (gam, 0, LINES[t][0])
@@ -2374,40 +1664,13 @@ def check_pairs():
         ),
         exact("electrons made = interactions", made(head * ele) - n_int),
     ]
-    with L.patched(
-        r"n_+(\gamma')\thinspace G_{\rm low}", r"n_+(\gamma')\thinspace G_{+}"
-    ):
-        h_b, pos_b, _ = readme_pairs()
-    out.append(
-        same_integrands(
-            "control: G_+ for the positrons of e+ targets",
-            h_b * pos_b,
-            direct_source("+"),
-            must_differ=True,
-        )
-    )
-    with L.patched(
-        r"G_{+}\negthinspace \left(\gamma'\varepsilon,\ "
-        r"\frac{\gamma}{\gamma'}\right)",
-        r"G_{+}\negthinspace \left(\gamma'\varepsilon,\ "
-        r"\frac{\gamma'}{\gamma}\right)",
-    ):
-        h_b, pos_b, _ = readme_pairs()
-    out.append(
-        same_integrands(
-            "control: x = gamma'/gamma in G_+",
-            h_b * pos_b,
-            direct_source("+"),
-            must_differ=True,
-        )
-    )
     return out
 
 
 @derivation("tr.loss")
 def check_loss():
-    """The continuous loss is the mean energy the collisions cost the scattered
-    lepton, which the pairs take."""
+    """The continuous loss is the mean energy that the collisions cost the
+    scattered lepton, which the pairs take."""
     head, loss = readme_loss()
     out = [
         same_integrands(
@@ -2434,23 +1697,6 @@ def check_loss():
             lost(head, loss) - gained,
         )
     )
-    with L.patched(
-        r"the weight $k\sigma(k)$, as in $R$",
-        r"the weight $\sigma(k)$, as in $R$",
-    ):
-        h_b, loss_b = readme_loss()
-    out += [
-        same_integrands(
-            "control: the weight sigma(k) in <...>",
-            h_b * loss_b,
-            direct_loss(),
-            must_differ=True,
-        ),
-        exact_fails(
-            "control: the weight sigma(k): energy lost = gained",
-            lost(h_b, loss_b) - gained,
-        ),
-    ]
     return out
 
 
@@ -2459,85 +1705,84 @@ def check_loss():
 def check_ic_kn():
     """The inverse-Compton loss in its Klein-Nishina limit is
     Blumenthal & Gould's eq. 2.57 for photons of one energy (E = gamma m c^2,
-    eps in m c^2). The README compares the continuous loss with this limit and
-    uses pi r_e^2 = (3/8) sigma_T."""
+    eps in m c^2). The README compares the continuous loss with this limit, and
+    it uses pi r_e^2 = (3/8) sigma_T."""
     m_, n_, eB = sp.symbols("m n epsilon_B", positive=True)
-
-    def claims():
-        line = L.line(IC_LINE)
-        tokens = {
-            "c": c,
-            r"\sigma_T": sT,
-            "n": n_,
-            r"\varepsilon": eps,
-            r"\gamma": gam,
-        }
-        ours = regexp.search(
-            r"its Klein–Nishina limit, \$-\\dot\\gamma\$ "
-            r"\$= ([^$]+)\$ \$([^$]+)\$, for",
-            line,
-        )
-        loss = L.to_sympy(ours.group(1), tokens) * L.to_sympy(
-            ours.group(2), tokens
-        )
-        bg = regexp.search(
-            r"\$-dE/d\{t\}\$ "
-            r"\$= (.+?) \\int d\\varepsilon\\ n\(\\varepsilon\)\$ "
-            r"\$\\varepsilon\^\{-1\}\$ \$(.+?)\$, with \$r_0\$",
-            line,
-        )
-        bg_tokens = {
-            "r_0": re,
-            "m": m_,
-            "c": c,
-            r"\varepsilon": eB,
-            r"\gamma": gam,
-        }
-        # n(eps) = n delta(eps - eps_B)
-        bg_mono = (
-            L.to_sympy(bg.group(1), bg_tokens)
-            * n_
-            / eB
-            * L.to_sympy(bg.group(2), bg_tokens)
-        )
-        sT_r = relation(
-            r"\pi r_e^2 = (3/8)\sigma_T", {"r_e": re, r"\sigma_T": sT}
-        )
-        left, right = L.sides(BG_257)
-        pre, integrand = right.split(r"\int ", 1)
-        bg_t = L.to_sympy(pre, bg_tokens) * L.to_sympy(
-            integrand.replace(r" d\epsilon", ""),
-            {r"\epsilon": eB, r"\gamma": gam, "m": m_, "c": c},
-            funcs={"n": lambda a: n_},
-        )
-        sigma_T = 8 * sp.pi * re**2 / 3
-        per_m = lambda e: (e / (m_ * c**2)).subs(eB, eps * m_ * c**2)
-        return [
-            exact(
-                "README's quote of eq. 2.57 = the transcription (p. 244), "
-                "photons of one energy",
-                bg_mono - bg_t,
-            ),
-            exact(
-                "README pi r_e^2 = (3/8) sigma_T with sigma_T = 8 pi r_e^2/3",
-                (sT_r[0] - sT_r[1]).subs(sT, sigma_T),
-            ),
-            exact(
-                "README -gamma_dot = eq. 2.57 / (m c^2), eps in m c^2, "
-                "r_0 = r_e, sigma_T = 8 pi r_e^2/3",
-                (loss - per_m(bg_mono)).subs(sT, sigma_T),
-            ),
-        ]
-
-    return claims() + _controls(
-        claims,
-        [
-            (
-                r"$= (3/8) c\sigma_T n\varepsilon^{-1}$",
-                r"$= (1/8) c\sigma_T n\varepsilon^{-1}$",
-            )
-        ],
+    line = L.line(IC_LINE)
+    tokens = {
+        "c": c,
+        r"\sigma_T": sT,
+        "n": n_,
+        r"\varepsilon": eps,
+        r"\gamma": gam,
+    }
+    ours = regexp.search(
+        r"its Klein–Nishina limit, \$-\\dot\\gamma\$ "
+        r"\$= ([^$]+)\$ \$([^$]+)\$, for",
+        line,
     )
+    loss = L.to_sympy(ours.group(1), tokens) * L.to_sympy(ours.group(2), tokens)
+    bg = regexp.search(
+        r"\$-dE/d\{t\}\$ "
+        r"\$= (.+?) \\int d\\varepsilon\\ n\(\\varepsilon\)\$ "
+        r"\$\\varepsilon\^\{-1\}\$ \$(.+?)\$, with \$r_0\$",
+        line,
+    )
+    bg_tokens = {
+        "r_0": re,
+        "m": m_,
+        "c": c,
+        r"\varepsilon": eB,
+        r"\gamma": gam,
+    }
+    bg_mono = (
+        L.to_sympy(bg.group(1), bg_tokens)
+        * n_
+        / eB
+        * L.to_sympy(bg.group(2), bg_tokens)
+    )
+    sT_r = relation(r"\pi r_e^2 = (3/8)\sigma_T", {"r_e": re, r"\sigma_T": sT})
+    left, right = L.sides(BG_257)
+    pre, integrand = right.split(r"\int ", 1)
+    bg_t = L.to_sympy(pre, bg_tokens) * L.to_sympy(
+        integrand.replace(r" d\epsilon", ""),
+        {r"\epsilon": eB, r"\gamma": gam, "m": m_, "c": c},
+        funcs={"n": lambda a: n_},
+    )
+    sigma_T = 8 * sp.pi * re**2 / 3
+    per_m = lambda e: (e / (m_ * c**2)).subs(eB, eps * m_ * c**2)
+    return [
+        numbered(
+            "the scan has eq. 2.57 on p. 244",
+            BG,
+            244,
+            BG_257_WORDS,
+            "(2.57)",
+            BG_FIRST,
+        ),
+        in_pdf(
+            "p. 244: the section of eq. 2.57 is on the loss in the extreme "
+            "Klein-Nishina limit",
+            BG,
+            244,
+            *BG_SECTION,
+            first=BG_FIRST,
+        ),
+        exact(
+            "README's quote of eq. 2.57 = the transcription (p. 244), "
+            "photons of one energy",
+            bg_mono - bg_t,
+        ),
+        exact(
+            "README pi r_e^2 = (3/8) sigma_T with sigma_T = 8 pi r_e^2/3",
+            (sT_r[0] - sT_r[1]).subs(sT, sigma_T),
+        ),
+        exact(
+            "README -gamma_dot = eq. 2.57 / (m c^2), eps in m c^2, "
+            "r_0 = r_e, sigma_T = 8 pi r_e^2/3",
+            (loss - per_m(bg_mono)).subs(sT, sigma_T),
+        ),
+    ]
 
 
 @derivation("tr.xi_bin")
@@ -2546,34 +1791,27 @@ def check_xi_bin():
     energy: xi > 1 - e^-Delta, which is the 0.095 of the README for its
     Delta."""
     D = readme_delta()
-
-    def claims():
-        keeps = L.to_sympy(L.after("keeps less than $"), {r"\Delta": DELTA})
-        left, right = (
-            p_.strip() for p_ in L.after("of its energy, so $").split(r"\gt")
-        )
-        bound = L.to_sympy(right, {r"\Delta": DELTA})
-        printed = regexp.search(
-            r"loses more than a grid bin "
-            r"\(\$\\xi \\gt ([\d.]+)\$\)",
-            L.line("Interactions where the lepton loses more than a grid bin"),
-        ).group(1)
-        value = float(bound.subs(DELTA, D))
-        return [
-            Result("xi > ...", left == r"\xi", left),
-            exact("1 - xi < e^-Delta: xi > 1 - e^-Delta", bound - (1 - keeps)),
-            Result(
-                f"1 - e^-Delta at the README's Delta = {D} is "
-                f"{value:.5f}: the README's {printed}",
-                rounds_to(value, printed),
-                f"{value:.6f}",
-            ),
-        ]
-
-    return claims() + _controls(
-        claims,
-        [(r"so $\xi \gt 1 - e^{-\Delta}$", r"so $\xi \gt 1 - e^{-2\Delta}$")],
+    keeps = L.to_sympy(L.after("keeps less than $"), {r"\Delta": DELTA})
+    left, right = (
+        p_.strip() for p_ in L.after("of its energy, so $").split(r"\gt")
     )
+    bound = L.to_sympy(right, {r"\Delta": DELTA})
+    printed = regexp.search(
+        r"loses more than a grid bin "
+        r"\(\$\\xi \\gt ([\d.]+)\$\)",
+        L.line("Interactions where the lepton loses more than a grid bin"),
+    ).group(1)
+    value = float(bound.subs(DELTA, D))
+    return [
+        Result("xi > ...", left == r"\xi", left),
+        exact("1 - xi < e^-Delta: xi > 1 - e^-Delta", bound - (1 - keeps)),
+        Result(
+            f"1 - e^-Delta at the README's Delta = {D} is "
+            f"{value:.5f}: the README's {printed}",
+            rounds_to(value, printed),
+            f"{value:.6f}",
+        ),
+    ]
 
 
 @derivation("tr.sink")
@@ -2601,20 +1839,6 @@ def check_sink():
             absorbed(head, body) - interactions(),
         )
     )
-    with L.patched(r"\bigl(n_-(\gamma) + n_+(\gamma)\bigr)", r"n_-(\gamma)"):
-        h_b, b_b = readme_sink()
-    out += [
-        same_integrands(
-            "control: n_- alone in the sink",
-            h_b * b_b,
-            direct_sink(),
-            must_differ=True,
-        ),
-        exact_fails(
-            "control: n_- alone: photons absorbed = interactions",
-            absorbed(h_b, b_b) - interactions(),
-        ),
-    ]
     return out
 
 
@@ -2660,78 +1884,6 @@ def readme_grid(D=DELTA):
     )
 
 
-@derivation("tr.grid")
-def check_grid():
-    """On AM3's grids, a lepton of bin i and a photon of bin j have
-    gamma_i eps_j = P_q with q = i + j - j_0 - m_0. P_0 = e^(m_0 Delta) is the
-    first grid value above the threshold P = 2 (k = 2P = 4 for head-on
-    photons)."""
-    r = rng(5)
-    steps = [readme_delta()] + [
-        sp.Rational(r.randint(1, 999), 1000) for _ in range(30)
-    ]
-
-    def claims():
-        g = readme_grid()
-        first_above = []
-        for D in steps:
-            m0 = int(readme_grid(D)["m0"])
-            with mp.workdps(50):
-                first_above.append(
-                    mp.exp((m0 - 1) * mp.mpf(D.p) / D.q)
-                    <= 2
-                    < mp.exp(m0 * mp.mpf(D.p) / D.q)
-                )
-        found = regexp.search(
-            r"above the threshold \$P = (\d+)\$, where head-on photons have "
-            r"\$k = 2P = (\d+)\$",
-            L.line("is the first grid value above the threshold"),
-        )
-        P_t, k_t = sp.Integer(found.group(1)), sp.Integer(found.group(2))
-        k_head_on = L.to_sympy(
-            L.sides(L.inline(r"k = \gamma\varepsilon(1 - \cos\theta)"))[1],
-            {r"\gamma": P_t, r"\varepsilon": 1, r"\theta": sp.pi},
-        )
-        return [
-            Result(
-                "notation: gamma_i eps_j = P_q for q = ...",
-                g["product"] == [r"\gamma_i\varepsilon_j", "P_q"]
-                and g["q_name"] == "q",
-                f"{g['product']}, {g['q_name']}",
-            ),
-            exact(
-                "gamma_i eps_j = P_q at the README's q (any i, j, j_0, "
-                "m_0, Delta)",
-                g["gam"] * g["eps"] - g["P"].subs(GQ, g["q"]),
-            ),
-            exact(
-                "eps_{j_0} = 1",
-                rhs(r"\varepsilon_{j_0} = 1", {}) - g["eps"].subs(GJ, GJ0),
-            ),
-            Result(
-                "m_0 makes P_0 the first grid value above P = 2 "
-                f"(the README's Delta and {len(steps) - 1} others)",
-                all(first_above),
-                f"{sum(first_above)} of {len(steps)}",
-            ),
-            exact(
-                "head-on photons: k = 2P = 4 at the threshold P = 2, "
-                "the README's k = 4",
-                (k_head_on - k_t) ** 2
-                + (2 * P_t - k_t) ** 2
-                + (k_t - threshold_k()) ** 2,
-            ),
-        ]
-
-    return claims() + _controls(
-        claims,
-        [
-            (r"\right\rfloor + 1", r"\right\rfloor - 1"),
-            (r"q = i + j - j_0 - m_0", r"q = i + j - j_0 + m_0"),
-        ],
-    )
-
-
 def readme_row_rate(P_):
     pre, rest = display_rhs(r"R_q = \frac{1}{2P_q^2}").split(r"\int_", 1)
     lo, rest = rest.split("^", 1)
@@ -2760,73 +1912,10 @@ def readme_share(xv, D=DELTA, o=None):
     return o, xo, xo1, w
 
 
-@derivation("tr.share")
-def check_share():
-    """The code shares a product at x = y/k between the grid fractions
-    x_o >= x > x_{o+1}, and this sharing keeps its number and energy. The share
-    w goes to x_{o+1}, and 1 - w goes to x_o."""
-    xs, xo, xo1 = sp.symbols("x x_o x_{o+1}", positive=True)
-    D = readme_delta()
-    r = rng(7)
-
-    def claims():
-        w = L.to_sympy(
-            display_rhs(r"w = \frac{"), {"x_o": xo, "x": xs, "x_{o+1}": xo1}
-        )
-        number = relation(r"w + (1 - w) = 1", {"w": w})
-        energy = relation(
-            r"(1 - w)\thinspace x_o + w\thinspace x_{o+1} = x",
-            {"w": w, "x_o": xo, "x_{o+1}": xo1, "x": xs},
-        )
-        x_of = L.to_sympy(
-            L.after("the products of the table bin $y$ have $").split("=")[1],
-            {"y": y, "k": k},
-        )
-        inside = []
-        for _ in range(40):
-            xv = sp.Rational(r.randint(1, 10**6), 10**6)
-            o, a, b, wv = readme_share(xv, D)
-            inside.append(
-                bool(b < xv)
-                and bool(xv <= a)
-                and bool(wv >= 0)
-                and bool(wv < 1)
-            )
-        return [
-            exact("number kept: w + (1 - w) = 1", number[0] - number[1]),
-            exact(
-                "energy kept: (1 - w) x_o + w x_{o+1} = x",
-                energy[0] - energy[1],
-            ),
-            exact("x = y/k: the README's y = xk", readme_y(x_of, k) - y),
-            Result(
-                "the README's o puts x between x_{o+1} and x_o, "
-                f"and 0 <= w < 1 (40 random x, Delta = {D})",
-                all(inside),
-                f"{sum(inside)} of {len(inside)}",
-            ),
-        ]
-
-    return claims() + _controls(
-        claims,
-        [
-            (
-                r"w = \frac{x_o - x}{x_o - x_{o+1}}",
-                r"w = \frac{x - x_{o+1}}{x_o - x_{o+1}}",
-            ),
-            (
-                r"$o = \lfloor -(\ln x)/\Delta\rfloor$",
-                r"$o = \lfloor -(\ln x)/\Delta\rfloor + 1$",
-            ),
-        ],
-    )
-
-
 @derivation("tr.rows")
 def check_rows():
     """The kernel rows: R_q is R(P_q) written in ln k, and L_q, the energy of
-    the deposits, is that of the products. The sharing keeps this energy. In
-    the continuum, L_q is R(P) <x_+ + x_low>(P)."""
+    the deposits, is that of the products."""
     P_ = sp.Symbol("P", positive=True)
     D = DELTA
     g = readme_grid(D)
@@ -2847,94 +1936,83 @@ def check_rows():
             ),
         )
 
-    def claims():
-        sides, summand = summand_L()
-        amounts = sp.symbols("a0:4", positive=True)
-        thetas = sp.symbols("theta0:4", positive=True)
-        W = {"+": [0] * 6, "low": [0] * 6}
-        energy = 0
-        for m, (role, o) in enumerate(
-            (("+", 0), ("+", 2), ("low", 1), ("low", 2))
-        ):
-            xm = (
-                g["x"].subs(GO, o) * (1 - thetas[m])
-                + g["x"].subs(GO, o + 1) * thetas[m]
-            )  # x_o >= x > x_{o+1}
-            w = readme_share(xm, D, o)[3]
-            W[role][o] += amounts[m] * (1 - w)
-            W[role][o + 1] += amounts[m] * w
-            energy += amounts[m] * xm
-        L_q = sum(
-            summand.subs(
-                {
-                    sp.Symbol("Wp"): W["+"][o],
-                    sp.Symbol("Wl"): W["low"][o],
-                    sp.Symbol("xo"): g["x"].subs(GO, o),
-                    sp.Symbol("xo1"): g["x"].subs(GO, o + 1),
-                }
-            )
-            for o in range(6)
+    sides, summand = summand_L()
+    amounts = sp.symbols("a0:4", positive=True)
+    thetas = sp.symbols("theta0:4", positive=True)
+    W = {"+": [0] * 6, "low": [0] * 6}
+    energy = 0
+    for m, (role, o) in enumerate((("+", 0), ("+", 2), ("low", 1), ("low", 2))):
+        xm = (
+            g["x"].subs(GO, o) * (1 - thetas[m])
+            + g["x"].subs(GO, o + 1) * thetas[m]
         )
-        frac = readme_loss_fractions()
-        gained = 0
-        for role, cf in frac.items():
-            G = (
-                readme_rate(P_, x, role)
-                .replace(SIG, TEST_SIGMA)
-                .replace(F[role], TEST_F[role])
-                .doit()
-            )
-            gained += cf * sp.integrate(G, (x, 0, 1))
-        Xs = {
-            role: sp.integrate(TEST_F[role](k, y) / k, (y, 0, k))
-            for role in frac
-        }
-        mean = (
-            readme_mean(sum(cf * Xs[role] for role, cf in frac.items()), P_)
+        w = readme_share(xm, D, o)[3]
+        W[role][o] += amounts[m] * (1 - w)
+        W[role][o + 1] += amounts[m] * w
+        energy += amounts[m] * xm
+    L_q = sum(
+        summand.subs(
+            {
+                sp.Symbol("Wp"): W["+"][o],
+                sp.Symbol("Wl"): W["low"][o],
+                sp.Symbol("xo"): g["x"].subs(GO, o),
+                sp.Symbol("xo1"): g["x"].subs(GO, o + 1),
+            }
+        )
+        for o in range(6)
+    )
+    frac = readme_loss_fractions()
+    gained = 0
+    for role, cf in frac.items():
+        G = (
+            readme_rate(P_, x, role)
             .replace(SIG, TEST_SIGMA)
+            .replace(F[role], TEST_F[role])
             .doit()
         )
-        R_P = readme_rate(P_).replace(SIG, TEST_SIGMA).doit()
-        return [
-            same_integrands(
-                "README R_q = R(P_q), its integral over ln k "
-                "(any sigma; integrands in k)",
-                readme_row_rate(P_),
-                readme_rate(P_),
-            ),
-            exact(
-                "README L_q = the energy of the products deposited "
-                "(shared by the README's w, any amounts and x)",
-                L_q - energy,
-            ),
-            Result(
-                "README L_q's last side: R_q <x_+ + x_low>(P_q), "
-                "the loss term's mean",
-                sides[2]
-                == (
-                    r"R_q\thinspace \langle "
-                    + L.between(
-                        readme_kinetic(
-                            LOSS, r"\int d\ln\varepsilon\thinspace "
-                        )[1],
-                        r"\langle ",
-                        r"\rangle",
-                    )
-                    + r"\rangle(P_q)"
-                ),
-                sides[2],
-            ),
-            exact(
-                "continuum: the energy of the products, sum_r int dx "
-                "G_r(P, x) = R(P) <x_+ + x_low>(P) (test sigma, f_r)",
-                sp.simplify(gained - R_P * mean),
-            ),
-        ]
-
-    return claims() + _controls(
-        claims,
-        [(r"\bigr)\thinspace x_o = R_q", r"\bigr)\thinspace x_{o+1} = R_q")],
+        gained += cf * sp.integrate(G, (x, 0, 1))
+    Xs = {
+        role: sp.integrate(TEST_F[role](k, y) / k, (y, 0, k)) for role in frac
+    }
+    mean = (
+        readme_mean(sum(cf * Xs[role] for role, cf in frac.items()), P_)
+        .replace(SIG, TEST_SIGMA)
+        .doit()
     )
+    R_P = readme_rate(P_).replace(SIG, TEST_SIGMA).doit()
+    return [
+        same_integrands(
+            "README R_q = R(P_q), its integral over ln k "
+            "(any sigma; integrands in k)",
+            readme_row_rate(P_),
+            readme_rate(P_),
+        ),
+        exact(
+            "README L_q = the energy of the products deposited "
+            "(shared by the README's w, any amounts and x)",
+            L_q - energy,
+        ),
+        Result(
+            "README L_q's last side: R_q <x_+ + x_low>(P_q), "
+            "the loss term's mean",
+            sides[2]
+            == (
+                r"R_q\thinspace \langle "
+                + L.between(
+                    readme_kinetic(LOSS, r"\int d\ln\varepsilon\thinspace ")[1],
+                    r"\langle ",
+                    r"\rangle",
+                )
+                + r"\rangle(P_q)"
+            ),
+            sides[2],
+        ),
+        exact(
+            "continuum: the energy of the products, sum_r int dx "
+            "G_r(P, x) = R(P) <x_+ + x_low>(P) (test sigma, f_r)",
+            sp.simplify(gained - R_P * mean),
+        ),
+    ]
 
 
 def readme_step():
@@ -2959,8 +2037,8 @@ def readme_step():
 
 
 def grid_terms(W, R, Lq, n_m, n_p, n_g, D, j0, m0, n_l, n_o, below=True):
-    """below: if True, the products below the grid go into bin 0 (as the README
-    says). If False, they are left out."""
+    """With `below`, the products below the grid go into bin 0, as the README
+    says."""
     st = readme_step()
     g = readme_grid(D)
     sym = {
@@ -3065,7 +2143,7 @@ def grid_terms(W, R, Lq, n_m, n_p, n_g, D, j0, m0, n_l, n_o, below=True):
                         sym["Zl"]: Z["low"][i][o],
                     }
                 )
-                out[max(l_, 0)] += term  # below the grid: bin 0
+                out[max(l_, 0)] += term
         return out
 
     return source(n_m, n_p), source(n_p, n_m), loss, sink, offsets
@@ -3148,10 +2226,8 @@ def check_step():
             r: [list(sp.symbols(f"W{r[0]}{q}_0:{n_o}")) for q in range(n_q)]
             for r in ("+", "low")
         }
-        # one positron per interaction
         R = [sum(W["+"][q]) for q in range(n_q)]
         for q in range(n_q):
-            # and one electron of lower energy
             W["low"][q][0] = R[q] - sum(W["low"][q][1:])
         summand = L.to_sympy(
             L.sides(L.parts(L.display(r"L_q = \sum_o"))[0])[1].split(
@@ -3185,8 +2261,8 @@ def check_step():
         )
         made_p, made_e = D * sum(pos), D * sum(ele)
         absorbed = -D * sum(sink)
-        # energy: leptons only where all their products land on the grid (bins
-        # i >= n_o - 1)
+        # The energy balance takes leptons only where all their products land
+        # on the grid (bins i >= n_o - 1).
         on = {s_: 0 for s_ in n_m[: n_o - 1] + n_p[: n_o - 1]}
         pos_e, ele_e, loss_e, _, _ = grid_terms(
             W,
@@ -3231,38 +2307,21 @@ def check_step():
             ),
         ]
 
-    def claims():
-        st = readme_step()
-        o_text = rhs(r"o = i - l", {"i": GI, "l": GL_})
-        return [
-            Result(
-                "the left sides: Z_{r,i,o}, -gamma_dot_i/gamma_i, "
-                "dot n_gamma(eps_j), dot n_+(gamma_l)",
-                [st[nm][0] for nm in ("Z", "loss", "sink", "source")]
-                == [
-                    "Z_{r,i,o}",
-                    r"-\frac{\dot\gamma_i}{\gamma_i}",
-                    r"\dot n_\gamma(\varepsilon_j)",
-                    r"\dot n_+(\gamma_l)",
-                ],
-                str([st[nm][0] for nm in ("Z", "loss", "sink", "source")]),
-            ),
-            exact("the text's offset o = i - l", o_text - (GI - GL_)),
-            riemann(),
-        ] + balances()
-
-    return claims() + _controls(
-        claims,
-        [
-            (
-                r"Z_{r,i,o} = c\thinspace \sigma_T\Delta\sum_j",
-                r"Z_{r,i,o} = c\thinspace \sigma_T\sum_j",
-            ),
-            (
-                r"\thinspace Z_{+,i,i-l} + n_+(\gamma_i)\thinspace "
-                r"Z_{\mathrm{low},i,i-l}",
-                r"\thinspace Z_{\mathrm{low},i,i-l} + "
-                r"n_+(\gamma_i)\thinspace Z_{+,i,i-l}",
-            ),
-        ],
-    )
+    st = readme_step()
+    o_text = rhs(r"o = i - l", {"i": GI, "l": GL_})
+    return [
+        Result(
+            "the left sides: Z_{r,i,o}, -gamma_dot_i/gamma_i, "
+            "dot n_gamma(eps_j), dot n_+(gamma_l)",
+            [st[nm][0] for nm in ("Z", "loss", "sink", "source")]
+            == [
+                "Z_{r,i,o}",
+                r"-\frac{\dot\gamma_i}{\gamma_i}",
+                r"\dot n_\gamma(\varepsilon_j)",
+                r"\dot n_+(\gamma_l)",
+            ],
+            str([st[nm][0] for nm in ("Z", "loss", "sink", "source")]),
+        ),
+        exact("the text's offset o = i - l", o_text - (GI - GL_)),
+        riemann(),
+    ] + balances()

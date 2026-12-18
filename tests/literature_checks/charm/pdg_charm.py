@@ -1,122 +1,115 @@
-"""PDG 2026 data of the charm decays, for the derivation checks of the Decays
-section of charm/README.md in charm_decays.py.
+"""This module holds the PDG 2026 data of the charm decays, for the derivation
+checks of the Decays section of charm/README.md in charm_decays.py.
 
 Edition: Review of Particle Physics 2026, F. Takahashi et al. (Particle Data
 Group), Int. J. Mod. Phys. A 41, 2630011 (2026). Source: the 2026 Particle
 Listings, https://pdg.lbl.gov/2026/listings/rpp2026-list-<name>.pdf (all
 "Created: 6/1/2026"), in knowledge/papers/ as PDG-2026_listing_<name>.pdf
-(git-ignored). Every value was read on the rendered PDF page. 'page' is the
-printed page number of the listing of the decaying particle ("Page N" in the
-footer, equal to the PDF page index). For branching fractions, it is the page of
-the summary decay table. Cross-check:
-every PDG input was compared with the PDG Python API (package pdg 2026.0,
-edition 2026, data release 2026-05-30 13:41:24 PDT). All agree.
+(git-ignored). The values of this module are transcriptions of these pages.
+'page' is the printed page number of the listing of the decaying particle
+("Page N" in the footer, equal to the PDF page index). For branching fractions,
+it is the page of the summary decay table. Cross-check: every PDG input agrees
+with the PDG Python API (package pdg 2026.0, edition 2026, data release
+2026-05-30 13:41:24 PDT).
+
+The checks of charm_decays.py read the PDF pages. They find each row of a decay
+table on the page that this module cites. A row has the number of the mode, its
+particles, its fraction with the errors, and the scale factor or the footnote
+mark. The checks do the same for the rows that 'inputs', 'k0', 'note',
+'excluded' and 'not_final' quote with a Gamma number. They compute 'br' and
+'err' again from the printed fraction and 'calc'. The text of the PDF does not
+hold the bars of the antiparticles, so the checks do not read them. A number
+without a Gamma number in a 'note' or a 'k0' has no comparison with the PDF.
 
 Conventions
- * Branching fractions as fractions (not %). Floats: a value transcribed as
-   printed has that decimal as its repr, which charm_decays.py reads exactly
-   (sp.Rational(repr(value))). The isospin shares of K*(892) in RESONANCE_DECAYS
-   are computed.
- * 'err' is the 1-sigma error. It is a tuple (plus, minus) where PDG quotes
-   asymmetric errors. For derived values, the error is propagated in quadrature
-   (the larger side of asymmetric inputs, resonance BRs included).
- * Particle names: pi+ pi- pi0 K+ K- K0 K0bar eta etap omega phi rho+ rho- rho0
-   Kstar+ Kstar- Kstar0 Kstar0bar f0_980 p pbar n nbar Lambda Sigma+ Sigma0
-   Sigma- Xi0 Xi- e+ e- mu+ mu- tau+ tau- nu_e nu_mu nu_tau gamma, antineutrinos
-   nu_e_bar nu_mu_bar nu_tau_bar. Lambda1520 (one Lambda_c+ semileptonic mode)
-   is outside this list.
- * Only D+, D0, Ds+, Lambda_c+ are given. Their antiparticles decay into the
-   CP-conjugate final states.
-   The tau is given as PDG lists it (tau-) with the charge-conjugate final state
-   for tau+ in 'fs_tau_plus'.
- * DECAYS[species]: the hadronic, semileptonic and leptonic modes, the leptonic
-   limits and the modes left out (excluded). A mode has fs (final state), br,
-   err, 'pdg' (the PDG entry, Gamma<n> of the species' summary table, and its
-   label), 'pdg_value' (the value as printed), page, kind ('total', 'k0s',
-   'remainder', 'resonant' or 'derived'), 'calc' (the branching fraction from
-   the printed values, G<n>: Gamma_n of the species, B_*: SUBTRACTION_BRS),
-   which charm_decays.py recomputes, 'inputs' (the other entries 'calc' uses, as
-   printed), and the free texts k0 (the K0S conversion) and note.
+ * Branching fractions are fractions (not %). A float transcribed as printed
+   has that decimal as its repr, which charm_decays.py reads exactly
+   (sp.Rational(repr(value))). This module computes the isospin shares of
+   K*(892) in RESONANCE_DECAYS.
+ * 'err' is the 1-sigma error. Where PDG quotes asymmetric errors, it is a
+   tuple (plus, minus). For a derived value, the errors of its inputs add in
+   quadrature (the larger side of asymmetric inputs, resonance BRs included).
+ * This module gives only D+, D0, Ds+ and Lambda_c+. Their antiparticles decay
+   into the CP-conjugate final states.
 
-Selection and bookkeeping rules (judgment calls are spelled out in each mode's
-'note' / 'k0')
+Selection and bookkeeping rules (the 'note' and 'k0' of each mode give the
+judgment calls)
  1. HADRONIC: every mode with BR >= 0.5 %. The threshold applies to the PDG
     value after the K0S -> K0bar conversion of rule 2. No mode is at 0.5 %, so
-    README.md's "above 0.5 %" selects the same. For a final state of stable
-    particles (pi, K, p, n, gamma) plus eta, eta', omega, phi and hyperons,
-    PDG's TOTAL is used, not its resonant submodes (K*, rho, a1, Sigma(1385),
-    ...). A resonant mode (kind='resonant') is used only where PDG gives no
-    total for (some of) its final states.
- 2. K0S: B(K0bar X) = 2 B(K0S X) (one neutral kaon, K0bar = (K0S + K0L)/2),
-    unless PDG lists the K0bar mode itself. Two K0S: factor 4 (K0 K0bar pair
-    taken as incoherent / identical K0bar K0bar: SS:SL:LL = 1:2:1).
+    the "above 0.5 %" of README.md selects the same modes. For a final state
+    of stable particles (pi, K, p, n, gamma) plus eta, eta', omega, phi and
+    hyperons, the list uses PDG's TOTAL. It does not use the resonant submodes
+    (for example K*, rho, a1, Sigma(1385)). It uses a resonant mode
+    (kind='resonant') only where PDG gives no total for its final states, or
+    for some of them.
+ 2. K0S: unless PDG lists the K0bar mode itself, B(K0bar X) = 2 B(K0S X) (one
+    neutral kaon, K0bar = (K0S + K0L)/2). Two K0S give the factor 4 (a K0
+    K0bar pair taken as incoherent, or two identical K0bar: SS:SL:LL = 1:2:1).
     The D+ and D0 tables warn (p2, p15) that interference between
     Cabibbo-allowed and doubly Cabibbo-suppressed amplitudes can invalidate
-    2 Gamma(K0S) = Gamma(K0bar). Where PDG also measures the K0L mode, its value
-    is quoted in 'k0'. The flavor (K0 or K0bar) follows from the quark content
+    2 Gamma(K0S) = Gamma(K0bar). Where PDG also measures the K0L mode, 'k0'
+    quotes its value. The flavor (K0 or K0bar) follows from the quark content
     of the dominant transition.
- 3. No final state is counted twice. A multi-hadron total can contain the decay
-    products of an eta/eta'/omega/phi mode that is listed separately. If the
-    experiment did not veto that resonance, the contribution
-    B(listed mode) x B(resonance -> products) is subtracted (kind='remainder').
-    For Ds+, the K*(892)+ K*(892)0bar parts of the K+ K- pi+ pi0 and K0 K- 2pi+
-    totals are also subtracted. The subtraction uses the listed mode's BR, so
-    that listed mode + remainder reproduces the PDG total of the final state.
-    Overlaps below 1e-4 absolute are ignored. A PDG total >= 0.5 % is kept even
-    if its remainder is < 0.5 %.
+ 3. The list counts no final state twice. A multi-hadron total can contain the
+    decay products of an eta, eta', omega or phi mode that the list holds
+    separately. If the experiment did not veto that resonance, the list
+    subtracts the contribution B(listed mode) x B(resonance -> products)
+    (kind='remainder'). For Ds+, the list also subtracts the K*(892)+
+    K*(892)0bar parts of the K+ K- pi+ pi0 and K0 K- 2pi+ totals. The
+    subtraction uses the BR of the listed mode, so that listed mode +
+    remainder gives the PDG total of the final state. The list ignores
+    overlaps below 1e-4 absolute. It keeps a PDG total >= 0.5 % even if its
+    remainder is < 0.5 %. In the 'calc' of a remainder, Gn is the Gamma_n of
+    the parent. B_X_Y is the branching fraction of the resonance X into Y
+    (B_OMEGA_3PI = B(omega -> pi+ pi- pi0)). B_X_Y is the mode of SHORT_LIVED,
+    except B_ETAP_3PIC = B(eta' -> pi+ pi- pi0), which is ETAP_3PIC (below
+    0.5 %, so it is no mode of SHORT_LIVED).
  4. SEMILEPTONIC: every exclusive mode with BR >= 0.1 % (e and mu separately).
-    Resonant ones are marked resonant=True. Non-resonant / S-wave complements
-    are listed (swave=True) even below 0.1 % when they complete a resonant mode.
-    in_sum=True marks the non-overlapping set (resonant totals + complements).
-    Overlapping Kpi / pipi totals have in_sum=False. README.md's "above 0.1 %"
-    leaves out Lambda_c+ -> Lambda(1520) e+ nu_e, at 0.1 % exactly.
+    The resonant modes have resonant=True. The list holds non-resonant or
+    S-wave complements (swave=True) even below 0.1 %, when they complete a
+    resonant mode. in_sum=True marks the non-overlapping set (resonant totals +
+    complements). Overlapping Kpi or pipi totals have in_sum=False. The
+    "above 0.1 %" of README.md leaves out Lambda_c+ -> Lambda(1520) e+ nu_e,
+    at 0.1 % exactly.
  5. charm_decays.py computes the sums of the hadronic modes.
  6. RESONANCE_DECAYS: every mode >= 0.5 % of the short-lived particles of the D+
     and D0 semileptonic modes. The final states of these modes show which listed
     mode a left-out total contains. SHORT_LIVED: the same for every short-lived
     product. It also holds the largest mode below 0.5 % and the entries of
     0.5 % and above that are no final state.
- 7. INCLUSIVE_E: the inclusive e+ rate the semileptonic modes are scaled to.
-    SL_FORM_FACTORS: r_V and r_2 of the P -> V l+ nu modes, PDG's averages or,
-    where there is none, its single measurement.
+ 7. INCLUSIVE_E: the inclusive e+ rate, which sets the scale of the
+    semileptonic modes.
 """
 
-# Resonance branching fractions used in the overlap subtractions (PDG 2026).
-SUBTRACTION_BRS = {
-    "B_ETA_3PIC": (
-        0.2302,
-        0.0025,
-        "eta -> pi+ pi- pi0 (23.02 +- 0.25) %, eta p2",
-    ),
-    "B_ETA_3PI0": (0.3256, 0.0021, "eta -> 3pi0 (32.56 +- 0.21) %, eta p1"),
-    "B_ETAP_PIPIETA": (
-        0.425,
-        0.005,
-        "eta' -> pi+ pi- eta (42.5 +- 0.5) %, eta' p1",
-    ),
-    "B_ETAP_3PIC": (
-        0.00361,
-        0.00017,
-        "eta' -> pi+ pi- pi0 (3.61 +- 0.17)e-3, eta' p2",
-    ),
-    "B_OMEGA_3PI": (
-        0.892,
-        0.007,
-        "omega -> pi+ pi- pi0 (89.2 +- 0.7) %, omega p4",
-    ),
-    "B_OMEGA_2PI": (
-        0.0153,
-        0.0012,
-        "omega -> pi+ pi- (1.53 +- 0.12) %, omega p4",
-    ),
-    "B_PHI_KK": (0.501, 0.006, "phi -> K+ K- (50.1 +- 0.6) %, phi p4"),
-    "B_PHI_KSKL": (0.336, 0.004, "phi -> K0L K0S (33.6 +- 0.4) %, phi p4"),
-    "B_PHI_3PI": (
-        0.147,
-        0.004,
-        "phi -> rho pi + pi+ pi- pi0 (14.7 +- 0.4) %, phi p4",
-    ),
+# The checks of charm_decays.py read the pages from the files of these
+# listings.
+LISTING = {
+    "D+": "D-plus-minus",
+    "D0": "D-zero",
+    "Ds+": "Ds-plus-minus",
+    "Lambda_c+": "lambdac-plus",
+    "tau": "tau",
+    "eta": "eta",
+    "etap": "eta-prime-958",
+    "omega": "omega-782",
+    "phi": "phi-1020",
+    "rho0": "rho-770",
+    "rho-": "rho-770",
+    "Kstar-": "K-star-892",
+    "Kstar0bar": "K-star-892",
+    "f0_980": "f0-980",
+    "a1": "a1-1260",
+    "Lambda": "lambda",
+    "Sigma+": "sigma-plus",
+    "Sigma0": "sigma-zero",
+    "Sigma-": "sigma-minus",
+    "Xi0": "xi-zero",
+    "Xi-": "xi-minus",
 }
+
+
+def listing(particle):
+    return f"PDG-2026_listing_{LISTING[particle]}.pdf"
 
 
 def entry(fs, br, err, pdg, pdg_value, page, **kw):
@@ -349,7 +342,9 @@ DECAYS["D+"] = dict(
             "Gamma185 phi pi+",
             "(5.70 +- 0.14) x 10^-3",
             7,
-            note="all phi decays (Unseen decay modes included, listing p45).",
+            note="all phi decays: the row has no sub-decay (Gamma184 is its "
+            'phi -> K+ K- part). The block "Γ(φπ+)/Γtotal Γ185/Γ" of its '
+            "rate is on listing p45.",
         ),
         mode(
             ["K+", "K-", "pi+", "pi0"],
@@ -951,7 +946,8 @@ DECAYS["D0"] = dict(
             19,
             "k0s",
             "2*G130",
-            k0="K0L eta' (G51) = (8.12 +- 0.35) x 10^-3: K0S + K0L = 1.761 %.",
+            k0="K0L eta' (G51) = (8.12 +- 0.35) x 10^-3 S=1.3: K0S + K0L = "
+            "1.761 %.",
         ),
         mode(
             ["K-", "pi+", "etap"],
@@ -1201,16 +1197,17 @@ DECAYS["D0"] = dict(
     excluded=[
         "Gamma244 2pi+ 2pi- 2pi0 (4.8 +- 0.4) x 10^-3, p23; Gamma117 K- pi+ "
         "pi0 eta (4.49 +- 0.27) x 10^-3, p19; Gamma266 K+ K- (4.07 +- 0.06) x "
-        "10^-3, p24",
-        "Gamma279 K0S K+ pi- (2.19 +- 0.34) x 10^-3, p24: x2 = 0.438 % "
+        "10^-3 S=1.6, p24",
+        "Gamma279 K0S K+ pi- (2.19 +- 0.34) x 10^-3 S=1.1, p24: x2 = 0.438 % "
         "(K0bar K+ pi-); Gamma119 K0S 2pi0 eta (1.76 +- 0.26) x 10^-3, p19: "
         "x2 = 0.352 %",
-        "Gamma144 3K0S (7.6 +- 0.7) x 10^-4, p20: K0bar K0 K0bar = x4 if two "
-        "kaons come from a C-even K0K0bar (a0/f0) pair = 0.30 %, x8 if all "
-        "three are incoherent = 0.61 %; excluded with the (physical) x4",
+        "Gamma144 3K0S (7.6 +- 0.7) x 10^-4 S=1.4, p20: K0bar K0 K0bar = x4 "
+        "if two kaons come from a C-even K0K0bar (a0/f0) pair = 0.30 %, x8 if "
+        "all three are incoherent = 0.61 %; excluded with the (physical) x4",
         "Gamma242 2pi+ 2pi- pi0 (3.46 +- 0.21) x 10^-3; Gamma289 K+ K- pi0 "
         "(3.41 +- 0.14) x 10^-3; Gamma255 pi+ pi- pi0 eta "
-        "(3.23 +- 0.22) x 10^-3; Gamma303 K+ K- pi+ pi- (2.78 +- 0.17) x 10^-3",
+        "(3.23 +- 0.22) x 10^-3; Gamma303 K+ K- pi+ pi- "
+        "(2.78 +- 0.17) x 10^-3 S=3.6, p25",
         'resonant / "corrected for unseen decays" modes whose final states are '
         "covered by totals: Gamma131 K*0bar pi+ pi- pi0 1.9 %, Gamma132 K*0bar "
         "eta 1.41 %, Gamma108 K*0bar omega 1.1 %, Gamma69 K- rho+ 11.2 %, "
@@ -1686,7 +1683,7 @@ DECAYS["Ds+"] = dict(
     excluded=[
         "Gamma164 K+ eta' (2.68 +- 0.24) x 10^-3; Gamma115 omega pi+ "
         "(1.93 +- 0.30) x 10^-3; Gamma162 K+ eta (1.76 +- 0.08) x 10^-3; "
-        "Gamma202 p nbar (1.22 +- 0.11) x 10^-3; Gamma97 2K0S 2pi+ pi- "
+        "Gamma202 p nbar (1.22 +- 0.11) x 10^-3, p10; Gamma97 2K0S 2pi+ pi- "
         "(8.0 +- 3.3) x 10^-4 (x4 = 0.32 %)",
         "resonant modes not used (totals exist): Gamma55 K+ K*0bar "
         "(12.7 +4.0 -3.1) % (= Gamma55/Gamma72 x Gamma72, p23; inconsistent "
@@ -1842,9 +1839,9 @@ DECAYS["Lambda_c+"] = dict(
             4,
             "remainder",
             "G62 - G63*B_OMEGA_3PI - G65*B_ETA_3PIC",
-            note='PDG "Lambda pi- pi0 2pi+ total"; CRONIN-HENNESSY 03 finds it '
-            "dominantly Lambda eta pi+ and Lambda omega pi+ (listing p19). "
-            "PDG no-eta-or-omega limit G64 < 8e-3.",
+            note='PDG "Lambda pi- pi0 2pi+ total"; CRONIN-HENNESSY 03 "finds '
+            "this channel to be dominantly Lambda eta pi+ and Lambda omega "
+            'pi+" (listing p19). PDG no-eta-or-omega limit G64 < 8e-3.',
             inputs=[
                 "Gamma63 Lambda pi+ omega = (1.5 +- 0.5) % [a] (p4)",
                 "Gamma65 Lambda pi+ eta = (1.92 +- 0.06) % [a] (p4)",
@@ -2033,148 +2030,23 @@ DECAYS["Lambda_c+"] = dict(
     leptonic=[],
     leptonic_limits=[],
     excluded=[
-        "Gamma94 Xi(1530)0 K+ (4.9 +- 0.6) x 10^-3 (resonant; inside the Xi- "
-        "K+ pi+ and Xi0 K+ pi0 totals)",
+        "Gamma94 Xi(1530)0 K+ (4.9 +- 0.6) x 10^-3 S=1.1 (resonant; inside "
+        "the Xi- K+ pi+ and Xi0 K+ pi0 totals)",
         "Gamma37 p pi+ pi- (4.69 +- 0.22) x 10^-3; Gamma42 n pi+ pi- pi+ "
         "(4.5 +- 0.8) x 10^-3; Gamma75 Sigma+ eta' (4.2 +- 0.9) x 10^-3; "
-        "Gamma87 Sigma+ phi (4.0 +- 0.5) x 10^-3; Gamma85 Sigma+ K+ K- "
-        "(3.66 +- 0.35) x 10^-3; Gamma74 Sigma+ eta (3.4 +- 0.4) x 10^-3; "
-        "Gamma97 Lambda K0S pi+ (1.73 +- 0.28) x 10^-3 (x2 = 0.346 %)",
+        "Gamma87 Sigma+ phi (4.0 +- 0.5) x 10^-3 S=1.1; Gamma85 Sigma+ K+ K- "
+        "(3.66 +- 0.35) x 10^-3 S=1.1; Gamma74 Sigma+ eta (3.4 +- 0.4) x "
+        "10^-3; Gamma97 Lambda K0S pi+ (1.73 +- 0.28) x 10^-3 (x2 = 0.346 %)",
         "resonant submodes not used: Lambda rho+ 4.1 %, p K*0bar 1.42 %, "
         "Delta++ K- 1.80 %, Lambda pi+ rho0 1.5 %, p K*- pi+ 1.4 %, "
         "Sigma(1385) modes, Sigma(1385)+ eta 0.67 %, ...",
     ],
 )
 
-# tau- basis modes [a] ("Basis mode for the tau", constrained fit summing to
-# one, p13) with BR >= 0.5 %. The (ex.K0) and (ex.K0,omega) basis modes are
-# used, so K0bar and omega modes are not double counted.
-TAU_DECAYS = [
-    mode(
-        ["mu-", "nu_mu_bar", "nu_tau"],
-        1.7370e-01,
-        4.0e-04,
-        "Gamma3 mu- nubar_mu nu_tau",
-        "(17.37 +- 0.04) % [a]",
-        6,
-        fs_tau_plus=["mu+", "nu_mu", "nu_tau_bar"],
-        note="includes mu nu nu gamma (G4).",
-    ),
-    mode(
-        ["e-", "nu_e_bar", "nu_tau"],
-        1.7850e-01,
-        4.0e-04,
-        "Gamma5 e- nubar_e nu_tau",
-        "(17.85 +- 0.04) % [a]",
-        6,
-        fs_tau_plus=["e+", "nu_e", "nu_tau_bar"],
-        note="includes e nu nu gamma (G6).",
-    ),
-    mode(
-        ["pi-", "nu_tau"],
-        1.0820e-01,
-        5.0e-04,
-        "Gamma9 pi- nu_tau",
-        "(10.82 +- 0.05) % [a]",
-        6,
-        fs_tau_plus=["pi+", "nu_tau_bar"],
-    ),
-    mode(
-        ["K-", "nu_tau"],
-        6.9700e-03,
-        1.0e-04,
-        "Gamma10 K- nu_tau",
-        "(6.97 +- 0.10) x 10^-3 [a]",
-        6,
-        fs_tau_plus=["K+", "nu_tau_bar"],
-    ),
-    mode(
-        ["pi-", "pi0", "nu_tau"],
-        2.5490e-01,
-        9.0e-04,
-        "Gamma14 pi- pi0 nu_tau",
-        "(25.49 +- 0.09) % [a]",
-        7,
-        fs_tau_plus=["pi+", "pi0", "nu_tau_bar"],
-        note="dominantly rho- nu (non-rho part G15 = (3.0 +- 3.2) x 10^-3).",
-    ),
-    mode(
-        ["pi-", "pi0", "pi0", "nu_tau"],
-        9.2600e-02,
-        1.0e-03,
-        "Gamma20 pi- 2pi0 nu_tau (ex.K0)",
-        "(9.26 +- 0.10) % [a]",
-        7,
-        fs_tau_plus=["pi+", "pi0", "pi0", "nu_tau_bar"],
-        note="K0 -> pi0 pi0 contributions are in the K0 modes.",
-    ),
-    mode(
-        ["pi-", "pi0", "pi0", "pi0", "nu_tau"],
-        1.0400e-02,
-        7.0e-04,
-        "Gamma27 pi- 3pi0 nu_tau (ex.K0)",
-        "(1.04 +- 0.07) % [a]",
-        7,
-        fs_tau_plus=["pi+", "pi0", "pi0", "pi0", "nu_tau_bar"],
-    ),
-    mode(
-        ["pi-", "K0bar", "nu_tau"],
-        8.3800e-03,
-        1.4e-04,
-        "Gamma36 pi- K0bar nu_tau",
-        "(8.38 +- 0.14) x 10^-3 [a]",
-        7,
-        fs_tau_plus=["pi+", "K0", "nu_tau_bar"],
-        note="PDG lists K0bar itself (dominantly K*(892)- nu).",
-    ),
-    mode(
-        ["pi-", "pi+", "pi-", "nu_tau"],
-        8.9900e-02,
-        5.0e-04,
-        "Gamma70 pi- pi+ pi- nu_tau (ex.K0,omega)",
-        "(8.99 +- 0.05) % [a]",
-        8,
-        fs_tau_plus=["pi+", "pi-", "pi+", "nu_tau_bar"],
-        note="omega pi- is listed separately.",
-    ),
-    mode(
-        ["pi-", "pi+", "pi-", "pi0", "nu_tau"],
-        2.7400e-02,
-        7.0e-04,
-        "Gamma78 pi- pi+ pi- pi0 nu_tau (ex.K0,omega)",
-        "(2.74 +- 0.07) % [a]",
-        8,
-        fs_tau_plus=["pi+", "pi-", "pi+", "pi0", "nu_tau_bar"],
-    ),
-    mode(
-        ["pi-", "omega", "nu_tau"],
-        1.9500e-02,
-        6.0e-04,
-        "Gamma178 pi- omega nu_tau",
-        "(1.95 +- 0.06) % [a]",
-        11,
-        fs_tau_plus=["pi+", "omega", "nu_tau_bar"],
-        note="all omega decays.",
-    ),
-]
-# Left out: Gamma16 K- pi0 nu (4.33 +- 0.15) x 10^-3, Gamma180 h- omega pi0 nu
-# (4.1 +- 0.4) x 10^-3, Gamma41 pi- K0bar pi0 nu (3.82 +- 0.13) x 10^-3,
-# Gamma97 K- pi+ pi- nu (ex.K0,omega) (2.93 +- 0.07) x 10^-3 and the other basis
-# modes, all < 0.5 %. Aggregate (non-basis) entries such as 1-prong,
-# h- >= 1 neutrals, (5pi)- nu (7.8 +- 0.5) x 10^-3 (Gamma130) and K*(892)- nu
-# are not final states. The largest left out bounds the selection from below:
-TAU_LARGEST_EXCLUDED = dict(
-    pdg="Gamma16 K- pi0 nu_tau",
-    br=4.33e-3,
-    pdg_value="(4.33 +- 0.15) x 10^-3 [a]",
-    page=7,
-)
-
-# Tau decay parameters, PDG 2026 OUR FIT values (tau listing, "tau-DECAY
-# PARAMETERS"): the Michel parameters of its leptonic decays and the chirality
-# parameters xi of pi, rho and a1(1260). Each block prints "(V-A) theory
-# predicts rho = 0.75." (xi = 1, eta = 0, (delta xi) = 0.75, xi(pi) = 1,
-# xi(rho) = 1, xi(a1) = 1). TAU_VA gives these values.
+# These are the PDG 2026 OUR FIT values of the tau listing ("tau-DECAY
+# PARAMETERS"). Each block prints "(V-A) theory predicts rho = 0.75." (xi = 1,
+# eta = 0, (delta xi) = 0.75, xi(pi) = 1, xi(rho) = 1, xi(a1) = 1). TAU_VA
+# gives these values.
 TAU_DECAY_PARAMETERS = {
     "rho(e or mu)": (0.745, 0.008, 83),  # (value, error, page)
     "xi(e or mu)": (0.985, 0.030, 85),
@@ -2194,8 +2066,8 @@ TAU_VA = {
     "xi(a1)": 1,
 }
 
-# K*(892): PDG gives (K pi)+- and (K pi)0 only (K-star-892 p9). The charge split
-# uses the isospin Clebsch-Gordan factors 2/3 : 1/3.
+# For K*(892), PDG gives only (K pi)+- and (K pi)0 (K-star-892 p9). So the
+# charge split uses the isospin Clebsch-Gordan factors 2/3 : 1/3.
 _K_PM = ("Gamma2 (K pi)+-", 0.99896, 0.00010, "(99.896 +- 0.010) %")
 _K_00 = ("Gamma3 (K pi)0", 0.99753, 0.00021, "(99.753 +- 0.021) %")
 
@@ -2207,8 +2079,8 @@ def kstar(fs_2, fs_1, gamma, value, err, pdg_value):
     ]
 
 
-# The short-lived particles of the D+ and D0 semileptonic modes (rule 6). 'page'
-# is a page of the particle's own listing.
+# Rule 6 of the module docstring selects these modes. 'page' is a page of the
+# listing of the particle itself.
 RESONANCE_DECAYS = {
     "eta": [
         entry(
@@ -2277,9 +2149,10 @@ RESONANCE_DECAYS = {
             "(1.53 +- 0.12) % S=1.2",
             4,
         ),
-        # not used: Gamma4 "neutrals (excluding pi0 gamma)" (7 +7 -5) x 10^-3
-        # S=1.1, p4, not a definite final state (its identified pieces eta gamma
-        # (4.5e-4) and pi0 pi0 gamma (6.7e-5) are tiny).
+        # This list leaves out Gamma4 "neutrals (excluding pi0 gamma)"
+        # (7 +7 -5) x 10^-3 S=1.1, p4, because it is not a definite final
+        # state. Its identified pieces eta gamma (4.5e-4) and pi0 pi0 gamma
+        # (6.7e-5) are tiny.
     ],
     "rho0": [
         entry(
@@ -2299,19 +2172,13 @@ RESONANCE_DECAYS = {
     ],
     "Kstar-": kstar(["K0bar", "pi-"], ["K-", "pi0"], *_K_PM),
     "Kstar0bar": kstar(["K-", "pi+"], ["K0bar", "pi0"], *_K_00),
-    # K*(892) radiative modes (K0 gamma (2.47 +- 0.21) x 10^-3, K+- gamma
+    # The K*(892) radiative modes (K0 gamma (2.47 +- 0.21) x 10^-3, K+- gamma
     # (1.04 +- 0.10) x 10^-3, p9) are < 0.5 %.
 }
 
-# The rule of the K0S modes (rule 2), as the D+- listing states it in its decay
-# table (p. 2, and the D0 listing alike on p. 15): interference "can invalidate
-# the assumption that 2 Gamma(K0S) = Gamma(K0)".
-K0S_ASSUMPTION = dict(text="2 Gamma(K0S) = Gamma(K0)", listing="D+-", page=2)
-
-# PDG's inclusive e+ rates, to which the semileptonic modes are scaled (rule 7).
-# "e+ semileptonic" (D+, Ds+) leaves out the e+ of tau decays (Ds+ footnote [a]:
-# "the e+ fraction from tau+ decays has been subtracted off", p. 10). D0 and
-# Lambda_c+ have no tau modes.
+# These inclusive e+ rates of PDG set the scale of the semileptonic modes
+# (rule 7). "e+ semileptonic" (D+, Ds+) leaves out the e+ of tau decays (the
+# 'note' of Ds+). D0 and Lambda_c+ have no tau modes.
 INCLUSIVE_E = {
     "D+": entry(
         ["e+", "X"],
@@ -2336,6 +2203,8 @@ INCLUSIVE_E = {
         "Gamma1 e+ semileptonic",
         "(6.33 +- 0.15) % [a]",
         3,
+        note='[a] "the e+ fraction from tau+ decays has been subtracted off" '
+        "(p10)",
     ),
     "Lambda_c+": entry(
         ["e+", "X"],
@@ -2347,85 +2216,32 @@ INCLUSIVE_E = {
     ),
 }
 
-# The form-factor ratios r_V = V(0)/A1(0) and r_2 = A2(0)/A1(0) of the P -> V l+
-# nu modes, from the SEMILEPTONIC FORM FACTORS blocks of the parent's listing:
-# (value, error, label, page). A single measurement's error is (stat, syst).
-# PDG writes r_v in the D+- and Ds+- listings, r_V in the D0 listing.
-SL_FORM_FACTORS = {
-    ("D+", "Kstar0bar"): dict(
-        listing="D+-",
-        block="r_v and r_2 in D+ -> K*(892)0bar l+ nu_l",
-        rV=(1.47, 0.04, "OUR AVERAGE", 66),
-        r2=(0.786, 0.018, "OUR AVERAGE", 67),
-    ),
-    ("D+", "rho0"): dict(
-        listing="D+-",
-        block="r_v and r_2 in D+,D0 -> rho e+ nu_e",
-        rV=(1.53, 0.08, "OUR AVERAGE", 66),
-        r2=(0.82, 0.05, "OUR AVERAGE", 66),
-    ),
-    ("D+", "omega"): dict(
-        listing="D+-",
-        block="r_v and r_2 in D+ -> omega e+ nu_e",
-        rV=(1.24, (0.09, 0.06), "ABLIKIM 15W", 65),
-        r2=(1.06, (0.15, 0.05), "ABLIKIM 15W", 65),
-    ),
-    ("D0", "Kstar-"): dict(
-        listing="D0",
-        block="r_V and r_2 in D0 -> K*(892)- l+ nu_l",
-        rV=(1.45, 0.04, "OUR AVERAGE", 129),
-        r2=(0.720, 0.033, "OUR AVERAGE", 129),
-    ),
-    # the D0 listing (p. 129): "See the D+ listings for combinations of
-    # D0 -> rho- e+ nu_e and D+ -> rho0 e+ nu_e"
-    ("D0", "rho-"): dict(
-        listing="D+-",
-        block="r_v and r_2 in D+,D0 -> rho e+ nu_e",
-        rV=(1.53, 0.08, "OUR AVERAGE", 66),
-        r2=(0.82, 0.05, "OUR AVERAGE", 66),
-    ),
-    ("Ds+", "phi"): dict(
-        listing="Ds+-",
-        block="r_v and r_2 in Ds+ -> phi l+ nu_l",
-        rV=(1.76, 0.07, "OUR AVERAGE", 60),
-        r2=(0.83, 0.08, "OUR AVERAGE", 59),
-    ),
-    ("Ds+", "Kstar0"): dict(
-        listing="Ds+-",
-        block="r_v and r_2 in Ds+ -> K*(892)0 e+ nu_e",
-        rV=(1.67, (0.34, 0.16), "ABLIKIM 19D", 62),
-        r2=(0.77, (0.28, 0.07), "ABLIKIM 19D", 62),
-    ),
-}
-
-# I(J^P) of the charmed mesons that give the pole masses of the semileptonic
-# form factors (p. 1 of each listing, PDG-2026_listing_<file>.pdf). Isospin 1/2:
-# c qbar with q = u, d. Isospin 0: c sbar.
-POLE_STATES = {
-    "D*(2010)": ("1/2(1-)", "D-star-2010-plus-minus"),
-    "D0*(2300)": ("1/2(0+)", "D0-star-2300"),
-    "D1(2420)": ("1/2(1+)", "D1-2420"),
-    "D": ("1/2(0-)", "D-plus-minus"),
-    "Ds*": ("0(1-)", "Ds-star-plus-minus"),
-    # "J, P need confirmation."
-    "Ds0*(2317)": ("0(0+)", "Ds0-star-2317-plus-minus"),
-    "Ds1(2460)": ("0(1+)", "Ds1-2460-plus-minus"),
-    "Ds": ("0(0-)", "Ds-plus-minus"),
-}
-
 
 def below(pdg, br, pdg_value, page):
     return dict(pdg=pdg, br=br, pdg_value=pdg_value, page=page)
 
 
-# The decays of the short-lived products of the charm decays (README:
-# Short-lived products). Each particle has every mode of 0.5 % and above of its
-# own listing ('modes'), the largest mode below 0.5 % ('below'), and the entries
-# of 0.5 % and above that are no final state of their own ('not_final').
+# Rule 3 of the module docstring uses B(eta' -> pi+ pi- pi0) as B_ETAP_3PIC.
+ETAP_3PIC = below("Gamma11 pi+ pi- pi0", 3.61e-3, "(3.61 +- 0.17) x 10^-3", 2)
+# These rows have no branching fraction: the listings print "seen".
+SEEN = {
+    "f0_980": (("Gamma1 pi pi", 7), ("Gamma2 K K", 7)),
+    "a1": (("Gamma1 3pi", 5),),
+}
+# The listings give these as limits, so they are no modes.
+LIMITS = {
+    "rho-": ("Gamma4 pi+- eta", "< 6 x 10^-3 CL=84%", 12),
+    "Sigma0": ("Gamma2 Lambda gamma gamma", "< 3 % 90%", 2),
+}
+
+
+# Rule 6 of the module docstring selects these entries (README: Short-lived
+# products).
 # K*(892)+ and K*(892)0 decay as the conjugates of K*(892)- and K*(892)0bar.
 # f0(980) (listing p. 7: pi pi "seen", K Kbar "seen") and a1(1260)
-# (p. 5: 3pi "seen") have no branching fractions. The limits are no modes:
-# rho+- -> pi+- eta < 6 x 10^-3 and Sigma0 -> Lambda gamma gamma < 3 %.
+# (p. 5: 3pi "seen") have no branching fractions (SEEN). The limits are no
+# modes: rho+- -> pi+- eta < 6 x 10^-3 and Sigma0 -> Lambda gamma gamma < 3 %
+# (LIMITS). An entry of 'not_final' has the form of an entry of 'inputs'.
 SHORT_LIVED = {
     "eta": dict(
         modes=RESONANCE_DECAYS["eta"],
@@ -2433,8 +2249,8 @@ SHORT_LIVED = {
             "Gamma12 mu+ mu- gamma", 2.98e-4, "(2.98 +- 0.13) x 10^-4", 2
         ),
         not_final=[
-            "Gamma1 neutral modes (71.95 +- 0.29) %",
-            "Gamma8 charged modes (28.05 +- 0.29) %",
+            "Gamma1 neutral modes = (71.95 +- 0.29) % S=1.3 (p1)",
+            "Gamma8 charged modes = (28.05 +- 0.29) % S=1.3 (p2)",
         ],
     ),
     "etap": dict(
@@ -2488,7 +2304,10 @@ SHORT_LIVED = {
     "omega": dict(
         modes=RESONANCE_DECAYS["omega"],
         below=below("Gamma6 pi0 e+ e-", 7.7e-4, "(7.7 +- 0.6) x 10^-4", 4),
-        not_final=["Gamma4 neutrals (excluding pi0 gamma) (7 +7 -5) x 10^-3"],
+        not_final=[
+            "Gamma4 neutrals (excluding pi0 gamma) = (7 +7 -5) x 10^-3 S=1.1 "
+            "(p4)"
+        ],
     ),
     "phi": dict(
         modes=[
@@ -2530,15 +2349,17 @@ SHORT_LIVED = {
     ),
     "rho0": dict(
         modes=RESONANCE_DECAYS["rho0"],
-        below=below("Gamma8 pi0 gamma", 4.7e-4, "(4.7 +- 0.8) x 10^-4", 12),
-        not_final=[
-            "Gamma7 pi+ pi- gamma (9.9 +- 1.6) x 10^-3: "
-            "radiative pi+ pi-, inside Gamma6 (~ 100 %)"
-        ],
+        below=below(
+            "Gamma8 pi0 gamma", 4.7e-4, "(4.7 +- 0.8) x 10^-4 S=1.7", 12
+        ),
+        # This is the radiative pi+ pi-, inside Gamma6 (~ 100 %).
+        not_final=["Gamma7 pi+ pi- gamma = (9.9 +- 1.6) x 10^-3 (p12)"],
     ),
     "rho-": dict(
         modes=RESONANCE_DECAYS["rho-"],
-        below=below("Gamma3 pi+- gamma", 4.5e-4, "(4.5 +- 0.5) x 10^-4", 12),
+        below=below(
+            "Gamma3 pi+- gamma", 4.5e-4, "(4.5 +- 0.5) x 10^-4 S=2.2", 12
+        ),
         not_final=[],
     ),
     "Kstar-": dict(
@@ -2560,7 +2381,9 @@ SHORT_LIVED = {
                 ["n", "pi0"], 0.359, 0.005, "Gamma2 n pi0", "(35.9 +- 0.5) %", 3
             ),
         ],
-        below=below("Gamma4 p pi- gamma", 8.5e-4, "(8.5 +- 1.4) x 10^-4", 3),
+        below=below(
+            "Gamma4 p pi- gamma", 8.5e-4, "(8.5 +- 1.4) x 10^-4 [a]", 3
+        ),
         not_final=[],
     ),
     "Sigma+": dict(
@@ -2604,7 +2427,7 @@ SHORT_LIVED = {
                 "Gamma3 Lambda e+ e-",
                 "[a] 5 x 10^-3",
                 2,
-                note="[a] A theoretical value using QED.",
+                note='[a] "A theoretical value using QED." (p2)',
             ),
         ],
         below=None,

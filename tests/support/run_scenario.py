@@ -8,18 +8,10 @@ usage: python tests/support/run_scenario.py --impl mojo|mojo-am3|cpp|cpp-fixed
 import argparse, os, sys, time
 
 sys.path.insert(1, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from support.cli import whole_number
 from support.paths import new_am3
 from support.runs import save_npz
 from support.scenarios import SCENARIOS, dump_state
-
-
-def whole_number(text):
-    """Without the limit of 1, --every 0 counts as no option, and the other
-    counts below 1 make scenarios.evolve raise ValueError or run no step."""
-    n = int(text)
-    if n < 1:
-        raise argparse.ArgumentTypeError(f"{text!r} is not 1 or more")
-    return n
 
 
 def main():
@@ -30,8 +22,8 @@ def main():
     ap.add_argument("--steps", type=whole_number)
     ap.add_argument("--every", type=whole_number)
     a = ap.parse_args()
-    # Without this check, --every alone is dropped for the scenario's own
-    # checkpoints.
+    # Without this check, the script ignores --every alone and uses the
+    # scenario's own checkpoints.
     if a.every is not None and a.steps is None:
         ap.error("--every needs --steps")
     kw = {}

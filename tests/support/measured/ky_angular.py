@@ -3,25 +3,56 @@ measured angular distributions (tests/literature_checks/kaons/README.md, "The
 energy fraction of a two-body kaon").
 
 A nucleon of energy E_N (ultra-relativistic) meets a head-on photon. In their
-center-of-momentum frame, a kaon of velocity beta* emitted at angle theta to the
+center-of-momentum frame, a kaon of velocity beta* at the angle theta to the
 photon has the energy fraction
 
-    chi = E_K / E_N = (s - m_Y^2 + m_K^2) / (2 s) * (1 - beta* cos theta),
+    chi = E_K / E_N = (s - m_Y^2 + m_K^2) / (2 s) * (1 - beta* cos theta).
 
-Hümmer et al. (2010) eq. 16 with m_N -> m_Y, m_pi -> m_K (their angle is from
-the nucleon, opposite to the photon). kin_chi and threshold take chi and s from
-kaons/kaon_production.py (kp.chi), which reads and checks the page's.
-Linear in cos theta, chi has the mean chi(<cos theta>).
+This is Hümmer et al. (2010) eq. 16 with m_N -> m_Y, m_pi -> m_K. Their angle is
+from the nucleon, opposite to the photon. kin_chi and threshold take chi and s
+from kaons/kaon_production.py (kp.chi), which reads and checks those of the
+page. chi is linear in cos theta, so its mean is chi(<cos theta>).
 
-DATA: for every reaction and data set, (E_gamma [GeV], sigma [mubarn],
-<cos theta_K>) per energy bin, means over the bin, at the bin center.
-tools/ky_angular_extract.py made it from HEPData (SAPHIR: ins626695, ins680746;
-CLAS: ins840934, ins857728, ins841145; A2: ins1703675) and the CLAS tables in
-the arXiv source of Compton et al. (2017, arXiv:1706.04748).
+DATA holds, for every reaction and data set, (E_gamma [GeV], sigma [mubarn],
+<cos theta_K>) for each energy bin. The values are means over the bin, at the
+bin center. tools/ky_angular_extract.py made DATA from HEPData (SAPHIR:
+ins626695, ins680746; CLAS: ins840934, ins857728, ins841145; A2: ins1703675)
+and from the CLAS tables in the arXiv source of Compton et al. (2017,
+arXiv:1706.04748).
 
 Above its data, a reaction follows the analogous gamma p reaction (REACTIONS: a
 hyperon of the same isospin). K0 Sigma0 follows K0 Sigma+, because both lack
 kaon exchange in the t channel (the photon does not couple to a K0).
+
+sigma() and cos_theta() follow the four rules of the page ("Two-body
+production near threshold"). The details of the rules:
+  * Rule 2, below the first bin: A2's first gamma n -> K0 Sigma0 bin is at the
+    photon-nucleon invariant mass W = 1675-1705 MeV. In photon energy, the
+    center of this bin lies just below the threshold. So the cross section of
+    this reaction starts at 0.15 mubarn, the value of that bin.
+  * Rule 3, above the data of a reaction (analogue_factor): the factor is not
+    a free choice. It is the ratio of the mean measured cross sections of the
+    reaction and of its analogue over the last 0.6 GeV of the reaction's data.
+    For example, the CLAS data of K0 Lambda end at 2.9 GeV. Over 2.3-2.9 GeV,
+    its mean cross section is 0.21 times that of K+ Lambda. The data of
+    K0 Sigma0 span only 0.3 GeV, so its ratio is over all of them. An analogue
+    can itself follow an analogue: K0 Sigma0 follows K0 Sigma+, which above
+    2.5 GeV follows K+ Sigma0.
+  * Rule 4, above all data (power_law, _beyond_all): the mean angles of
+    K+ Lambda and K+ Sigma0 stay at their values averaged over the last 0.4 GeV
+    of data, weighted by the cross section. The rule matters only from 3.8 to
+    5 GeV.
+
+Why these analogues: a constant factor carries the energy dependence of the
+analogue over to the reaction. This transfer is reasonable only if the two
+reactions proceed in the same way. A K Lambda pair has isospin 1/2 only, but a
+K Sigma pair can also have isospin 3/2. So the Delta resonances, baryons of
+isospin 3/2, make K Sigma but not K Lambda. At higher energies, the exchange
+of a meson between the photon and the nucleon takes over from the resonances.
+The name of this exchange is the t channel, after the squared four-momentum t
+that the exchanged meson carries. The K+ analogues of the K0 reactions have kaon
+exchange, which dominates them at higher energies. So the K0 reactions are
+much smaller there.
 """
 
 import numpy as np
@@ -31,11 +62,10 @@ from support.paths import load_derivation
 readme = load_derivation("kaon_production")
 
 # PDG 2026 masses [GeV] (kaons/kaon_production.py)
-MP, MN, ML, MS0, MSP, MSM, MKP, MK0 = (
-    readme.MASS[q] for q in "p n Lambda Sigma0 Sigma+ Sigma- K+ K0".split()
+MP, MN, ML, MSP, MS0, MSM, MKP, MK0 = (
+    readme.MASS[q] for q in "p n Lambda Sigma+ Sigma0 Sigma- K+ K0".split()
 )
 
-# (nucleon, hyperon and kaon masses, analogous gamma p reaction)
 REACTIONS = {
     "K+L": (MP, ML, MKP, None),
     "K+S0": (MP, MS0, MKP, None),
@@ -482,15 +512,12 @@ DATA = {
 
 
 def threshold(r):
-    """Threshold photon energy [GeV] of reaction r (the page's
-    s = (m_Y + m_K)^2)."""
     mN, mY, mK, _ = REACTIONS[r]
     return float(readme.photon_threshold()(mN, mY + mK))
 
 
 def kin_chi(r, E, cos):
-    """The page's chi of reaction r at photon energy E [GeV] (above its
-    threshold) for <cos theta_K>."""
+    """The result holds for E above the threshold of reaction r."""
     mN, mY, mK, _ = REACTIONS[r]
     with np.errstate(invalid="ignore"):
         return readme.numeric_chi()(mN, mY, mK, np.asarray(E, float), cos)
@@ -552,7 +579,6 @@ def cos_theta(r, E):
 
 
 def sigma(r, E):
-    """Cross section [mubarn] of reaction r at photon energies E."""
     s = _measured(r, E, 1)
     P = _points(r)
     th = threshold(r)
@@ -583,20 +609,16 @@ def step_chi(column, step, isotropic=False):
 
 
 def step_sigma(r, step):
-    """Mean cross section [mubarn] of reaction r over a step."""
     a, b = STEPS[step]
     E = np.linspace(a, b, 2001)
     return np.trapezoid(sigma(r, E), E) / (b - a)
 
 
 def column_sigma(column, step):
-    """Step cross section [mubarn] of a channel column."""
     return sum(step_sigma(r, step) for r in COLUMNS[column])
 
 
 def steps_table():
-    """{column: [(step cross section [mubarn], step chi) for every step]}: the
-    steps of the code's two-body channels."""
     return {
         c: [(column_sigma(c, i), step_chi(c, i)) for i in range(len(STEPS))]
         for c in COLUMNS

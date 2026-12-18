@@ -1,7 +1,7 @@
 """Implementations (each imported in its own process):
 mojo        am3_mojo, built by `make build` into build/ (or AM3_MOJO_BUILD,
             for example build-asserts/ for `make test-asserts`)
-mojo-am3    the same module with the processes am3_mojo adds switched off
+mojo-am3    the same module with the added processes switched off
             (EXTENSION_SWITCHES): AM3's physics, for every comparison with the
             C++ code
 cpp         the original C++ AM3, built by `make reference`
@@ -10,28 +10,47 @@ cpp-fixed   the original with am3_mojo's fixes of AM3 bugs and its PDG 2026
             `make reference`: the like-for-like reference
 """
 
-import filecmp, importlib, os, sys, sysconfig
+import filecmp, hashlib, importlib, os, sys, sysconfig
 
 ROOT = os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 )
 TESTS = os.path.join(ROOT, "tests")
 SUPPORT = os.path.join(TESTS, "support")
-# the folders of the derivation modules, as verify.FOLDERS of
-# tests/literature_checks/common/verify.py
+# The folders of the derivation modules are the same as verify.FOLDERS of
+# tests/literature_checks/common/verify.py.
 DERIVATIONS = [
     os.path.join(TESTS, "literature_checks", f)
     for f in (
         "common",
+        "slow_compton",
         "annihilation",
         "triplet",
+        "magnetic_pairs",
+        "double_pairs",
+        "gamma_gamma",
+        "gamma_gamma_hadrons",
+        "target_gas",
+        "gas_annihilation",
+        "pp_low_energy",
+        "pion_dalitz",
+        "pp_neutrons",
         "neutron_decay",
         "kaons",
+        "eta",
+        "hyperons",
         "charm",
+        "bottom",
+        "neutrino_oscillation",
     )
 ]
 REFERENCE_WORK = os.environ.get(
     "AM3_REFERENCE_DIR", os.path.join(TESTS, "reference", "work")
+)
+# Another C++ build (AM3_REFERENCE_DIR) is a variant too, because the published
+# tables and figures come from the default one.
+OTHER_REFERENCE = os.path.realpath(REFERENCE_WORK) != os.path.realpath(
+    os.path.join(TESTS, "reference", "work")
 )
 
 MOJO_BUILD = os.path.join(ROOT, os.environ.get("AM3_MOJO_BUILD", "build"))
@@ -39,13 +58,21 @@ MOJO_BUILD = os.path.join(ROOT, os.environ.get("AM3_MOJO_BUILD", "build"))
 # the harness-based tests to test it.
 MOJO_SRC = os.path.join(ROOT, os.environ.get("AM3_MOJO_SRC", "src"))
 # A build in another folder than build/ caches its raw outputs apart from those
-# that the figures read (results/runs-build-asserts/, ...). AM3_MOJO_BUILD=build
-# names the default build.
+# that the figures read (results/runs-build-asserts/, ...).
 CACHE_SUFFIX = (
     ""
     if os.path.realpath(MOJO_BUILD)
     == os.path.realpath(os.path.join(ROOT, "build"))
     else "-" + os.path.basename(os.path.normpath(MOJO_BUILD))
+)
+# Another C++ build (AM3_REFERENCE_DIR) caches the outputs of the C++ apart as
+# well (results/runs-reference-<hash>/, ...). The name has a hash of its folder,
+# because two such folders can have one name.
+REFERENCE_SUFFIX = (
+    "-reference-"
+    + hashlib.sha256(os.path.realpath(REFERENCE_WORK).encode()).hexdigest()[:8]
+    if OTHER_REFERENCE
+    else ""
 )
 MOJO_ASSERT = os.environ.get("AM3_MOJO_ASSERT", "none")
 
@@ -68,19 +95,49 @@ LABELS = {
     "cpp-fixed": "C++ AM3 (with the fixes of am3_fixes.patch)",
 }
 
+# This is the one order of the switches of the added processes. The code, the
+# printed tables, the tests and the pages use it (tests/unit/test_structure.py
+# checks it). The order goes from the light particles to the heavy ones:
+#   1. the e+-
+#   2. the photons, first in the magnetic field, then in collisions with each
+#      other, by the mass of the products
+#   3. the target gas, for the e+- and then for the photons
+#   4. the hadrons that AM3 has, by mass: the pi0, then the neutron
+#   5. the new hadrons, by mass: kaons, eta, hyperons, charm, bottom
+# A particle's production comes before its decay. Neutrino oscillation, which
+# has no switch, acts after the source and comes last. A new process takes its
+# place in this list first.
 EXTENSION_SWITCHES = [
+    "set_process_slow_electron_compton",
     "set_process_pair_annihilation",
     "set_process_triplet_pair_production",
+    "set_process_magnetic_pair_production",
+    "set_process_double_pair_production",
+    "set_process_muon_pair_production",
+    "set_process_pion_pair_production",
+    "set_process_neutral_pion_pair_production",
+    "set_process_gamma_gamma_hadrons",
+    "set_process_bremsstrahlung",
+    "set_process_coulomb_losses",
+    "set_process_gas_annihilation",
+    "set_process_gas_compton",
+    "set_process_gas_pair_production",
+    "set_process_pp_low_energy",
+    "set_process_pion_dalitz_decay",
+    "set_process_pp_neutrons",
     "set_process_neutron_decay",
     "set_process_kaons",
+    "set_process_eta",
+    "set_process_hyperons",
     "set_process_charm",
+    "set_process_bottom",
 ]
 
 
 def _module_files(impl):
     """The module files are untagged (`am3_mojo.so`, as Mojo builds it) or
-    tagged for this Python (for example `am3.cpython-314-darwin.so`, as pybind11
-    builds the C++ reference)."""
+    tagged for this Python. An example of a tagged file is
+    `am3.cpython-314-darwin.so`, as pybind11 builds the C++ reference."""
     path, name = IMPLEMENTATIONS[impl]
     if not os.path.isdir(path):
         return []
@@ -94,7 +151,7 @@ def available(impl):
 
 def built_from_another_patch():
     """tests/reference/setup_reference.sh keeps the patch that it applied as
-    work/src-fixed/.patch. A build without that copy is taken as it is."""
+    work/src-fixed/.patch."""
     applied = os.path.join(REFERENCE_WORK, "src-fixed", ".patch")
     patch = os.path.join(TESTS, "reference", "am3_fixes.patch")
     return os.path.isfile(applied) and not filecmp.cmp(
@@ -102,13 +159,10 @@ def built_from_another_patch():
     )
 
 
-def module_mtime(impl):
-    return max((os.path.getmtime(f) for f in _module_files(impl)), default=0.0)
-
-
 def module_fingerprint(impl):
-    """Path, size and modification time tell two builds apart, also when
-    directories have one name or a module is copied back with its old time."""
+    """Two builds can have directories of one name, and a copy can put a module
+    back with its old time. Path, size and modification time together still
+    tell them apart."""
     return "\n".join(
         f"{os.path.realpath(f)} {os.path.getsize(f)} {os.stat(f).st_mtime_ns}"
         for f in sorted(_module_files(impl))
@@ -116,7 +170,7 @@ def module_fingerprint(impl):
 
 
 def load(impl):
-    """One implementation per process."""
+    """A process must load only one implementation."""
     path, name = IMPLEMENTATIONS[impl]
     if not available(impl):
         raise RuntimeError(
@@ -136,30 +190,26 @@ def new_am3(impl):
 
 
 def load_derivation(name):
-    """The folders DERIVATIONS are put on sys.path after the importing script's
-    own directory."""
+    """The importing script's own directory stays first on sys.path."""
     for path in reversed(DERIVATIONS):
         if path not in sys.path:
             sys.path.insert(1, path)
     return importlib.import_module(name)
 
 
-def use_tool(name):
-    """Puts tools/<name>/ on sys.path, after the importing script's own
-    directory."""
-    path = os.path.join(ROOT, "tools", name)
-    if path not in sys.path:
-        sys.path.insert(1, path)
-
-
 def published_dir(*parts):
-    """The default build (build/) writes the published tables and figures. A
-    variant (AM3_MOJO_BUILD) stops instead of replacing them."""
-    if CACHE_SUFFIX:
-        raise SystemExit(
-            f"AM3_MOJO_BUILD={os.environ['AM3_MOJO_BUILD']}: results/"
-            f"{'/'.join(parts)} holds the default build's results"
-        )
+    """The default builds (build/ and tests/reference/work/) write the
+    published tables and figures. A variant (AM3_MOJO_BUILD or
+    AM3_REFERENCE_DIR) stops instead of replacing them."""
+    for var, other in (
+        ("AM3_MOJO_BUILD", CACHE_SUFFIX),
+        ("AM3_REFERENCE_DIR", OTHER_REFERENCE),
+    ):
+        if other:
+            raise SystemExit(
+                f"{var}={os.environ[var]}: results/"
+                f"{'/'.join(parts)} holds the default builds' results"
+            )
     return results_dir(*parts)
 
 

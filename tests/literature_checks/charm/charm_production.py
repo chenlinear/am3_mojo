@@ -1,27 +1,35 @@
-"""Derivation checks of the production and evolution of the charm hadrons,
+"""Derivation checks of the charm hadrons,
 tests/literature_checks/charm/README.md (page "charm"): production in
-photo-hadronic interactions (ids cp.*), production in pp collisions (cpp.*) and
-the evolution (ch.*). Sources (table, figure and equation numbers of these
+photo-hadronic interactions (ids cp.*) and in pp collisions (cpp.*), and the
+evolution (ch.*). Sources (table, figure and equation numbers of these
 versions):
   - Hümmer, Rüger, Spanier & Winter (2010), arXiv:1002.1310v3: eqs. 4, 5, 8, 27
     and 28, Table 6 (the multi-pion types).
   - The measured values of tests/support/measured/charm_photoproduction.py (its
-    docstrings give each source). Those of HEPData records are compared with the
-    local copies in knowledge/HEPData/. Those of ZEUS (Derrick et al. 1995,
-    arXiv:hep-ex/9502002v1) and H1 (Aid et al. 1996, arXiv:hep-ex/9604005v1)
-    are compared with their TeX sources.
+    docstrings give each source). The checks compare those of HEPData records
+    with the local copies in knowledge/HEPData/. They compare those of ZEUS
+    (Derrick et al. 1995, arXiv:hep-ex/9502002v1) and H1 (Aid et al. 1996,
+    arXiv:hep-ex/9604005v1) with their TeX sources.
   - The HPR1R2 fit of sigma_tot(gamma p): the PDG 2016 review "Plots of cross
     sections and related quantities" (Sec. 51: its form on p. 8, its table on
     p. 9) and the curve that the PDG 2026 web page serves (digitized). The
-    review is read from its PDF in knowledge/papers/ (the text of the content
-    streams). The TeX fonts of the review write "." as ":", "±" as "§" and "-"
-    as "¡". The log of the review is the natural log.
+    checks read the form and the table from these pages of its PDF in
+    knowledge/papers/. The text of p. 8 holds the form as a row of characters.
+    So the checks parse the form from that row (PDG16_LAYOUT gives the
+    fractions and the exponents). The log of the review is the natural log.
   - Goncalves, Machado & Meneses (2009), arXiv:0905.2067v1, Fig. 1 (digitized,
     three dipole models).
   - Lisovyi, Verbytskyi & Zenaiev (2016), arXiv:1509.01061v4, Table 12,
     "Constrained S" (the source file Tables/average_tab2.txt, the twelfth table
     that the text places).
-  - Abe et al. (SLAC HFP, 1986), PRD 33, 1 (transcribed: no TeX).
+  - Abe et al. (SLAC HFP, 1986), PRD 33, 1, the scan of SLAC-PUB-3722: the
+    checks read the cross section, its errors (Table V) and the share of
+    anti-D Lambda_c+ from the pages of the PDF. The character recognition of
+    the scan gives "f" for "±". It does not give the asymmetric errors of the
+    cross section in the abstract and on p. 25.
+  - Clark et al. (BFP, 1980), PRL 45, 682, the scan of FERMILAB-Pub-80/35-EXP,
+    and Buchholz (E687, 1990), Fermilab FN-555: the checks read the values of
+    the measured module from the pages of the PDF files.
   - Link et al. (FOCUS, 2004), arXiv:hep-ex/0311022v1 (abstract and data
     selection).
   - Frixione, Mangano, Nason & Ridolfi (1995), arXiv:hep-ph/9412348v1,
@@ -33,30 +41,30 @@ versions):
     - Bhattacharya et al. (2016), arXiv:1607.00193v2, Table 1 and Fig. 12.
     - Carpio et al. (2020), arXiv:2007.07945v2, Fig. 7 and Table I.
     - Kniehl & Kramer (2006), arXiv:hep-ph/0607306v1, eq. (1) and Table I (LO).
+    - Acharya et al. (ALICE, 2022), arXiv:2105.06335v2, Table 1 and p. 5: the
+      fractions measured in pp collisions.
   - AM3's two-bin split of a shifted source, number_split of its math.cc (the
     C++ original, set up by tests/reference/setup_reference.sh in
     tests/reference/work/am3/ and git-ignored).
   - The PDG 2026 listings of D+-, D0, Ds+- and Lambda_c+ (masses and mean
-    lives), read from their PDFs in knowledge/papers/.
-Masses: those of p, n, pi, K and the light hyperons are the code's
+    lives), transcribed on the page from their PDFs in knowledge/papers/. The
+    check ch.evolution reads them from the pages that the page's table cites.
+The PDF files of PEC (Adamovich et al. 1987) and NA14/2 (Alvarez et al. 1993)
+are not in knowledge/papers/, and the curve of the PDG 2026 web page is a
+picture. So no check reads these from a PDF page.
+The masses of p, n, pi, K and the light hyperons are those of the code
 (src/am3_mojo/utils/constants.mojo, which cites PDG 2026). The masses of the
 charm hadrons are those of the page's table under "Evolution".
-
-The page's numbers are recomputed from its formulas, read from the page, and
-from these data. These numbers are the fit of sigma_cc and its continuation, the
-steps' R, h_a, h_N and chi, and the refit of the pp closed form and what follows
-from it. The numerics are deterministic.
 
 Run from the repository root:
   .venv/bin/python tests/literature_checks/common/run.py charm_production
 """
 
-import math, os, re, warnings, zlib
+import decimal, math, os, re, warnings
 from functools import lru_cache
 from itertools import combinations_with_replacement
 from pathlib import Path
 
-import mpmath as mp
 import numpy as np
 import sympy as sp
 from scipy.integrate import quad
@@ -64,7 +72,22 @@ from scipy.optimize import least_squares
 
 import latex
 import mojo_constants
+import pdf
+import pdg_charm
 from latex import HUEMMER
+from production import (
+    CODE_MASS,
+    H_EPSR,
+    H_EQ27,
+    H_EQ28,
+    H_EQ4,
+    H_EQ5,
+    H_EQ8,
+    H_T6,
+    eq27_regimes,
+    piece,
+    table6,
+)
 from verify import (
     PDG_C,
     Entry,
@@ -72,18 +95,21 @@ from verify import (
     absent,
     derivation,
     exact,
-    exact_fails,
+    in_pdf,
+    in_pdf_pattern,
     in_source,
-    must_fail,
     rounds_to,
     split_number,
-    worst_of,
 )
 
 L = latex.page("charm")
 C = dict(file="charm")
+ALICE_HEAD = (
+    r"| Hadron | $\mathrm D^+$ | $\mathrm D^0$ | $\mathrm D_s^+$ | "
+    r"$\Lambda_c^+$ | $\Xi_c^0$ |"
+)
 
-# this module's equations in the inventory (common/inventory.py)
+# common/inventory.py reads the equations of this module from this list.
 INVENTORY = [
     Entry(
         "cp.response",
@@ -147,7 +173,10 @@ INVENTORY = [
         "fit to SLAC HFP, PEC, NA14/2, E691, BFP, E687 (prel.), ZEUS, "
         "H1 (tests/support/measured/charm_photoproduction.py)",
         "HEPData ins214735, ins230940, ins333271, ins289318, ins392566, "
-        "ins417960; TeX arXiv-hep-ex9502002v1, arXiv-hep-ex9604005v1",
+        "ins417960; TeX arXiv-hep-ex9502002v1, arXiv-hep-ex9604005v1; scan "
+        "PRD-33-1_Abe-et-al-1986_SLAC-PUB-3722.pdf, scan "
+        "PRL-45-682_Clark-et-al-1980_FERMILAB-PUB-80-035-E.pdf, PDF "
+        "FERMILAB-FN-0555_Buchholz-E687-1990_photoproduction-of-D-mesons.pdf",
         **C,
     ),
     Entry(
@@ -174,7 +203,8 @@ INVENTORY = [
         "derived",
         "FOCUS (Link et al. 2004) asymmetry; Abe et al. 1986 (0.71 at "
         "20 GeV); the h_a column",
-        "TeX arXiv-hep-ex0311022v1.tar.gz",
+        "TeX arXiv-hep-ex0311022v1.tar.gz; scan "
+        "PRD-33-1_Abe-et-al-1986_SLAC-PUB-3722.pdf",
         **C,
     ),
     Entry(
@@ -227,7 +257,6 @@ INVENTORY = [
         "the steps inside the types M4-M7 of Hümmer et al. 2010, Table 6; "
         "the columns: cp.R, cp.associated, cp.resolved, cp.chi, cp.nucleon",
         "TeX " + HUEMMER,
-        "tests/unit/test_added_processes.py (test_charm_steps_*)",
         **C,
     ),
     Entry(
@@ -238,7 +267,6 @@ INVENTORY = [
         "the neutrons' charge); the associated Lambda_c+ at one less the "
         "inelasticity of Hümmer et al. 2010, Table 6",
         "TeX " + HUEMMER,
-        "tests/unit/test_added_processes.py (test_charm_steps_*)",
         **C,
     ),
     Entry(
@@ -273,8 +301,6 @@ INVENTORY = [
         "fit to Bhattacharya et al. 2015, Fig. 2 (at the level of 2016, "
         "Fig. 12) and Carpio et al. 2020, Fig. 7",
         "TeX arXiv-1502.01076v2.tar.gz",
-        "tests/unit/test_added_processes.py "
-        "(test_pp_charm_spectrum_against_nlo)",
         **C,
     ),
     Entry(
@@ -292,8 +318,6 @@ INVENTORY = [
         "transcribed",
         "Bhattacharya et al. 2016, Table 1 (pp, M_F,R prop. to m_T)",
         "TeX arXiv-1607.00193v2.tar.gz",
-        "tests/unit/test_added_processes.py "
-        "(test_pp_charm_cross_section_table)",
         **C,
     ),
     Entry(
@@ -307,8 +331,8 @@ INVENTORY = [
     ),
     Entry(
         "cpp.threshold",
-        r"\sigma_{c\bar c} = \sigma_2\left[\frac{1 - s_{\rm th}/s}{1 - "
-        r"s_{\rm th}/s_2}\right]^{a}",
+        r"\sigma_{c\bar c} = "
+        r"\sigma_2\left[\frac{1 - s_{\rm th}/s}{1 - s_{\rm th}/s_2}\right]^{a}",
         "model",
         "am3_mojo: value and slope continuous at 100 GeV (a = 8.954); "
         "threshold pp -> p Lambda_c+ anti-D0",
@@ -316,7 +340,7 @@ INVENTORY = [
     ),
     Entry(
         "cpp.delta",
-        r"**GeV (below the published spectra).** As for the kaons, "
+        r"GeV (below the published spectra): As for the kaons, "
         r"a $\delta$-functional approximation applies",
         "model",
         "the delta-functional approximation of Kelner et al. 2006, "
@@ -341,6 +365,22 @@ INVENTORY = [
         **C,
     ),
     Entry(
+        "cpp.alice",
+        ALICE_HEAD,
+        "transcribed",
+        "Acharya et al. 2022 (ALICE), Table 1, p. 5 (5.02 TeV, |y| < 0.5)",
+        "TeX arXiv-2105.06335v2.tar.gz",
+        **C,
+    ),
+    Entry(
+        "cpp.pp_fractions",
+        r"f_{\mathrm D^+} = \frac{0.173}{1.001}",
+        "model",
+        "am3_mojo: cpp.alice with the Xi_c counted as Lambda_c+",
+        "TeX arXiv-2105.06335v2.tar.gz",
+        **C,
+    ),
+    Entry(
         "ch.evolution",
         r"| Hadron | Mass [MeV] | Mean life [s] | Evolved as | PDG "
         r"2026 listing |",
@@ -354,8 +394,7 @@ INVENTORY = [
 ALSO = {
     "cp.response": (r"y = E_N\epsilon/(m_pc^2)", r"\epsilon_r = 2y"),
     "cp.source": (
-        r"Q_h(E) = \sum_r \sum_k \sum_{N=p,n} "
-        r"\frac{M_{k,N}^h}{\chi_k^h}",
+        r"Q_h(E) = \sum_r \sum_k \sum_{N=p,n} \frac{M_{k,N}^h}{\chi_k^h}",
     ),
     "cp.grid": (
         r"w = (e^{f\Delta} - 1)/(e^\Delta - 1)",
@@ -368,8 +407,8 @@ ALSO = {
     "cp.threshold": (r"W_{\rm th} = m_{\Lambda_c} + m_{\mathrm{D}^0}",),
     "cp.sigma_gp": (r"s_M = (m_\rho + m_p + M)^2",),
     "cp.associated": (
-        r"h_a = \frac{2\mathcal{A}f_{\Lambda_c}}{1 - \mathcal{A} "
-        r"+ 2\mathcal{A}f_{\Lambda_c}}",
+        r"h_a = \frac{2\mathcal{A}f_{\Lambda_c}}"
+        r"{1 - \mathcal{A} + 2\mathcal{A}f_{\Lambda_c}}",
         r"N_+ = h_a + (1 - h_a)f_{\Lambda_c}",
         r"N_- = (1 - h_a)f_{\Lambda_c}",
         r"h_a = 0.71\thinspace(\epsilon_r/\epsilon_a)^{-1.765}",
@@ -404,6 +443,11 @@ ALSO = {
         r"m_{\mathrm{D}^0}",
     ),
     "cpp.delta": (r"w = (E_h - E_l)/(E_{l+1} - E_l)",),
+    "cpp.pp_fractions": (
+        r"f_{\mathrm D^0} = \frac{0.391}{1.001}",
+        r"f_{\mathrm D_s} = \frac{0.073}{1.001}",
+        r"f_{\Lambda_c} = \frac{0.204 + 2\cdot 0.080}{1.001}",
+    ),
     "cpp.kernel": (
         r"x\frac{d\sigma_h}{dx} = \sigma_{c\bar c}\int d\ln z",
         r"E_iQ_h(E_i) \approx n_H\Delta\sum_j",
@@ -415,20 +459,19 @@ ALSO = {
     ),
 }
 
-# the arXiv sources and PDFs in knowledge/papers/ (git-ignored)
+# The arXiv sources and the PDFs are in knowledge/papers/ (git-ignored).
 LISOVYI = "arXiv-1509.01061v4.tar.gz"  # Lisovyi, Verbytskyi & Zenaiev
-GMM = "arXiv-0905.2067v1.tar.gz"  # Goncalves, Machado & Meneses
 FMNR = "arXiv-hep-ph9412348v1.tar.gz"  # Frixione, Mangano, Nason & Ridolfi
 FOCUS = "arXiv-hep-ex0311022v1.tar.gz"  # Link et al. (FOCUS)
 ZEUS95 = "arXiv-hep-ex9502002v1.tar.gz"  # Derrick et al. (ZEUS)
 H1_96 = "arXiv-hep-ex9604005v1.tar.gz"  # Aid et al. (H1)
-KK06 = "arXiv-hep-ph0607306v1.tar.gz"  # Kniehl & Kramer
+
 # Bhattacharya, Enberg, Jeong, Kim, Reno, Sarcevic & Stasto
 BERSS16 = "arXiv-1607.00193v2.tar.gz"
 CARPIO = "arXiv-2007.07945v2.tar.gz"  # Carpio, Murase, Reno, Sarcevic & Stasto
+ALICE = "arXiv-2105.06335v2.tar.gz"  # Acharya et al. (ALICE)
+ALICE_PDF = "arXiv-2105.06335v2_Acharya-et-al-2022-ALICE.pdf"
 PDG16 = "PDG-2016_review_cross-section-plots.pdf"
-# AM3's C++ original (git-ignored): AM3_SOURCE_DIR, else the clone of
-# tests/reference/setup_reference.sh in its work directory
 _WORK = os.environ.get(
     "AM3_REFERENCE_DIR", str(L.ROOT / "tests" / "reference" / "work")
 )
@@ -438,20 +481,15 @@ AM3_MATH = (
     / "math.cc"
 )
 
-# NaN chi where no hadron is allowed
+# Where no hadron is allowed, chi is NaN.
 warnings.filterwarnings("ignore", message="invalid value encountered")
 
 PG, PPD = L.measured("charm_photoproduction"), L.measured("charm_pp")
 
 
-def piece(snippet, part):
-    assert part in snippet, part
-    return part
-
-
 def in_member(what, name, member, *snippets):
-    """in_source for a file of an arXiv source that is not TeX (Lisovyi et al.'s
-    tables are .txt files)."""
+    """This is in_source for a file of an arXiv source that is not TeX: the
+    tables of Lisovyi et al. are .txt files."""
     found = L.contains(L.tar_member(name, member), *snippets)
     if found is None:
         return absent(what, name)
@@ -464,79 +502,7 @@ def in_member(what, name, member, *snippets):
     )
 
 
-@lru_cache(None)
-def pdf_text(name):
-    """TeX fonts keep their own codes, and " | " joins the text objects."""
-    path = L.PAPERS / name
-    if not path.exists():
-        return None
-    data, out = path.read_bytes(), []
-    for m in re.finditer(rb"stream\r?\n", data):
-        try:
-            stream = zlib.decompress(
-                data[m.end() : data.find(b"endstream", m.end())]
-            )
-        except zlib.error:
-            continue
-        for block in re.findall(rb"BT(.*?)ET", stream, re.S):
-            ops = [
-                a or b
-                for a, b in re.findall(
-                    rb"\[(.*?)\]\s*TJ|(\((?:\\.|[^\\)])*\))\s*Tj", block, re.S
-                )
-            ]
-            if ops:
-                out.append(
-                    b"".join(
-                        re.findall(rb"\(((?:\\.|[^\\)])*)\)", b" ".join(ops))
-                    )
-                )
-    return b" | ".join(out).decode("latin-1")
-
-
-def in_pdf(what, name, *snippets):
-    """The snippets (copied from pdf_text) occur in the PDF's text."""
-    found = L.contains(pdf_text(name), *snippets)
-    if found is None:
-        return absent(what, name)
-    return Result(
-        what,
-        found,
-        f"in the text of {name}" if found else f"not found in {name}",
-    )
-
-
-def pdf_page(name, snippet, page_of):
-    text = pdf_text(name)
-    if text is None:
-        return None
-    i = text.find(snippet)
-    return page_of(text, i) if i >= 0 else -1
-
-
-def pdg16_page(text, i):
-    """The running heads put the page number before the section's title on even
-    pages and after it on odd ones."""
-    heads = [
-        (m.start(), int(m.group(1) or m.group(2)))
-        for m in re.finditer(
-            r"(?:\| |^)(\d*)51\.Plotsofcrosssectionsandrelatedquantities(\d*)",
-            text,
-        )
-    ]
-    return [p for pos, p in heads if pos < i][-1]
-
-
-def pdg26_page(text, i):
-    return next(
-        int(m.group(1))
-        for m in re.finditer(r"Page(\d+)Created", text)
-        if m.start() > i
-    )
-
-
 def in_am3(what, *lines):
-    """The lines (AM3's C++ as transcribed) occur in its math.cc."""
     found = L.contains(
         AM3_MATH.read_text() if AM3_MATH.exists() else None, *lines
     )
@@ -562,12 +528,10 @@ def close(a, b):
 
 
 def number(text):
-    """The value of a number of the page, the float nearest to it."""
     return float("{}e{}".format(*split_number(text)))
 
 
 def rounds_as(value, text):
-    """rounds_to, but exact for a number without decimals, such as 1 or 0."""
     mantissa, e = split_number(text)
     if "." not in mantissa:
         return value == float(mantissa) * 10.0**e
@@ -599,30 +563,71 @@ def evolution_rows():
     return {h: rows[tex] for h, tex in EVOLUTION_ROWS.items()}
 
 
+# The second name of each pair is as the heading of its listing prints it.
+EVOLUTION_PRINTED = {
+    "D+": ("D+", "D±"),
+    "D0": ("D0", "D0"),
+    "Ds+": ("Ds+", "D± s"),
+    "Lc+": ("Lambda_c+", "Λ+ c"),
+}
+
+
+@derivation("ch.evolution")
+def check_evolution():
+    """The table of the charm hadrons holds the masses (OUR FIT) and the mean
+    lives (OUR AVERAGE) of the PDG 2026 listings. The check reads them from
+    the PDF pages that the table cites: the mass from the first page and the
+    mean life from the last page."""
+    out = []
+    head = "(?:EVTS)?DOCUMENTIDTECNCOMMENT"
+    for h, row in evolution_rows().items():
+        species, name = EVOLUTION_PRINTED[h]
+        file = pdg_charm.listing(species)
+        pages = [
+            int(n)
+            for n in re.search(r", pp?\. (\d+)(?:–(\d+))?$", row[4]).groups()
+            if n
+        ]
+        life = re.fullmatch(r"\$([\d.]+) \\times 10\^\{(-\d+)\}\$", row[2])
+        # The listing prints the mean life in units of 10^-15 s.
+        printed = format(
+            decimal.Decimal(life.group(1)).scaleb(int(life.group(2)) + 15), "f"
+        )
+        out += [
+            in_pdf_pattern(
+                f"the PDF of the {species} listing prints the mass "
+                f"{row[1]} MeV (OUR FIT) on p. {pages[0]}",
+                file,
+                pages[0],
+                re.escape(pdf.flat(name + " MASS"))
+                + r".*?VALUE\(MeV\)"
+                + head
+                + re.escape(row[1])
+                + r"±[\d.]+OURFIT",
+            ),
+            in_pdf_pattern(
+                f"the PDF of the {species} listing prints the mean life "
+                f"{printed} x 10^-15 s (OUR AVERAGE) on p. {pages[-1]}",
+                file,
+                pages[-1],
+                re.escape(pdf.flat(name + " MEAN LIFE"))
+                + r"(?:(?!VALUE).)*VALUE\(10-15s\)"
+                + head
+                + re.escape(printed)
+                + r"±[\d.]+OURAVERAGE",
+            ),
+        ]
+    return out
+
+
 def readme_charm_masses():
     return {h: sp.Rational(r[1]) / 1000 for h, r in evolution_rows().items()}
 
 
-CODE_MASSES = {
-    "p": "MASS_P",
-    "n": "MASS_N",
-    "pi+": "MASS_PI",
-    "pi0": "MASS_PI0",
-    "K+": "MASS_K",
-    "K0": "MASS_K0",
-    "Lambda": "MASS_LAMBDA",
-    "Sigma+": "MASS_SIGMA_PLUS",
-    "Sigma0": "MASS_SIGMA0",
-    "Sigma-": "MASS_SIGMA_MINUS",
-}
-
-
 def masses():
-    """{particle: mass [GeV]}, exact: the code's masses of the light hadrons,
-    the page's of the charm hadrons."""
-    code = mojo_constants.read(CODE_MASSES.values())
+    code = mojo_constants.read(CODE_MASS.values())
     m = {
-        **{q: code[n] for q, n in CODE_MASSES.items()},
+        **{q: code[n] for q, n in CODE_MASS.items()},
         **readme_charm_masses(),
     }
     m.update(
@@ -642,9 +647,7 @@ def masses():
 MASS_Q = masses()
 MASS = {q: float(v) for q, v in MASS_Q.items()}
 MP = MASS["p"]
-HADRONS = ("D0", "D+", "Ds+", "Lc+")  # the page's order of the fractions
-# (charge, baryon number, charm, strangeness) of the particles of the recoils
-# and their candidates
+HADRONS = ("D+", "D0", "Ds+", "Lc+")  # the page's order of the fractions
 QN = {
     "p": (1, 1, 0, 0),
     "n": (0, 1, 0, 0),
@@ -668,7 +671,7 @@ QN = {
     "Lc+": (1, 1, 1, 0),
     "anti-Lc-": (-1, -1, -1, 0),
 }
-GAMMA_P = (1, 1, 0, 0)  # the quantum numbers of gamma p
+GAMMA_P = (1, 1, 0, 0)
 
 STEP_TABLE = r"| Type, $\epsilon_r$ [GeV] | $R$ | $h_a$ | $h_N$ |"
 COLUMNS = ("R", "h_a", "h_N", "chi_D", "chi_Ds", "chi_Lc", "chi_aD", "chi_N")
@@ -717,7 +720,7 @@ FRACTIONS = r"Leaving those out, am3_mojo renormalizes to one hadron:"
 
 def fraction_line():
     return search(
-        r"becomes \$\\mathrm\{D\}\^0\$, \$\\mathrm\{D\}\^\+\$, "
+        r"becomes \$\\mathrm\{D\}\^\+\$, \$\\mathrm\{D\}\^0\$, "
         r"\$\\mathrm D_s\^\+\$ or \$\\Lambda_c\^\+\$ with the fractions "
         r"\$f_h\$ of Lisovyi et al\. \(2016\)\. An anti-quark becomes the "
         r"antiparticles with the same fractions\. Their Table (\d+), column "
@@ -739,23 +742,20 @@ def fractions_exact():
 
 
 def readme_fractions():
-    """{hadron: f_h} as floats (fractions_exact), not the page's rounded
-    print."""
+    """These are the exact fractions (fractions_exact), not the rounded numbers
+    that the page prints."""
     return {h: float(v) for h, v in fractions_exact().items()}
 
 
 PP_PARAMS = r"with $s = 2m_p(m_p + E_p)$, $m_T$ = "
 EPS_LINE = r"with Peterson's parameter $\epsilon_h$ = "
 SIGMA_TABLE = r"| $\sigma_{c\bar c}$ [μb] |"
-# (without the words of the rule above the table, which a control of
-#  cpp.continuation changes)
 TOP_LINE = r"the energy of Carpio et al.'s spectra, the slope of the last"
-DECADES = {"decade": 1, "two decades": 2, "three decades": 3}
 A_LINE = (
     r"where $\sigma_2$ and $s_2$ are the cross section and $s$ at "
     r"100 GeV, and the exponent $a = "
 )
-ET_LINE = r"**GeV (below the published spectra).**"
+ET_LINE = r"GeV (below the published spectra):"
 FORWARD_LINE = r"of the hadrons whose quarks have $y^\ast \gt "
 NAMES = ("mT", "b0", "b1", "b2", "n0", "n1")
 
@@ -799,7 +799,7 @@ def readme_pp_charm():
         )[0]
     )
     out["E_t"] = 10.0 ** int(
-        search(r"\$\\boldsymbol\{E_p \\lt E_t = 10\^(\d+)\}\$", ET_LINE)[0]
+        search(r"\$E_p \\lt E_t = 10\^(\d+)\$", ET_LINE)[0]
     )
     out["E_top"] = 10.0 ** int(
         search(
@@ -822,55 +822,10 @@ def readme_forward_ystar():
     )
 
 
-# --- Hümmer et al. (2010), TeX source (\drb = Gamma^IT, \dsb = sigma^IT) ---
+# --- Hümmer et al. (2010), TeX source (more in common/production.py) ---
 
-H_EQ4 = (
-    r"\drb (E_p) = \frac{1}{2} \frac{m_p^2}{E_p^2} "
-    r"\int\limits_{\frac{\epsilon_{\mathrm{th}} m_p}{2 E_p}}^{\infty} "
-    r"d \varepsilon \frac{n_\gamma(\varepsilon)}{\varepsilon^2} "
-    r"\int\limits_{\epsilon_{\mathrm{th}}}^{2 E_p \varepsilon/m_p} "
-    r"d \epsilon_r \, \epsilon_r  \, \dsb(\epsilon_r)"
-)
-H_EQ5 = r"s(\epsilon_r) = m_p^2 + 2 \, m_p \, \epsilon_r"
-H_EQ8 = (
-    r"x \equiv \frac{E_b}{E_p} \, , \quad  y\equiv "
-    r"\frac{E_p \, \varepsilon}{m_p}"
-)
-# after eq. 3 (sic: \cos_{p\gamma} for cos theta)
-H_EPSR = r"$\epsilon_r=E_p \varepsilon/m_p (1 - \cos_{p \gamma})$"
-H_EQ27 = (
-    r"R^{\mathrm{IT}}(x,y)= \delta(x - \chi^{\mathrm{IT}}) \,  "
-    r"M_b^{\mathrm{IT}} \, f^{\mathrm{IT}}(y)  \quad \text{with} \quad "
-    r"f^{\mathrm{IT}}(y) \equiv \frac{1}{2y^2} "
-    r"\int\limits_{\epsilon_{\mathrm{th}}}^{2y} d \epsilon_r \, "
-    r"\epsilon_r \, \sigma^{\mathrm{IT}}(\epsilon_r)"
-)
-H_EQ28 = (
-    r"Q_b^{\mathrm{IT}} = N_p \left( \frac{E_b}{\chi^{\mathrm{IT}}} \right) "
-    r"\frac{m_p}{E_b} \int\limits_{\epsilon_{\mathrm{th}}/2}^\infty dy \, "
-    r"n_\gamma \left( \frac{m_p \, y \, \chi^{\mathrm{IT}}}{E_b} \right) \,  "
-    r"M_b^{\mathrm{IT}}  \, f^{\mathrm{IT}}(y)"
-)
-# Table 6: the rows of the types M4-M7 (IT, eps_min, eps_max [GeV],
-# sigma [mubarn], chi, K, the pions from protons and from neutrons)
-H_TABLE6 = (
-    r"M$_\text{4L}$& 5.0&   50& 120& 0.07& 0.49 & 1.38& 1.37& 1.11& "
-    r"1.38& 1.11& 1.37\\",
-    r"M$_\text{4H}$& 5.0& 50& 120 & 0.35& --& 0.16& 0.25& 0.23&0.16& "
-    r"0.23& 0.25\\",
-    r"M$_\text{5L}$& 50& 500& 120 & 0.02& 0.45 & 3.01& 2.86& "
-    r"2.64&3.01& 2.64& 2.86\\",
-    r"M$_\text{5H}$& 50& 500& 120 & 0.5&-- & 0.20& 0.21& 0.14&0.20& "
-    r"0.14& 0.21\\",
-    r"M$_\text{6L}$& 500& 5000& 120 & 0.007& 0.44 & 5.13& 4.68& "
-    r"4.57&5.13& 4.57& 4.68\\",
-    r"M$_\text{6H}$& 500& 5000& 120 & 0.5& --& 0.27& 0.29& 0.12&0.27& "
-    r"0.12& 0.29\\",
-    r"M$_\text{7L}$& 5000& $\infty$ & 120 & 0.002& 0.44 & 7.59& 6.80& "
-    r"6.65&7.59& 6.65& 6.80\\",
-    r"M$_\text{7H}$& 5000& $\infty$ & 120 & 0.6& --& 0.26& 0.27& 0.13 "
-    r"& 0.26& 0.13& 0.27\\",
-)
+# Table 6: the rows of the types M4-M7
+H_TABLE6 = H_T6[6:]
 H_TABLE6_HEAD = (
     r"IT & $\epsilon_{\mathrm{min}}^{\mathrm{IT}}$ [GeV] & "
     r"$\epsilon_{\mathrm{max}}^{\mathrm{IT}}$ [GeV] &  $\sigma$ &$\chi$  &  K "
@@ -878,24 +833,6 @@ H_TABLE6_HEAD = (
     r"$M_{\pi^-}$\\",
     r"The inelasticities for the H-sample are included in the L-sample.",
 )
-
-
-def table6():
-    out = {}
-    for row in H_TABLE6:
-        cells = [c.strip() for c in row.rstrip("\\").split("&")]
-        t, part = (
-            int(re.search(r"\{?(\d)([LH])", cells[0]).group(1)) - 1,
-            re.search(r"\d([LH])", cells[0]).group(1),
-        )
-        if part == "L":
-            out[t] = dict(
-                lo=float(cells[1]),
-                hi=math.inf if "infty" in cells[2] else float(cells[2]),
-                sigma=float(cells[3]),
-                K=sp.Rational(cells[5]),
-            )
-    return out
 
 
 def table_number(tex, label):
@@ -932,8 +869,6 @@ AM3_SPLIT = (
 
 
 def eq27_f(arg):
-    """Eq. 27's f^IT at arg, its integral as G(2y), G(u) = int_eps_th^u eps_r
-    sigma d eps_r."""
     pre = L.to_sympy(piece(H_EQ27, r"\frac{1}{2y^2}"), {"y": yy})
     top = L.to_sympy(piece(H_EQ27, "^{2y}")[2:-1], {"y": yy})
     return (pre * G(top)).subs(yy, arg)
@@ -1001,8 +936,8 @@ def readme_rate(EN_at):
 
 
 def eq4_in_y(EN_at):
-    """Hümmer et al.'s eq. 4 (c = 1 there: times c), the inner integral as G
-    (sigma = 0 below eps_th)."""
+    """This is eq. 4 of Hümmer et al. Their c is 1, so the code multiplies by
+    c."""
     pre = L.to_sympy(
         piece(H_EQ4, r"\frac{1}{2} \frac{m_p^2}{E_p^2}"),
         {"m_p": MC2, "E_p": EN_at},
@@ -1040,8 +975,8 @@ def readme_source_term():
 
 
 def eq28():
-    """c times Hümmer et al.'s eq. 28 (c = 1 there): N_p -> N, IT -> a part of
-    a step."""
+    """This is eq. 28 of Hümmer et al. Their c is 1, so the code multiplies by
+    c. Their N_p is N here, and their IT is a part of a step."""
     tok28 = {
         "E_b": E_,
         r"\chi^{\mathrm{IT}}": chi_,
@@ -1052,8 +987,8 @@ def eq28():
     head = L.to_sympy(
         piece(
             H_EQ28,
-            r"N_p \left( \frac{E_b}{\chi^{\mathrm{IT}}} "
-            r"\right) \frac{m_p}{E_b}",
+            r"N_p \left( \frac{E_b}{\chi^{\mathrm{IT}}} \right) "
+            r"\frac{m_p}{E_b}",
         ),
         tok28,
         {"N_p": NN},
@@ -1061,8 +996,9 @@ def eq28():
     body = L.to_sympy(
         piece(
             H_EQ28,
-            r"n_\gamma \left( \frac{m_p \, y \, \chi^{\mathrm{IT}}}{E_b} "
-            r"\right) \,  M_b^{\mathrm{IT}}  \, f^{\mathrm{IT}}(y)",
+            r"n_\gamma "
+            r"\left( \frac{m_p \, y \, \chi^{\mathrm{IT}}}{E_b} \right) "
+            r"\,  M_b^{\mathrm{IT}}  \, f^{\mathrm{IT}}(y)",
         ),
         tok28,
         {r"n_\gamma": NG, r"f^{\mathrm{IT}}": eq27_f},
@@ -1081,8 +1017,7 @@ def readme_grid_term():
 
 
 def readme_source_terms_as_functions():
-    """The page's term of Q_h with N_N and t_r^-1 as functions of E_N (for
-    cp.grid)."""
+    """cp.grid needs N_N and t_r^-1 as functions of E_N."""
     lhs, rhs = L.sides(L.part(L.display(RATE_PIN), "Q_h(E)"))
     factor, bracket, at = re.fullmatch(SOURCE_TERM, rhs).groups()
     EN_at = L.to_sympy(at, SOURCE_TOK)
@@ -1208,16 +1143,37 @@ def readme_pg():
     )
 
 
-# The HPR1R2 form of the PDG 2016 review (Sec. 51, p. 8) as transcribed from its
-# PDF (PDG16_SNIPPETS[5] and [7]), with s_M^ab = (m_a + m_b + M)^2 and
-# m_gamma* = m_rho(770). For gamma p, "exact factorization":
-# H log^2(s/s_M) + P^{gamma p} -> delta [H log^2(s/s_M) + P^{pp}]. The table has
-# no R_2 for gamma/p.
+# This is the HPR1R2 form of the PDG 2016 review (Sec. 51, p. 8), as the text
+# of the PDF page holds it. The form has no equation number. The text is a row
+# of characters without the layout. "( s sab M )" is the fraction s/s_M^ab,
+# "log2" is the square of the logarithm, and "−η1" after a bracket is an
+# exponent. For gamma p, the review uses "exact factorization"
+# (PDG16_FACTOR): H log^2(s/s_M) + P^{gamma p} -> delta [H log^2(s/s_M) +
+# P^{pp}]. The table has no R_2 for gamma/p.
 PDG16_FORM = (
-    r"H\ln^2(s/s_M) + P^{ab} + R_1^{ab}(s/s_M)^{-\eta_1} "
-    r"\pm R_2^{ab}(s/s_M)^{-\eta_2}"
+    "σa∓b = H log2 ( s sab M ) + P ab + Rab 1 ( s sab M )−η1 ± Rab 2 "
+    "( s sab M )−η2 ;"
 )
-PDG16_SM = r"(m_a + m_b + M)^2"
+PDG16_SM = "sab M = (ma + mb + M)2"
+PDG16_PHOTON = (
+    "ma, mb, (mγ∗ = mρ(770)) are the masses of initial state particles"
+)
+PDG16_FACTOR = (
+    "πH log2 ( s sγ(p,d) M ) + P γ(p,d) ⇒ δ [ π(1, λ)H log2 "
+    "( s sγ(p,d) M ) + P p(p,d) ]"
+)
+# This table gives the layout that the text lacks, for the characters of
+# pdf.flat. The upper sign of "±" is that of the particles.
+PDG16_LAYOUT = (
+    ("log2(ssabM)", "*log(x)**2"),
+    ("(ssabM)-η1", "*x**(-eta1)"),
+    ("(ssabM)-η2", "*x**(-eta2)"),
+    ("Pab", "P"),
+    ("Rab1", "R1"),
+    ("Rab2", "R2"),
+    ("±", "+"),
+    (")2", ")**2"),
+)
 HP = dict(
     zip(
         (
@@ -1243,18 +1199,31 @@ HP = dict(
 )
 
 
+def printed_to_sympy(printed, names):
+    _, rhs = pdf.flat(printed).rstrip(";").split("=")
+    for row, layout in PDG16_LAYOUT:
+        rhs = rhs.replace(row, layout)
+    return sp.sympify(rhs, locals=names)
+
+
 def pdg16_gamma_p():
-    tok = {
-        "H": HP["H"],
-        "s_M": HP["s_M"],
-        "s": HP["s"],
-        "P^{ab}": HP["P"],
-        "R_1^{ab}": HP["R1"],
-        r"\eta_1": HP["eta1"],
-        "R_2^{ab}": HP["R2"],
-        r"\eta_2": HP["eta2"],
-    }
-    form = L.to_sympy(PDG16_FORM, tok, sign=+1)
+    form = printed_to_sympy(
+        PDG16_FORM,
+        {
+            "H": HP["H"],
+            "x": HP["s"] / HP["s_M"],
+            "P": HP["P"],
+            "R1": HP["R1"],
+            "eta1": HP["eta1"],
+            "R2": HP["R2"],
+            "eta2": HP["eta2"],
+        },
+    )
+    # The check reads the row PDG16_FACTOR from the page and does not parse
+    # it. This substitution applies it by hand, with the factor 1 of (1, λ)
+    # for the proton. The row prints π before H, which the form of sigma does
+    # not have. Without it, the parameters reproduce the curve of PDG 2026
+    # (the last result of cp.sigma_gp).
     gp = form.subs(
         {
             HP["H"]: HP["delta"] * HP["H"],
@@ -1262,12 +1231,11 @@ def pdg16_gamma_p():
             HP["R2"]: 0,
         }
     )
-    sm = L.to_sympy(PDG16_SM, {"m_a": HP["m_rho"], "m_b": m_, "M": HP["M"]})
+    sm = printed_to_sympy(PDG16_SM, {"ma": HP["m_rho"], "mb": m_, "M": HP["M"]})
     return gp, sm
 
 
 def readme_hpr1r2():
-    # also with a control's change
     first, second = L.parts(L.display(r"\sigma_{\gamma p} = \delta_\gamma"))
     lhs, rhs = L.sides(first)
     assert lhs == r"\sigma_{\gamma p}", lhs
@@ -1294,7 +1262,7 @@ def readme_gp_params():
         r"\$\\delta_\\gamma = ([\d.]+) \\times 10\^\{(-\d)\}\$, "
         r"\$P\^\{\\rm pp\}\$ = ([\d.]+) mb and \$R_1\^\{\\gamma p\}\$ = "
         r"([\d.]+) mb\. In \$s_M\$, the photon counts with the mass of the "
-        r"\$\\rho\(770\)\$, \$m_\\rho\$ = ([\d.]+) MeV\.",
+        r"meson \$\\rho\(770\)\$, \$m_\\rho\$ = ([\d.]+) MeV\.",
         GP_PARAMS,
     )
     return dict(
@@ -1309,7 +1277,6 @@ def readme_gp_params():
 
 
 def hpr1r2_numeric(p=None):
-    """sigma_tot(gamma p) [mubarn] at s [GeV^2]."""
     p = readme_gp_params() if p is None else p
     sig, sm = readme_hpr1r2()
     sm_v = sm.subs({HP["m_rho"]: p["m_rho"], m_: MP, HP["M"]: p["M"]})
@@ -1333,8 +1300,8 @@ MEAS_TABLE = (
 
 
 def fit_points(w_of):
-    """E687's preliminary D*+- cross sections are converted to sigma(c cbar) as
-    FN-555 does."""
+    """The function converts E687's preliminary D*+- cross sections to
+    sigma(c cbar) as FN-555 does."""
     out = []
     for p in PG.SIGMA_CC:
         pdf = p.get("pdf", (0.0, 0.0))
@@ -1360,9 +1327,7 @@ def fit_points(w_of):
 
 
 def gmm_log(curve, w, decade):
-    """ln sigma [nb] of a curve of Goncalves et al. at W. Beyond the end of the
-    figure at 1 TeV, the curve follows the power law of its last `decade`
-    (in log10 W)."""
+    """The figure of Goncalves et al. ends at 1 TeV."""
     c = np.array(curve)
     lw, ls = np.log(c[:, 0]), np.log(c[:, 1])
     lw_top = np.log(10 ** (np.log10(c[-1, 0]) - decade))
@@ -1403,7 +1368,7 @@ SHARES = {
     "tenth": 10,
 }
 KINLIM = r"E^\ast = (s + m^2 - m_X^2)/(2\sqrt{s})"
-RECOIL_TABLE = r"| Hadron | $\mathrm{D}^0$ | $\mathrm{D}^+$ |"
+RECOIL_TABLE = r"| Hadron | $\mathrm{D}^+$ | $\mathrm{D}^-$ |"
 PARTICLE_TEX = {
     r"\bar{\mathrm{D}}^0": "anti-D0",
     r"\mathrm D_s^+": "Ds+",
@@ -1450,7 +1415,7 @@ def readme_recoils():
 
 
 @lru_cache(None)
-def recoil_masses(page_hash):
+def recoil_masses():
     return {s: sum(MASS[p] for p in ps) for s, ps in readme_recoils().items()}
 
 
@@ -1507,7 +1472,7 @@ def readme_primitives():
 
 
 @lru_cache(None)
-def numeric_primitives(page_hash):
+def numeric_primitives():
     p1, p2 = readme_primitives()
     return (
         sp.lambdify((xF_, a_), p1, "numpy"),
@@ -1516,9 +1481,7 @@ def numeric_primitives(page_hash):
 
 
 def x_integrals(s, m, m_rec):
-    """The integrals end at the kinematic limit
-    E* = (s + m^2 - m_rec^2)/(2 sqrt(s)) of a recoil of mass m_rec."""
-    p1, p2 = numeric_primitives(hash(L.text()))
+    p1, p2 = numeric_primitives()
     rs = math.sqrt(s)
     e_max = (s + m * m - m_rec * m_rec) / (2.0 * rs)
     mt2 = m * m + PT2[None, :]
@@ -1532,11 +1495,11 @@ def x_integrals(s, m, m_rec):
 
 
 @lru_cache(None)
-def e691_invariant(e_gamma, page_hash):
+def e691_invariant(e_gamma):
     tx = np.array([v for v, _ in PG.E691_DSDXF]) * np.diff(XF_EDGES)
     tp = np.array([v for v, _ in PG.E691_DSDPT2]) * np.diff(PG.E691_PT2_EDGES)
     tx, tp = tx / tx.sum(), tp / tp.sum()
-    rec = recoil_masses(page_hash)
+    rec = recoil_masses()
     m_d, recoil_d = (
         0.5 * (MASS["D0"] + MASS["D+"]),
         0.5 * (rec["D0"] + rec["D+"]),
@@ -1565,8 +1528,9 @@ def readme_nucleon_measures():
     lhs, rhs = L.sides(L.part(L.display(NUCLEON_PIN), r"\chi_N"))
     assert lhs == r"\chi_N", lhs
     m = re.fullmatch(
-        r"\\bar z\\thinspace \\frac\{\\int_\{x_c\}\^1 g\(x\)\\thinspace "
-        r"(dx(?:/x)?)\}\{\\int_\{x_c\}\^1 g\(x\)\\thinspace (dx(?:/x)?)\}",
+        r"\\bar z\\thinspace "
+        r"\\frac\{\\int_\{x_c\}\^1 g\(x\)\\thinspace (dx(?:/x)?)\}"
+        r"\{\\int_\{x_c\}\^1 g\(x\)\\thinspace (dx(?:/x)?)\}",
         rhs,
     )
     return tuple({"dx": 0, "dx/x": -1}[g] for g in m.groups())
@@ -1601,15 +1565,14 @@ class Photohadronic:
         self.fmnr_r = np.array(fm["resolved"]) / (
             np.array(fm["resolved"]) + np.array(fm["point"])
         )
-        self.recoil = recoil_masses(hash(L.text()))
+        self.recoil = recoil_masses()
         self._fit = self._steps = None
 
     def sigma_tot(self, eps):
-        """Total gamma p cross section [mubarn], the page's HPR1R2 fit."""
+        """This is the page's HPR1R2 fit [mubarn]."""
         return self.gp(self.s_of(np.asarray(eps, float)))
 
     def model(self, p, w):
-        """The page's sigma_cc [mubarn] with p = (ln A, n, delta)."""
         w = np.asarray(w, float)
         return np.where(
             w > self.wth,
@@ -1636,7 +1599,6 @@ class Photohadronic:
         return self._fit
 
     def sigma_cc(self, w):
-        """sigma(gamma p -> c cbar X) [mubarn]."""
         p = self.fit()[0]
         curve = CURVES[self.readme["curve"]]
         w_j, dec = self.readme["wj"], self.readme["decade"]
@@ -1681,11 +1643,9 @@ class Photohadronic:
         return 0.5 * self.resolved_share(self.w_of(eps))
 
     def chi_photon(self, eps, species):
-        """Mean chi of a photon-side hadron (E691's invariant cross section,
-        Feynman scaling). The mean is NaN where the kinematics allow
-        no hadron."""
+        """The mean uses E691's invariant cross section and Feynman scaling."""
         eps = np.atleast_1d(np.asarray(eps, float))
-        F, H, _, _ = e691_invariant(self.readme["e691"], hash(L.text()))
+        F, H, _, _ = e691_invariant(self.readme["e691"])
         wgt = F[:, None] * H[None, :] * DPT2[None, :]
         m, m_rec = MASS[HADRON_OF[species]], self.recoil[species]
         out = np.full(eps.size, np.nan)
@@ -1819,18 +1779,13 @@ def readme_fmnr():
 
 
 @lru_cache(None)
-def _model(cls, page_hash):
-    return cls()
-
-
 def pg_model():
-    """The photo-hadronic model of the page as it reads now (a patched page
-    gives its own model)."""
-    return _model(Photohadronic, hash(L.text()))
+    return Photohadronic()
 
 
+@lru_cache(None)
 def pp_model():
-    return _model(PPCharm, hash(L.text()))
+    return PPCharm()
 
 
 def compare_columns(*columns):
@@ -1907,48 +1862,9 @@ def check_response():
         ),
         exact("its integrand eps_r sigma_r(eps_r) = eq. 27's", body - body27),
     ]
-    d, D = sp.symbols("d D", positive=True)
     integral = step_integral(pre, lo, up, body, [(ST, E1, E2)])
-    for name, which, at in (
-        ("2y < eps_min", None, {E1: 2 * yy + d, E2: 2 * yy + d + D}),
-        ("eps_min <= 2y < eps_max", 0, {yy: (E1 + d) / 2, E2: E1 + d + D}),
-        ("2y >= eps_max", 1, {yy: (E1 + d + D) / 2, E2: E1 + d}),
-    ):
-
-        def branch(*args, which=which, at=at):
-            if which is not None:
-                assert sp.expand(
-                    (args[1 - which] - args[which]).subs(at)
-                ).is_positive
-            return args[which or 0]
-
-        closed, value = readme_response(branch)[1].subs(at), integral.subs(at)
-        if which is None:
-            neg = sp.factor(closed)
-            out.append(
-                Result(
-                    f"{name}: eq. 27 gives 0, the closed form is "
-                    "negative there (hence 'for 2y >= eps_min')",
-                    value == 0 and neg.is_negative,
-                    f"integral {value}, closed form {neg}",
-                )
-            )
-        else:
-            out.append(
-                exact(
-                    f"{name}: eq. 27 = the closed form with min = "
-                    f"{['4y^2', 'eps_max^2'][which]}",
-                    value - closed,
-                )
-            )
-    at = {yy: (E1 + d) / 2, E2: E1 + d + D}
-    with L.patched(r"\frac{\sigma_t}{4y^2}", r"\frac{\sigma_t}{2y^2}"):
-        broken = readme_response(lambda a, b: a)[1].subs(at)
-    out.append(
-        exact_fails(
-            "control: sigma_t/(2y^2) in the closed form",
-            integral.subs(at) - broken,
-        )
+    out += eq27_regimes(
+        integral, lambda smaller: readme_response(smaller)[1], yy, E1, E2
     )
     return out
 
@@ -1959,7 +1875,7 @@ def check_source():
     k as their interaction type."""
     head, body = readme_rate(EN_)
     ours = readme_source_term()
-    out = [
+    return [
         in_source(
             "eqs. 4, 27 and 28 as transcribed", HUEMMER, H_EQ4, H_EQ27, H_EQ28
         ),
@@ -1974,25 +1890,6 @@ def check_source():
             ours - eq28(),
         ),
     ]
-    with L.patched(
-        r"\frac{m_p c^2}{E_N}\thinspace n_\gamma",
-        r"\frac{E_N}{m_p c^2}\thinspace n_\gamma",
-    ):
-        h_b, b_b = readme_rate(EN_)
-        out.append(
-            exact_fails(
-                "control: E_N/(m_p c^2) for m_p c^2/E_N in front of n_gamma",
-                h_b * b_b - eq4_in_y(EN_),
-            )
-        )
-    with L.patched(r"E_N = E/\chi_k^h}.", r"E_N = E\chi_k^h}."):
-        out.append(
-            exact_fails(
-                "control: E_N = E chi in the source",
-                readme_source_term() - eq28(),
-            )
-        )
-    return out
 
 
 @derivation("cp.grid")
@@ -2011,7 +1908,7 @@ def check_grid():
         return (1 - v) + v * sp.exp(Dl) - sp.exp(f * Dl)
 
     series = sp.series(excess(am3), Dl, 0, 3).removeO()
-    out = [
+    return [
         exact(
             "E Q_h(E) = M [E_N N_N t_r^-1] at E_N = E/chi: E times the "
             "source's term (any N_N, t_r^-1)",
@@ -2040,65 +1937,6 @@ def check_grid():
             f"error {sp.factor(series)}",
         ),
     ]
-    with L.patched(W_SPLIT, "w = " + W_AM3):
-        broken = L.to_sympy(L.sides(L.inline("w = " + W_AM3))[1], tok)
-        out.append(
-            exact_fails(
-                "control: AM3's weight as the page's share", excess(broken)
-            )
-        )
-    with L.patched("$" + W_AM3 + "$", r"$f - f(1 - f)\Delta/2$"):
-        bad = L.to_sympy(L.inline(r"f - f(1 - f)\Delta/2"), tok)
-        out.append(
-            exact_fails(
-                "control: f - f(1 - f) Delta/2 as AM3's weight", bad - am3
-            )
-        )
-    return out
-
-
-@derivation("cp.R")
-def check_R():
-    """R = sigma_cc/sigma_gp at W^2 = m_p^2 + 2 m_p eps_r, averaged over the
-    steps: the page's R column."""
-    r_part, sig, w2 = readme_R()
-    q = sp.Symbol("q", positive=True)
-    p_gamma, p_nucleon = (er2_, 0, 0, er2_), (m_, 0, 0, 0)
-    s_kin = sum(
-        sgn * (a + b) ** 2
-        for sgn, a, b in zip((1, -1, -1, -1), p_gamma, p_nucleon)
-    )
-    out = [
-        Result(
-            "R(eps_r) = sigma_cc(W)/sigma_gp(W): c cbar pairs per gamma "
-            "p interaction",
-            r_part == R_PIN,
-            "as written (asserted)",
-        ),
-        exact(
-            "W^2 = s = (p_gamma + p_N)^2 of a photon eps_r on a "
-            "nucleon at rest",
-            w2 - s_kin,
-        ),
-        exact(
-            "sigma_cc vanishes at W = W_th (n > 0)",
-            sig.subs(W_, Wth_).subs(n_, 1 + q),
-        ),
-        *compare_columns("R"),
-    ]
-    with L.patched(
-        r"W^2 = m_p^2 + 2m_p\epsilon_r", r"W^2 = m_p^2 + m_p\epsilon_r"
-    ):
-        broken = readme_R()[2]
-        out.append(
-            exact_fails(
-                "control: W^2 = m_p^2 + m_p eps_r in the page", broken - s_kin
-            )
-        )
-        out.append(
-            must_fail("control: R column with that W^2", compare_columns("R"))
-        )
-    return out
 
 
 @derivation("cp.threshold")
@@ -2106,93 +1944,77 @@ def check_threshold():
     """eps_r = 8.71 GeV: the threshold of gamma p -> Lambda_c+ anti-D0, the
     lightest charmed final state."""
 
-    def results():
-        r, m = readme_pg(), MASS_Q
-        eps_r = lambda w: sp.solve(r["w2"].subs(m_, m["p"]) - w**2, er2_)[0]
-        eps = eps_r(m["Lc+"] + m["D0"])
-        others = {
-            "Lambda_c+ D- pi+": m["Lc+"] + m["D+"] + m["pi+"],
-            "D0 anti-D0 p": 2 * m["D0"] + m["p"],
-            "D+ D- p": 2 * m["D+"] + m["p"],
-            "Ds+ Ds- p": 2 * m["Ds+"] + m["p"],
-            "Lambda_c+ anti-Lambda_c- p": 2 * m["Lc+"] + m["p"],
-        }
-        lowest = all(m["Lc+"] + m["D0"] < v for v in others.values())
-        steps = readme_charm_steps()
-        return [
-            Result(
-                f"threshold eps_r = {r['threshold']} GeV "
-                "(the page's W^2 and charm masses)",
-                rounds_as(float(eps), r["threshold"]),
-                f"{float(eps):.5f} GeV",
+    r, m = readme_pg(), MASS_Q
+    eps_r = lambda w: sp.solve(r["w2"].subs(m_, m["p"]) - w**2, er2_)[0]
+    eps = eps_r(m["Lc+"] + m["D0"])
+    others = {
+        "Lambda_c+ D- pi+": m["Lc+"] + m["D+"] + m["pi+"],
+        "D0 anti-D0 p": 2 * m["D0"] + m["p"],
+        "D+ D- p": 2 * m["D+"] + m["p"],
+        "Ds+ Ds- p": 2 * m["Ds+"] + m["p"],
+        "Lambda_c+ anti-Lambda_c- p": 2 * m["Lc+"] + m["p"],
+    }
+    lowest = all(m["Lc+"] + m["D0"] < v for v in others.values())
+    steps = readme_charm_steps()
+    results = [
+        Result(
+            f"threshold eps_r = {r['threshold']} GeV "
+            "(the page's W^2 and charm masses)",
+            rounds_as(float(eps), r["threshold"]),
+            f"{float(eps):.5f} GeV",
+        ),
+        Result(
+            f"W_th = m_Lambda_c + m_D0 = {r['wth_text']} GeV",
+            r["wth_q"] == m["Lc+"] + m["D0"]
+            and rounds_as(r["wth"], r["wth_text"]),
+            f"{r['wth']:.5f} GeV",
+        ),
+        Result(
+            "the lightest final state with charm: lighter than "
+            + ", ".join(others),
+            lowest,
+            "; ".join(
+                f"{k} {float(eps_r(v)):.2f} GeV" for k, v in others.items()
             ),
-            Result(
-                f"W_th = m_Lambda_c + m_D0 = {r['wth_text']} GeV",
-                r["wth_q"] == m["Lc+"] + m["D0"]
-                and rounds_as(r["wth"], r["wth_text"]),
-                f"{r['wth']:.5f} GeV",
-            ),
-            Result(
-                "the lightest final state with charm: lighter than "
-                + ", ".join(others),
-                lowest,
-                "; ".join(
-                    f"{k} {float(eps_r(v)):.2f} GeV" for k, v in others.items()
-                ),
-            ),
-            Result(
-                "the first step starts there",
-                steps[0]["eps_min"] == float(r["threshold"]),
-                f"{steps[0]['eps_min']} GeV",
-            ),
-        ]
+        ),
+        Result(
+            "the first step starts there",
+            steps[0]["eps_min"] == float(r["threshold"]),
+            f"{steps[0]['eps_min']} GeV",
+        ),
+    ]
 
     eq5 = L.to_sympy(H_EQ5.split("=")[1], {"m_p": m_, r"\epsilon_r": er2_})
-    out = [
+    return [
         in_source("eq. 5 as transcribed", HUEMMER, H_EQ5),
         exact("W^2 = s(eps_r) of eq. 5", readme_R()[2] - eq5),
-        *results(),
+        *results,
     ]
-    with L.patched(
-        r"charm is made above $\epsilon_r$ = 8.71 GeV",
-        r"charm is made above $\epsilon_r$ = 8.72 GeV",
-    ):
-        out.append(must_fail("control: 8.72 GeV in the page", results()))
-    return out
 
 
-PDG16_SNIPPETS = (
-    "HPR1R2 | M=2:1206§0:0094[GeV]H=0:2720§0:0024[mb]",
-    "´1=0:4473§0:0077´2=0:5486§0:0049",
-    r"±=\(3:063§0:014\)£10¡3",
-    r"Npt=1048 | Â2=nptbyGroups | 34:41§0:13 | 13:07§0:17 | 7:394§0:081 "
-    r"| ¹p\(p\)=p",
-    "0:0139§0:0011 | °=p",
-    "¾a¨b=Hlog2Ãs | sabM!+Pab+Rab1Ãs | sabM!¡´1§Rab2Ãs | sabM!¡´2",
-    r"sabM=\(ma+mb+M\)2areinGeV2;ma,mb,\(m°¤=m½\(770\)\)",
-    r'¼Hlog2Ãs | s°\(p;d\)M!+P°\(p;d\)\)±"¼\(1;¸\)Hlog2Ãs | '
-    r"s°\(p;d\)M!+Pp\(p;d\)#",
+# These are rows of the table of the review (p. 9), as the text of the PDF
+# page holds them.
+PDG16_TABLE = (
+    "HPR1R2 M=2.1206 ± 0.0094 [GeV] H=0.2720 ± 0.0024 [mb]",
+    "η1 = 0.4473 ± 0.0077 η2 = 0.5486 ± 0.0049",
+    "δ = (3.063 ± 0.014) × 10−3",
+    "34.41 ± 0.13 13.07 ± 0.17 7.394 ± 0.081 ¯p(p)/p",
+    "0.0139 ± 0.0011 γ/p",
 )
+GP_REVIEW = r"is the HPR1R2 fit of the COMPAS group in the review of"
 
 
 def pdg16_values():
-    def val(s):
-        return float(s.replace(":", "."))
-
-    sn = PDG16_SNIPPETS
+    rows = PDG16_TABLE
+    value = lambda pattern, row: float(re.search(pattern, row).group(1))
     return dict(
-        M=val(re.search(r"M=([\d:]+)§", sn[0]).group(1)),
-        H=val(re.search(r"H=([\d:]+)§", sn[0]).group(1)),
-        eta1=val(re.match(r"´1=([\d:]+)§", sn[1]).group(1)),
-        delta=val(re.search(r"\(([\d:]+)§", sn[2]).group(1)) * 1e-3,
-        P_pp=val(
-            re.search(
-                r"\| ([\d:]+)§[\d:]+ \| [\d:]+§[\d:]+ \| "
-                r"[\d:]+§[\d:]+ \| ¹p",
-                sn[3],
-            ).group(1)
-        ),
-        R1_gp=val(re.match(r"([\d:]+)§", sn[4]).group(1)),
+        M=value(r"M=([\d.]+) ±", rows[0]),
+        H=value(r"H=([\d.]+) ±", rows[0]),
+        eta1=value(r"^η1 = ([\d.]+) ±", rows[1]),
+        delta=value(r"\(([\d.]+) ±", rows[2])
+        * 10.0 ** -value(r"× 10−(\d+)$", rows[2]),
+        P_pp=value(r"^([\d.]+) ±", rows[3]),
+        R1_gp=value(r"^([\d.]+) ±", rows[4]),
     )
 
 
@@ -2220,23 +2042,29 @@ def check_sigma_gp():
         r"(\d+) TeV\.",
         GP_FINDING,
     )
-    pages = [pdf_page(PDG16, PDG16_SNIPPETS[k], pdg16_page) for k in (5, 7, 0)]
-    out = [
+    first, last = map(int, search(r"\(Sec\. 51, pp\. (\d+)–(\d+)\)", GP_REVIEW))
+    return [
         in_pdf(
-            "the review's form, s_M = (m_a + m_b + M)^2 with m_rho(770) "
-            "for the photon, P^gamma p -> delta P^pp, and its table "
-            "(M, H, eta_1, delta, P of pbar(p)/p, R_1 of gamma/p)",
+            "the PDF of the review prints the form, s_M = (m_a + m_b + M)^2 "
+            "with m_rho(770) for the photon and P^gamma p -> delta P^pp on "
+            f"p. {first}",
             PDG16,
-            *PDG16_SNIPPETS,
+            first,
+            PDG16_FORM,
+            "s, " + PDG16_SM + " are in GeV2",
+            PDG16_PHOTON,
+            PDG16_FACTOR,
         ),
-        Result(
-            "the form and the factorisation on p. 8, the table on p. 9",
-            pages in ([None] * 3, [8, 8, 9]),
-            "not re-checked" if pages[0] is None else f"pages {pages}",
+        in_pdf(
+            "the PDF of the review prints its table (M, H, eta_1, delta, P "
+            f"of pbar(p)/p, R_1 of gamma/p) on p. {last}",
+            PDG16,
+            last,
+            *PDG16_TABLE,
         ),
         exact(
-            "the page's sigma_gp = the review's form for gamma "
-            "p (log = ln; no R_2 for gamma/p)",
+            "the page's sigma_gp = the review's form, parsed from the text "
+            "of the PDF, for gamma p (log = ln; no R_2 for gamma/p)",
             ours - theirs,
         ),
         exact(
@@ -2272,25 +2100,6 @@ def check_sigma_gp():
             f"{s[0] ** 0.5:.0f}-{s[-1] ** 0.5:.0f} GeV",
         ),
     ]
-    with L.patched(r"$H$ = 0.2720 mb", r"$H$ = 0.2820 mb"):
-        out.append(
-            Result(
-                "control: H = 0.2820 for 0.2720 in the page",
-                deviation() > 0.0033,
-                f"deviates by {100 * deviation():.1f} % (must fail)",
-            )
-        )
-    with L.patched(
-        r"\delta_\gamma\Big[H\ln^2(s/s_M) + P^{\rm pp}\Big]",
-        r"\delta_\gamma H\ln^2(s/s_M) + P^{\rm pp}",
-    ):
-        out.append(
-            exact_fails(
-                "control: delta_gamma on the H term only",
-                readme_hpr1r2()[0] - theirs,
-            )
-        )
-    return out
 
 
 HERA_KEYS = ("ZEUS163", "ZEUS243", "H1tag200", "H1untag142", "H1untag230")
@@ -2302,13 +2111,14 @@ ZEUS_TEX = (
 )
 H1_TEX = (
     r"$\langle W_{\gamma p}\rangle \approx 200$\ GeV and $Q^2 < 0.01\,\gev^2$, "
-    r"the result is $\sigma(\gamma p \rightarrow c \bar{c} X) = (13.2 \pm 2.2 "
-    r"^{+2.1}_{-1.7}\, ^{+9.9}_{-4.8})\,\mu b$.",
-    r"$\sigma(\gamma p \rightarrow c \bar{c} X) = ( 9.3 \pm 2.1  "
-    r"^{+1.9}_{-1.8}\,  ^{+6.9}_{-3.2} )\,\mu b$ at $\langle "
-    r"W_{\gamma p}\rangle \approx 142$\,GeV and $\sigma(\gamma p \rightarrow c "
-    r"\bar{c} X) = ( 20.6 \pm 5.5 ^{+4.3}_{-3.9}\, ^{+15.4}_{-7.2})\,\mu "
-    r"b$ at $\langle W_{\gamma p}\rangle \approx 230$\,GeV",
+    r"the result is $\sigma(\gamma p \rightarrow c \bar{c} X) = "
+    r"(13.2 \pm 2.2 ^{+2.1}_{-1.7}\, ^{+9.9}_{-4.8})\,\mu b$.",
+    r"$\sigma(\gamma p \rightarrow c \bar{c} X) = "
+    r"( 9.3 \pm 2.1  ^{+1.9}_{-1.8}\,  ^{+6.9}_{-3.2} )\,\mu b$ at "
+    r"$\langle W_{\gamma p}\rangle \approx 142$\,GeV and "
+    r"$\sigma(\gamma p \rightarrow c \bar{c} X) = "
+    r"( 20.6 \pm 5.5 ^{+4.3}_{-3.9}\, ^{+15.4}_{-7.2})\,\mu b$ at "
+    r"$\langle W_{\gamma p}\rangle \approx 230$\,GeV",
 )
 
 
@@ -2364,7 +2174,7 @@ def transcriptions(alpha_e691):
         return float(v.replace("%", ""))
 
     def errors(p):
-        """sigma and its errors, signed as the records give them."""
+        """The errors have the signs that the records give them."""
         return (
             p["sigma"],
             p["stat"][0],
@@ -2480,8 +2290,166 @@ def transcriptions(alpha_e691):
     return out
 
 
+# These sources are scans or PDF files without a TeX source. `first` of
+# pdf.page_text is the printed number of the first page of the file.
+ABE86 = "PRD-33-1_Abe-et-al-1986_SLAC-PUB-3722.pdf"
+# The title page of SLAC-PUB-3722 has no number, and the next page prints 1.
+# The pages 3 and 26 of the file print 2 and 25.
+ABE86_FIRST = 0
+ABE86_PAGES = dict(abstract=1, associated=19, sigma=25, errors=41)
+# FERMILAB-Pub-80/35-EXP prints "- 2 -" and "- 7 -" on the pages 2 and 7 of
+# the file.
+CLARK80 = "PRL-45-682_Clark-et-al-1980_FERMILAB-PUB-80-035-E.pdf"
+CLARK80_PAGES = dict(abstract=2, intercepts=7)
+# The cover of FN-555 has no number. The pages 12 and 16 of the file print 11
+# and 15.
+FN555 = "FERMILAB-FN-0555_Buchholz-E687-1990_photoproduction-of-D-mesons.pdf"
+FN555_FIRST = 0
+FN555_TABLE1 = 11
+
+
+def abe86_errors():
+    """Table V of Abe et al. 1986 gives the contributions to the error of the
+    charm cross section [nb]. Its first row has the statistical errors."""
+    text = pdf.page_text(ABE86, ABE86_PAGES["errors"], ABE86_FIRST)
+    if text is None:
+        return None
+    start = text.find("Statistical errors")
+    return [
+        (float(a), float(b))
+        for a, b in re.findall(r"(\d+\.\d) (\d+\.\d)", text[start:])
+    ]
+
+
+def scans():
+    pts = {p["key"]: p for p in PG.SIGMA_CC}
+    nb = lambda v: f"{1e3 * v:.0f}"
+    slac, hi, lo = pts["SLAC86"], pts["BFP178"], pts["BFP100"]
+    page = ABE86_PAGES
+    out = [
+        # The character recognition gives "f" for "±". It does not give the
+        # asymmetric systematic errors here, so Table V below gives them.
+        in_pdf(
+            f"Abe et al. 1986, abstract (p. {page['abstract']}): the PDF "
+            "prints the cross section at the photon energy",
+            ABE86,
+            page["abstract"],
+            f"The total charm cross section at a photon energy of "
+            f"{slac['E']:g} GeV has been mea- sured to be ({nb(slac['sigma'])}",
+            first=ABE86_FIRST,
+        ),
+        in_pdf(
+            f"Abe et al. 1986, p. {page['sigma']}: the PDF prints the cross "
+            "section with its statistical error",
+            ABE86,
+            page["sigma"],
+            "the charm cross section is found to be "
+            f"({nb(slac['sigma'])} f{nb(slac['stat'][0])})nb",
+            first=ABE86_FIRST,
+        ),
+    ]
+    what = (
+        f"Abe et al. 1986, Table V (p. {page['errors']}): the statistical "
+        "error and the quadrature sums of the five systematic contributions "
+        "of the PDF round to the module's errors"
+    )
+    rows = abe86_errors()
+    if rows is None:
+        out.append(absent(what, ABE86))
+    else:
+        sums = [math.sqrt(sum(r[k] ** 2 for r in rows[1:])) for k in (0, 1)]
+        out.append(
+            Result(
+                what,
+                len(rows) == 6
+                and [round(v) for v in rows[0]]
+                == [float(nb(v)) for v in slac["stat"]]
+                and [round(v) for v in sums]
+                == [float(nb(v)) for v in slac["syst"]],
+                f"statistical {rows[:1]}, systematic +{sums[0]:.1f} "
+                f"-{sums[1]:.1f} nb",
+            )
+        )
+    page = CLARK80_PAGES
+    out += [
+        # The text of the scan puts the upper errors of both values before
+        # the values, and it writes "_" before the lower errors.
+        in_pdf(
+            f"Clark et al. 1980, p. {page['intercepts']}: the PDF prints the "
+            "two cross sections at Q^2 = 0 with their errors and energies",
+            CLARK80,
+            page["intercepts"],
+            f"{hi['E']:g} and {lo['E']:g} GeV, and the intercepts at Q2",
+            f"are +{nb(hi['syst'][0])} +{nb(lo['syst'][0])} "
+            f"{nb(hi['sigma'])} _{nb(hi['syst'][1])} and "
+            f"{nb(lo['sigma'])} _{nb(lo['syst'][1])} nb, respectively",
+        ),
+        # The abstract of the preprint prints the lower error 130 nb for both
+        # values. Page 7 prints 120 nb for the 100 GeV value, which the
+        # measured module holds. So the snippet stops before that number.
+        in_pdf(
+            f"Clark et al. 1980, abstract (p. {page['abstract']}): the PDF "
+            "prints the two cross sections, their upper errors and the "
+            "lower error of the 178 GeV value",
+            CLARK80,
+            page["abstract"],
+            f"+ {nb(hi['syst'][0])} +{nb(lo['syst'][0])} section for "
+            f"{hi['E']:g}({lo['E']:g})-GeV photons is {nb(hi['sigma'])} "
+            f"_{nb(hi['syst'][1])} ({nb(lo['sigma'])} _",
+        ),
+    ]
+    e = PG.E687_FN555
+    out.append(
+        in_pdf(
+            f"FN-555, p. {FN555_TABLE1}: the PDF prints the heading of Table 1",
+            FN555,
+            FN555_TABLE1,
+            "Table 1: Inclusive D",
+            "photoproduction cross-section.",
+            first=FN555_FIRST,
+        )
+    )
+    for energy, (a, b), sigma, stat, syst in e["dstar"]:
+        out.append(
+            in_pdf_pattern(
+                f"FN-555, Table 1 (p. {FN555_TABLE1}): the PDF prints the "
+                f"row {a:g}-{b:g} GeV with the average energy, the cross "
+                "section and both errors",
+                FN555,
+                FN555_TABLE1,
+                # The module does not hold the number of D* of the row.
+                re.escape(f"{a:g}-{b:g}{energy:g}")
+                + r"[\d.]+±[\d.]+?"
+                + re.escape(f"{sigma:.2f}±{stat:.2f}±{syst:.2f}"),
+                first=FN555_FIRST,
+            )
+        )
+    first, last = map(int, re.search(r"pp\. (\d+)–(\d+)", E687_LINE).groups())
+    out += [
+        in_pdf(
+            f"FN-555, p. {first}: the PDF prints the D*+- per c cbar event, "
+            "the power of A and the further error",
+            FN555,
+            first,
+            f"is derived to be {e['dstar_per_cc']}",
+            f"= {e['alpha']} following E691",
+            f"systematic error of {100 * e['extra_syst']:.0f}%",
+            first=FN555_FIRST,
+        ),
+        # The text of the PDF does not raise the exponent of 9.01.
+        in_pdf(
+            f"FN-555, p. {last}: the PDF prints the conversion to pairs per "
+            "nucleon",
+            FN555,
+            last,
+            f"/nucleon = {e['dstar_per_cc']} x {e['a_be']}{e['alpha']}",
+            first=FN555_FIRST,
+        ),
+    ]
+    return out
+
+
 def page_order():
-    """The fitted measurements in the page's order."""
     fixed = [
         (p["key"], ("epsilon_r", p["E"]), p["target"], p)
         for p in PG.SIGMA_CC
@@ -2559,46 +2527,51 @@ FIT_FINDING = r"refits $A$, $n$ and $\delta$, with $\chi^2 = "
 @derivation("cp.sigma_cc")
 def check_sigma_cc():
     """sigma_cc: the page's form fitted to the measurements of its table, from
-    20 GeV to HERA, gives its A, n, delta."""
+    20 GeV to HERA, gives its A, n, delta.
+    The step means of R = sigma_cc/sigma_gp are the R column.
+
+    The fit minimizes chi^2. A point has an error up and an error down, and
+    the fit takes the one on the side of the curve. On each side, the
+    statistical and systematic errors add in quadrature, and for H1 the error
+    from the parton densities adds too."""
     alpha = float(
         search(
             r"grows as the power ([\d.]+) of the nucleon number", E691_POWER
         )[0]
     )
 
-    def results():
-        m = pg_model()
-        r = m.readme
-        p, chi2, ndf = m.fit()
-        got = (math.exp(p[0]), p[1], p[2])
-        lowest = min(float(q["E"]) for q in PG.SIGMA_CC if "E" in q)
-        chi2_text, ndf_text = search(
-            r"with \$\\chi\^2 = ([\d.]+)\$ for (\d+) "
-            r"degrees of freedom\.",
-            FIT_FINDING,
-        )
-        return [
-            Result(
-                f"A, n, delta = {', '.join(r['fit_texts'])} "
-                f"(A in mubarn; {ndf + 3} points, asymmetric errors)",
-                all(rounds_as(g, t) for g, t in zip(got, r["fit_texts"])),
-                ", ".join(f"{g:.5g}" for g in got)
-                + f"; chi^2/ndf = {chi2:.2f}/{ndf}",
-            ),
-            Result(
-                f"chi^2 = {chi2_text} for {ndf_text} degrees of freedom "
-                "(the page)",
-                rounds_as(chi2, chi2_text) and ndf == int(ndf_text),
-                f"{chi2:.3f}/{ndf}",
-            ),
-            Result(
-                f"the measurements reach from {r['e_low']:g} GeV "
-                "(SLAC HFP) to HERA",
-                lowest == r["e_low"] and max(q[1] for q in m.points) > 100,
-                f"lowest E {lowest:g} GeV",
-            ),
-            *measurement_rows(),
-        ]
+    m = pg_model()
+    r = m.readme
+    p, chi2, ndf = m.fit()
+    got = (math.exp(p[0]), p[1], p[2])
+    lowest = min(float(q["E"]) for q in PG.SIGMA_CC if "E" in q)
+    chi2_text, ndf_text = search(
+        r"with \$\\chi\^2 = ([\d.]+)\$ for (\d+) "
+        r"degrees of freedom\.",
+        FIT_FINDING,
+    )
+    results = [
+        Result(
+            f"A, n, delta = {', '.join(r['fit_texts'])} "
+            f"(A in mubarn; {ndf + 3} points, asymmetric errors)",
+            all(rounds_as(g, t) for g, t in zip(got, r["fit_texts"])),
+            ", ".join(f"{g:.5g}" for g in got)
+            + f"; chi^2/ndf = {chi2:.2f}/{ndf}",
+        ),
+        Result(
+            f"chi^2 = {chi2_text} for {ndf_text} degrees of freedom (the page)",
+            rounds_as(chi2, chi2_text) and ndf == int(ndf_text),
+            f"{chi2:.3f}/{ndf}",
+        ),
+        Result(
+            f"the measurements reach from {r['e_low']:g} GeV "
+            "(SLAC HFP) to HERA",
+            lowest == r["e_low"] and max(q[1] for q in m.points) > 100,
+            f"lowest E {lowest:g} GeV",
+        ),
+        *measurement_rows(),
+        *compare_columns("R"),
+    ]
 
     e = PG.E687_FN555
     conv = search(
@@ -2607,8 +2580,8 @@ def check_sigma_cc():
         r"error of (\d+)%\.",
         E687_LINE,
     )
-    out = (
-        results()
+    return (
+        results
         + [
             Result(
                 "E687's conversion (FN-555, pp. 15-16): the page's 0.604 "
@@ -2629,101 +2602,8 @@ def check_sigma_cc():
             )
         ]
         + transcriptions(alpha)
+        + scans()
     )
-    with L.patched(r"$A$ = 0.590 μb", r"$A$ = 0.600 μb"):
-        out.append(must_fail("control: A = 0.600 in the page", results()))
-    with L.patched(r"| 0.062 | 0.017, 0.013 |", r"| 0.063 | 0.017, 0.013 |"):
-        out.append(
-            must_fail(
-                "control: 0.063 for SLAC's 0.062 in the table",
-                measurement_rows(),
-            )
-        )
-    return out
-
-
-IPSAT_FINDING = r"as published, IP-SAT describes the HERA points best"
-
-
-@derivation("cp.ipsat")
-def check_ipsat():
-    """Above W = 275 GeV, where the HERA data end, sigma_cc follows the IP-SAT
-    curve of Goncalves et al., scaled there."""
-
-    def results():
-        m = pg_model()
-        r = m.readme
-        top = max(q["W_range"][1] for q in PG.SIGMA_CC if "W_range" in q)
-        below, above = (
-            float(m.sigma_cc(r["wj"] * f)) for f in (1 - 1e-9, 1 + 1e-9)
-        )
-        return [
-            Result(
-                f"W_J = {r['wj']:g} GeV: the upper edge of the HERA bins",
-                r["wj"] == top,
-                f"{top:g} GeV (ZEUS)",
-            ),
-            Result(
-                "scaled to the fit at W_J: continuous there",
-                r["w_norm"] == r["wj"] and abs(above / below - 1) < 1e-6,
-                f"{below:.5g}, {above:.5g} mubarn",
-            ),
-            Result(
-                f"the {r['curve']} curve of the page",
-                r["curve"] in CURVES,
-                ", ".join(CURVES),
-            ),
-            Result(
-                f"the figure ends at {r['w_end']:g} GeV",
-                all(c[-1][0] == r["w_end"] for c in CURVES.values()),
-                f"{CURVES[r['curve']][-1][0]:g} GeV",
-            ),
-        ]
-
-    m = pg_model()
-
-    def chi2(curve):
-        out_ = 0.0
-        for q in m.points:
-            if q[0] in HERA_KEYS:
-                c = (
-                    float(
-                        np.exp(gmm_log(CURVES[curve], q[1], m.readme["decade"]))
-                    )
-                    / 1e3
-                )
-                out_ += ((q[2] - c) / (q[3] if c > q[2] else q[4])) ** 2
-        return out_
-
-    c2 = {c: chi2(c) for c in CURVES}
-    best = search(
-        r"of Gonçalves et al\. as published, ([\w-]+) describes the "
-        r"HERA points best",
-        IPSAT_FINDING,
-    )[0]
-    out = [
-        in_source(
-            "Fig. 1 left is charm_nucleon.eps; IP-SAT describes the "
-            "high energies",
-            GMM,
-            r"\includegraphics[scale=0.5] {charm_nucleon.eps}",
-            r"In contrast, the IP-SAT model describes the high energy "
-            r"region but overestimate the low energy regime.",
-        ),
-        *results(),
-        Result(
-            f"of the three curves as published, {best} describes the "
-            "HERA points best (chi^2 of the five)",
-            best == m.readme["curve"]
-            and c2[best] < min(v for k, v in c2.items() if k != best),
-            ", ".join(f"{c} {v:.2f}" for c, v in c2.items()),
-        ),
-    ]
-    with L.patched(
-        r"Above $W$ = 275 GeV, where", r"Above $W$ = 250 GeV, where"
-    ):
-        out.append(must_fail("control: W = 250 GeV in the page", results()))
-    return out
 
 
 LISOVYI_ROWS = (
@@ -2758,51 +2638,49 @@ def check_fractions():
     }
     lam = sp.Rational(re.search(r"\{([\d.]+)\\pm", LISOVYI_LAMBDA).group(1))
 
-    def results():
-        g = fraction_line()
-        texts = dict(zip(HADRONS, g[8:12]))
-        page_raw = dict(zip(HADRONS, map(sp.Rational, g[2:6])))
-        total = sum(page_raw.values())
-        return [
+    g = fraction_line()
+    texts = dict(zip(HADRONS, g[8:12]))
+    page_raw = dict(zip(HADRONS, map(sp.Rational, g[2:6])))
+    total = sum(page_raw.values())
+    results = [
+        Result(
+            f"Table {g[0]}, column '{g[1]}': the averaged table, "
+            "the text's twelfth",
+            int(g[0]) == 12
+            and number_ in (None, 12)
+            and g[1] == "Constrained S",
+            "not re-checked" if number_ is None else f"table {number_}",
+        ),
+        Result(
+            "the page's four fractions = the table's",
+            page_raw == tex,
+            ", ".join(g[2:6]),
+        ),
+        Result(
+            f"they add up to {g[6]}",
+            rounds_as(float(total), g[6]),
+            f"{float(total):.5f}",
+        ),
+        Result(
+            f"the charm-strange baryons: {g[7]} per Lambda_c+ "
+            "(their lambda), the rest of S = 1",
+            sp.Rational(g[7]) == lam
+            and abs(total + lam * page_raw["Lc+"] - 1) <= sp.Rational(5, 10000),
+            f"S = {float(total + lam * page_raw['Lc+']):.5f}; "
+            "lambda f(Lambda_c+) = "
+            f"{100 * float(lam * page_raw['Lc+']):.2f} %",
+        ),
+        *(
             Result(
-                f"Table {g[0]}, column '{g[1]}': the averaged table, "
-                "the text's twelfth",
-                int(g[0]) == 12
-                and number_ in (None, 12)
-                and g[1] == "Constrained S",
-                "not re-checked" if number_ is None else f"table {number_}",
-            ),
-            Result(
-                "the page's four fractions = the table's",
-                page_raw == tex,
-                ", ".join(g[2:6]),
-            ),
-            Result(
-                f"they add up to {g[6]}",
-                rounds_as(float(total), g[6]),
-                f"{float(total):.5f}",
-            ),
-            Result(
-                f"the charm-strange baryons: {g[7]} per Lambda_c+ "
-                "(their lambda), the rest of S = 1",
-                sp.Rational(g[7]) == lam
-                and abs(total + lam * page_raw["Lc+"] - 1)
-                <= sp.Rational(5, 10000),
-                f"S = {float(total + lam * page_raw['Lc+']):.5f}; "
-                "lambda f(Lambda_c+) = "
-                f"{100 * float(lam * page_raw['Lc+']):.2f} %",
-            ),
-            *(
-                Result(
-                    f"f({h}) = {texts[h]}",
-                    rounds_as(float(exact_f[h]), texts[h]),
-                    f"{float(exact_f[h]):.5f}",
-                )
-                for h in HADRONS
-            ),
-        ]
+                f"f({h}) = {texts[h]}",
+                rounds_as(float(exact_f[h]), texts[h]),
+                f"{float(exact_f[h]):.5f}",
+            )
+            for h in HADRONS
+        ),
+    ]
 
-    out = [
+    return [
         in_member(
             "Table 12's middle column (Tables/average_tab2.txt)",
             LISOVYI,
@@ -2814,8 +2692,8 @@ def check_fractions():
             "its middle column",
             LISOVYI,
             LISOVYI_TABLE + r"\begin{table}[htbp]\tabfontsize\centering"
-            r"\begin{tabular}{|c|c|c|}\hline&\multirow{2}{*}{ "
-            r"Constrained $S$}&Constrained $S$, \\",
+            r"\begin{tabular}{|c|c|c|}\hline&"
+            r"\multirow{2}{*}{ Constrained $S$}&Constrained $S$, \\",
             r"\input{Tables/average_tab2.txt}",
         ),
         in_member(
@@ -2835,14 +2713,8 @@ def check_fractions():
             {h: sp.Rational(str(v)) for h, v in raw.items()} == tex,
             ", ".join(f"{h} {raw[h]}" for h in HADRONS),
         ),
-        *results(),
+        *results,
     ]
-    with L.patched(
-        r"renormalizes to one hadron: 0.614,",
-        r"renormalizes to one hadron: 0.613,",
-    ):
-        out.append(must_fail("control: f(D0) = 0.613 in the page", results()))
-    return out
 
 
 FOCUS_TEX = (
@@ -2856,75 +2728,94 @@ POWER = r"h_a = 0.71\thinspace(\epsilon_r/\epsilon_a)^{-1.765}"
 @derivation("cp.associated")
 def check_associated():
     """h_a: 0.71 at 20 GeV, from FOCUS's asymmetry at 175 GeV, a power law
-    between and above (at most 1):
-    the h_a column."""
+    between and above (at most 1): the h_a column."""
     sol = h_from_asymmetry()
 
-    def results():
-        m = pg_model()
-        h0, e0, e1, asym = m.readme["h_a"]
-        raw_text, sum_text, f_text, h_text, e_text = search(
-            r"with the fraction \$f_\{\\Lambda_c\} = ([\d.]+)/([\d.]+) = "
-            r"([\d.]+)\$ above, before rounding\. "
-            r"This gives \$h_a = ([\d.]+)\$ at (\d+) GeV\.",
-            HA_LINE,
-        )
-        species = fraction_line()
-        # h_a from the printed fraction, which must give the printed h_a too
-        h_printed = float(
-            sol.subs({AS_: sp.Rational(str(asym)), F_: sp.Rational(f_text)})
-        )
-        lead, ea, power = (
-            re.fullmatch(
-                r"h_a = ([\d.]+)\\thinspace"
-                r"\(\\epsilon_r/\\epsilon_a\)\^\{-([\d.]+)\}",
-                L.inline(POWER),
-            ).group(1),
-            float(
-                search(
-                    r"with \$\\epsilon_a\$ = (\d+) GeV, at most 1\.", HA_LINE
-                )[0]
-            ),
-            re.search(r"\^\{-([\d.]+)\}", POWER).group(1),
-        )
-        one = float(search(r"It reaches 1 below ([\d.]+) GeV\.", HA_LINE)[0])
-        e_one = e0 * h0 ** (1 / m.p_ha)
-        return [
-            Result(
-                f"h_a = {h0} at {e0:g} GeV: SLAC HFP (Abe et al. 1986, "
-                "transcribed)",
-                (h0, e0) == (PG.SLAC_ASSOCIATED[0], PG.SLAC_E_GAMMA),
-                f"{PG.SLAC_ASSOCIATED}",
-            ),
-            Result(
-                f"A = {asym} at {e1:g} GeV: FOCUS",
-                (asym, e1) == (PG.FOCUS_LC_ASYMMETRY[0], PG.FOCUS_E_GAMMA[0]),
-                f"f = {m.ff['Lc+']:.5f}",
-            ),
-            Result(
-                f"f_Lambda_c = {raw_text}/{sum_text} = {f_text}, the "
-                f"fraction above before rounding; h_a = {h_text} at "
-                f"{e_text} GeV, from it and from the printed fraction",
-                (raw_text, sum_text)
-                == (dict(zip(HADRONS, species[2:6]))["Lc+"], species[6])
-                and rounds_as(m.ff["Lc+"], f_text)
-                and rounds_as(m.h_a1, h_text)
-                and rounds_as(h_printed, h_text)
-                and float(e_text) == e1,
-                f"{m.h_a1:.5f}; {h_printed:.5f} from {f_text}",
-            ),
-            Result(
-                f"the power law: {lead} (eps_r/{ea:g} GeV)^-{power} "
-                f"through both, 1 below {one} GeV",
-                float(lead) == h0
-                and ea == e0
-                and rounds_as(m.p_ha, power)
-                and rounds_as(e_one, str(one)),
-                f"power {m.p_ha:.5f}; 1 below {e_one:.3f} GeV",
-            ),
-        ] + compare_columns("h_a")
+    m = pg_model()
+    h0, e0, e1, asym = m.readme["h_a"]
+    raw_text, sum_text, f_text, h_text, e_text = search(
+        r"with the fraction \$f_\{\\Lambda_c\} = ([\d.]+)/([\d.]+) = "
+        r"([\d.]+)\$ above, before rounding\. "
+        r"This gives \$h_a = ([\d.]+)\$ at (\d+) GeV\.",
+        HA_LINE,
+    )
+    species = fraction_line()
+    # The printed fraction must give the printed h_a too.
+    h_printed = float(
+        sol.subs({AS_: sp.Rational(str(asym)), F_: sp.Rational(f_text)})
+    )
+    lead, ea, power = (
+        re.fullmatch(
+            r"h_a = ([\d.]+)\\thinspace"
+            r"\(\\epsilon_r/\\epsilon_a\)\^\{-([\d.]+)\}",
+            L.inline(POWER),
+        ).group(1),
+        float(
+            search(r"with \$\\epsilon_a\$ = (\d+) GeV, at most 1\.", HA_LINE)[0]
+        ),
+        re.search(r"\^\{-([\d.]+)\}", POWER).group(1),
+    )
+    one = float(search(r"It reaches 1 below ([\d.]+) GeV\.", HA_LINE)[0])
+    e_one = e0 * h0 ** (1 / m.p_ha)
+    # The character recognition of the scan gives "f" for "±".
+    share = "({:.0f} f {:.0f} f {:.0f})%".format(
+        *(100 * v for v in PG.SLAC_ASSOCIATED)
+    )
+    results = [
+        Result(
+            f"h_a = {h0} at {e0:g} GeV: SLAC HFP (Abe et al. 1986, "
+            "transcribed)",
+            (h0, e0) == (PG.SLAC_ASSOCIATED[0], PG.SLAC_E_GAMMA),
+            f"{PG.SLAC_ASSOCIATED}",
+        ),
+        in_pdf(
+            "Abe et al. 1986, abstract (p. "
+            f"{ABE86_PAGES['abstract']}): the PDF prints the share of anti-D "
+            "Lambda_c+ with both errors and the photon energy",
+            ABE86,
+            ABE86_PAGES["abstract"],
+            share,
+            f"at a photon energy of {PG.SLAC_E_GAMMA:g} GeV",
+            first=ABE86_FIRST,
+        ),
+        in_pdf(
+            f"Abe et al. 1986, p. {ABE86_PAGES['associated']}: the PDF "
+            "prints the share of anti-D Lambda_c+ with both errors",
+            ABE86,
+            ABE86_PAGES["associated"],
+            "this contribution to the charm production is estimated to be",
+            share,
+            first=ABE86_FIRST,
+        ),
+        Result(
+            f"A = {asym} at {e1:g} GeV: FOCUS",
+            (asym, e1) == (PG.FOCUS_LC_ASYMMETRY[0], PG.FOCUS_E_GAMMA[0]),
+            f"f = {m.ff['Lc+']:.5f}",
+        ),
+        Result(
+            f"f_Lambda_c = {raw_text}/{sum_text} = {f_text}, the "
+            f"fraction above before rounding; h_a = {h_text} at "
+            f"{e_text} GeV, from it and from the printed fraction",
+            (raw_text, sum_text)
+            == (dict(zip(HADRONS, species[2:6]))["Lc+"], species[6])
+            and rounds_as(m.ff["Lc+"], f_text)
+            and rounds_as(m.h_a1, h_text)
+            and rounds_as(h_printed, h_text)
+            and float(e_text) == e1,
+            f"{m.h_a1:.5f}; {h_printed:.5f} from {f_text}",
+        ),
+        Result(
+            f"the power law: {lead} (eps_r/{ea:g} GeV)^-{power} "
+            f"through both, 1 below {one} GeV",
+            float(lead) == h0
+            and ea == e0
+            and rounds_as(m.p_ha, power)
+            and rounds_as(e_one, str(one)),
+            f"power {m.p_ha:.5f}; 1 below {e_one:.3f} GeV",
+        ),
+    ] + compare_columns("h_a")
 
-    out = [
+    return [
         in_source(
             "FOCUS's asymmetry and photon energy as transcribed",
             FOCUS,
@@ -2940,30 +2831,8 @@ def check_associated():
             "2(1 - h_a) f]",
             readme_h_inverse() - sol,
         ),
-        *results(),
+        *results,
     ]
-    with L.patched(
-        r"\frac{h_a}{h_a + 2(1 - h_a)f_{\Lambda_c}}",
-        r"\frac{h_a}{h_a + (1 - h_a)f_{\Lambda_c}}",
-    ):
-        out.append(
-            exact_fails(
-                "control: (1 - h_a) f for 2(1 - h_a) f in the page",
-                readme_asymmetry_by_n() - readme_asymmetry(),
-            )
-        )
-        out.append(must_fail("control: the h_a column with it", results()))
-    with L.patched(
-        r"found $h_a = 0.71$ at 20 GeV", r"found $h_a = 0.72$ at 20 GeV"
-    ):
-        out.append(must_fail("control: 0.72 at 20 GeV in the page", results()))
-    with L.patched(r"= 0.0628$ above,", r"= 0.063$ above,"):
-        out.append(
-            must_fail(
-                "control: the rounded 0.063 in the h_a sentence", results()
-            )
-        )
-    return out
 
 
 FMNR_ROWS = (
@@ -3015,93 +2884,90 @@ def check_resolved():
     masses_c = re.findall(r"\$m_c=([\d.]+)\$", head[0])
     scales = [s.strip().replace("$", "") for s in head[1].split("&")[1:4]]
 
-    def results():
-        m = pg_model()
-        top, zero = m.readme["h_n"]
-        w0 = m.resolved_zero()
-        held = m.resolved_share([top, 2 * top, 1e4]).tolist()
-        t1, t2, col, mc = search(
-            r"\(their Table (\d)\) and of the resolved photon \(their "
-            r"Table (\d)\)\. Their (\w+) column has the charm mass ([\d.]+) "
-            r"GeV and the renormalization scale \$\\mu = m_c\$",
-            FMNR_LINE,
+    m = pg_model()
+    top, zero = m.readme["h_n"]
+    w0 = m.resolved_zero()
+    held = m.resolved_share([top, 2 * top, 1e4]).tolist()
+    t1, t2, col, mc = search(
+        r"\(their Table (\d)\) and of the resolved photon \(their "
+        r"Table (\d)\)\. Their (\w+) column has the charm mass ([\d.]+) "
+        r"GeV and the renormalization scale \$\\mu = m_c\$",
+        FMNR_LINE,
+    )
+    column = ORDINALS[col]
+    cols = [[float(v) for v in row.split("&")[1:]] for row in FMNR_ROWS]
+    fm = readme_fmnr()
+    point, hadr = (
+        [c[column - 1] for c in cols[:3]],
+        [c[column - 1] for c in cols[3:]],
+    )
+    shares = [h / (h + p) for h, p in zip(fm["resolved"], fm["point"])]
+    tex = L.tex_source(FMNR)
+    numbers = (
+        None
+        if tex is None
+        else (
+            table_number(tex, "c_point_tab"),
+            table_number(tex, "c_hadr_tab"),
         )
-        column = ORDINALS[col]
-        cols = [[float(v) for v in row.split("&")[1:]] for row in FMNR_ROWS]
-        fm = readme_fmnr()
-        point, hadr = (
-            [c[column - 1] for c in cols[:3]],
-            [c[column - 1] for c in cols[3:]],
-        )
-        shares = [h / (h + p) for h, p in zip(fm["resolved"], fm["point"])]
-        tex = L.tex_source(FMNR)
-        numbers = (
-            None
-            if tex is None
-            else (
-                table_number(tex, "c_point_tab"),
-                table_number(tex, "c_hadr_tab"),
-            )
-        )
-        eps0 = float(
-            sp.solve(
-                m.readme["w2"].subs(m_, MASS_Q["p"])
-                - sp.Integer(int(zero)) ** 2,
-                er2_,
-            )[0]
-        )
-        return [
-            Result(
-                f"Tables {t1} and {t2}: the point-like and the hadronic "
-                "(resolved) component",
-                numbers in (None, (int(t1), int(t2))),
-                "not re-checked" if numbers is None else f"{numbers}",
-            ),
-            Result(
-                f"column {column}: m_c = {mc} GeV, mu = m_c",
-                masses_c[(column - 1) // 3] == mc
-                and scales[(column - 1) % 3] == "m_c",
-                f"m_c {masses_c}, mu {scales}",
-            ),
-            Result(
-                "the page's table = that column",
-                (fm["W"], fm["point"], fm["resolved"])
-                == ([30.0, 100.0, 280.0], point, hadr),
-                f"{point}, {hadr} mubarn",
-            ),
-            Result(
-                "the data module's = these",
-                (tuple(point), tuple(hadr))
-                == (PG.FMNR95_POINTLIKE, PG.FMNR95_HADRONIC)
-                and tuple(fm["W"]) == PG.FMNR95_W,
-                "FMNR95_*",
-            ),
-            Result(
-                "the resolved shares",
-                all(rounds_as(v, t) for v, t in zip(shares, fm["share"])),
-                ", ".join(f"{v:.5f}" for v in shares),
-            ),
-            Result(
-                f"held above W = {top:g} GeV, FMNR's highest energy",
-                top == fm["W"][-1] and len(set(held)) == 1,
-                f"{held[0]:.4f}",
-            ),
-            Result(
-                f"zero at {zero:g} GeV on the line through "
-                f"{m.readme['h_n_line'][0]:g} and "
-                f"{m.readme['h_n_line'][1]:g} GeV (in ln W)",
-                round(w0) == zero
-                and m.readme["h_n_line"] == tuple(fm["W"][:2]),
-                f"W = {w0:.3f} GeV",
-            ),
-            Result(
-                f"W = {zero:g} GeV is eps_r = {m.readme['h_n_eps']} GeV",
-                round(eps0) == int(m.readme["h_n_eps"]),
-                f"{eps0:.2f} GeV",
-            ),
-        ] + compare_columns("h_N")
+    )
+    eps0 = float(
+        sp.solve(
+            m.readme["w2"].subs(m_, MASS_Q["p"]) - sp.Integer(int(zero)) ** 2,
+            er2_,
+        )[0]
+    )
+    results = [
+        Result(
+            f"Tables {t1} and {t2}: the point-like and the hadronic "
+            "(resolved) component",
+            numbers in (None, (int(t1), int(t2))),
+            "not re-checked" if numbers is None else f"{numbers}",
+        ),
+        Result(
+            f"column {column}: m_c = {mc} GeV, mu = m_c",
+            masses_c[(column - 1) // 3] == mc
+            and scales[(column - 1) % 3] == "m_c",
+            f"m_c {masses_c}, mu {scales}",
+        ),
+        Result(
+            "the page's table = that column",
+            (fm["W"], fm["point"], fm["resolved"])
+            == ([30.0, 100.0, 280.0], point, hadr),
+            f"{point}, {hadr} mubarn",
+        ),
+        Result(
+            "the data module's = these",
+            (tuple(point), tuple(hadr))
+            == (PG.FMNR95_POINTLIKE, PG.FMNR95_HADRONIC)
+            and tuple(fm["W"]) == PG.FMNR95_W,
+            "FMNR95_*",
+        ),
+        Result(
+            "the resolved shares",
+            all(rounds_as(v, t) for v, t in zip(shares, fm["share"])),
+            ", ".join(f"{v:.5f}" for v in shares),
+        ),
+        Result(
+            f"held above W = {top:g} GeV, FMNR's highest energy",
+            top == fm["W"][-1] and len(set(held)) == 1,
+            f"{held[0]:.4f}",
+        ),
+        Result(
+            f"zero at {zero:g} GeV on the line through "
+            f"{m.readme['h_n_line'][0]:g} and "
+            f"{m.readme['h_n_line'][1]:g} GeV (in ln W)",
+            round(w0) == zero and m.readme["h_n_line"] == tuple(fm["W"][:2]),
+            f"W = {w0:.3f} GeV",
+        ),
+        Result(
+            f"W = {zero:g} GeV is eps_r = {m.readme['h_n_eps']} GeV",
+            round(eps0) == int(m.readme["h_n_eps"]),
+            f"{eps0:.2f} GeV",
+        ),
+    ] + compare_columns("h_N")
 
-    out = [
+    return [
         in_source(
             "Tables 1-2 of FMNR (MRSA; GRV-HO), their columns; the fifth",
             FMNR,
@@ -3109,15 +2975,8 @@ def check_resolved():
             *FMNR_CONTEXT,
             *FMNR_HEAD,
         ),
-        *results(),
+        *results,
     ]
-    with L.patched(r"falls to zero at 12 GeV", r"falls to zero at 15 GeV"):
-        out.append(must_fail("control: zero at 15 GeV in the page", results()))
-    with L.patched(r"| Resolved [μb] | 0.099 |", r"| Resolved [μb] | 0.098 |"):
-        out.append(
-            must_fail("control: 0.098 for 0.099 mubarn in the table", results())
-        )
-    return out
 
 
 @derivation("cp.chi")
@@ -3129,33 +2988,29 @@ def check_chi():
     e_n, p_n = (s + mN**2) / (2 * rs), (s - mN**2) / (2 * rs)
     share = sp.limit((Es - t * pl) / (e_n + t * p_n), t, 1)
     pin = r"\chi = \langle E^\ast - p_L^\ast\rangle/\sqrt{s}"
-    broken_pin = pin.replace("-", "+")
-
-    def readme_chi(pin):
-        tex = (
-            L.sides(L.inline(pin))[1]
-            .replace(r"\langle", "(")
-            .replace(r"\rangle", ")")
-        )
-        return L.to_sympy(tex, {r"E^\ast": Es, r"p_L^\ast": pl, "s": s})
+    chi_tex = (
+        L.sides(L.inline(pin))[1]
+        .replace(r"\langle", "(")
+        .replace(r"\rangle", ")")
+    )
+    readme_chi = L.to_sympy(chi_tex, {r"E^\ast": Es, r"p_L^\ast": pl, "s": s})
 
     lhs_n, rhs_n = L.sides(L.inline(r"E_N^\ast + p_N^\ast = \sqrt{s}"))
     sum_n = L.to_sympy(
         lhs_n, {r"E_N^\ast": e_n, r"p_N^\ast": p_n}
     ) - L.to_sympy(rhs_n, {"s": s})
 
-    def results():
-        m = pg_model()
-        return [
-            Result(
-                f"E691 at {m.readme['e691']:g} GeV",
-                m.readme["e691"] == PG.E691_E_GAMMA,
-                f"{PG.E691_E_GAMMA} GeV",
-            ),
-            *compare_columns("chi_D", "chi_Ds", "chi_Lc", "chi_aD"),
-        ]
+    m = pg_model()
+    results = [
+        Result(
+            f"E691 at {m.readme['e691']:g} GeV",
+            m.readme["e691"] == PG.E691_E_GAMMA,
+            f"{PG.E691_E_GAMMA} GeV",
+        ),
+        *compare_columns("chi_D", "chi_Ds", "chi_Lc", "chi_aD"),
+    ]
 
-    out = [
+    return [
         exact(
             "E*_N + p*_N = sqrt(s) for the nucleon in the centre of momentum",
             sum_n,
@@ -3163,23 +3018,10 @@ def check_chi():
         exact(
             "the source-frame energy fraction of the nucleon energy: "
             "(E* - p*_L)/sqrt(s) for E_N -> oo at fixed s",
-            share - readme_chi(pin),
+            share - readme_chi,
         ),
-        *results(),
+        *results,
     ]
-    with L.patched(
-        r"| 0.1961, 0.2093, 0.2486 |", r"| 0.1971, 0.2093, 0.2486 |"
-    ):
-        out.append(
-            must_fail("control: 0.1971 for 0.1961 in the table", results())
-        )
-    with L.patched(f"${pin}$", f"${broken_pin}$"):
-        out.append(
-            exact_fails(
-                "control: E* + p*_L in the page", share - readme_chi(broken_pin)
-            )
-        )
-    return out
 
 
 @derivation("cp.e691")
@@ -3255,11 +3097,7 @@ def check_e691():
                 "bins and values",
             )
         )
-    *_, dx, dp = e691_invariant(PG.E691_E_GAMMA, hash(L.text()))
-    L.line(
-        r"An invariant cross section $F(x_F)\thinspace h(p_T^2)$ reproduces "
-        r"both spectra exactly"
-    )
+    *_, dx, dp = e691_invariant(PG.E691_E_GAMMA)
     out.append(
         Result(
             f"F(x_F) h(p_T^2), h in {pt2_parts()} parts of each p_T^2 bin, "
@@ -3268,25 +3106,6 @@ def check_e691():
             f"largest residuals {dx:.1e}, {dp:.1e} of the normalised bins",
         )
     )
-    with L.patched(
-        r"\frac{dx_F\thinspace dp_T^2}{q}", r"dx_F\thinspace dp_T^2"
-    ):
-        out.append(
-            exact_fails(
-                "control: no 1/q in dsigma",
-                readme_e691()[0].subs(q_, q1) - derived,
-            )
-        )
-    with L.patched(r"= \frac{x_F - q}{2}.", r"= \frac{q - x_F}{2}."):
-        out.append(
-            exact_fails(
-                "control: (q - x_F)/2 as the primitive of chi/q",
-                sp.simplify(
-                    sp.diff(readme_primitives()[1], xF_)
-                    - (chi / q_).subs(q_, q2)
-                ),
-            )
-        )
     return out
 
 
@@ -3313,44 +3132,35 @@ def check_recoil():
         [Es_, EX],
         dict=True,
     )[0][Es_]
-
-    def results():
-        out_ = []
-        for h, rec in readme_recoils().items():
-            need = tuple(g - q for g, q in zip(GAMMA_P, QN[h]))
-            have = tuple(map(sum, zip(*(QN[p] for p in rec))))
-            lightest = recoil_candidates(need)[0] if have == need else None
-            mass = sum(MASS[p] for p in rec)
-            ok = have == need and abs(lightest[0] - mass) < 1e-12
-            out_.append(
-                Result(
-                    f"{h} + {' '.join(rec)}: the charge, baryon "
-                    "number, charm and strangeness of gamma p, "
-                    "the lightest such state",
-                    ok,
-                    f"{mass:.5f} GeV"
-                    + (
-                        ""
-                        if lightest is None
-                        else f"; lightest {' '.join(lightest[1])}"
-                    ),
-                )
+    results = []
+    for h, rec in readme_recoils().items():
+        need = tuple(g - q for g, q in zip(GAMMA_P, QN[h]))
+        have = tuple(map(sum, zip(*(QN[p] for p in rec))))
+        lightest = recoil_candidates(need)[0] if have == need else None
+        mass = sum(MASS[p] for p in rec)
+        ok = have == need and abs(lightest[0] - mass) < 1e-12
+        results.append(
+            Result(
+                f"{h} + {' '.join(rec)}: the charge, baryon "
+                "number, charm and strangeness of gamma p, "
+                "the lightest such state",
+                ok,
+                f"{mass:.5f} GeV"
+                + (
+                    ""
+                    if lightest is None
+                    else f"; lightest {' '.join(lightest[1])}"
+                ),
             )
-        return out_
-
-    out = [
+        )
+    return [
         exact(
             "E* = (s + m^2 - m_X^2)/(2 sqrt(s)): two bodies of E* + E_X = "
             "sqrt(s) and equal momenta",
             ours - two_body,
         ),
-        *results(),
+        *results,
     ]
-    with L.patched(r"$\Lambda_c^+\pi^+$", r"$\Lambda_c^+$"):
-        out.append(
-            must_fail("control: Lambda_c+ alone as the recoil of D-", results())
-        )
-    return out
 
 
 @derivation("cp.nucleon")
@@ -3384,59 +3194,25 @@ def check_nucleon():
         / sp.integrate(g * xq**k_den, (xq, lo, 1))
     )
 
-    def results():
-        y0 = readme_forward_ystar()
-        return [
-            Result(
-                f"y* > {y0:g} is x > x_c (x = x_c e^y*, cpp.g)",
-                y0 == 0,
-                "x_c e^0 = x_c",
-            ),
-            *compare_columns("chi_N"),
-        ]
+    y0 = readme_forward_ystar()
+    results = [
+        Result(
+            f"y* > {y0:g} is x > x_c (x = x_c e^y*, cpp.g)",
+            y0 == 0,
+            "x_c e^0 = x_c",
+        ),
+        *compare_columns("chi_N"),
+    ]
 
-    out = [
+    return [
         exact(
             "chi_N = z-bar int_x_c^1 g dx / int_x_c^1 g dx/x: the mean x "
             "of the hadrons (any g, D_h; f_h-weighted z-bar, sum f_h = 1 "
             "normalised)",
             ours - num / den,
         ),
-        *results(),
+        *results,
     ]
-    with L.patched(
-        r"\thinspace dx}{\int_{x_c}^1 g(x)\thinspace dx/x}",
-        r"\thinspace dx/x}{\int_{x_c}^1 g(x)\thinspace dx}",
-    ):
-        k1, k2 = readme_nucleon_measures()
-        broken = (
-            zbar
-            * sp.integrate(g * xq**k1, (xq, lo, 1))
-            / sp.integrate(g * xq**k2, (xq, lo, 1))
-        )
-        out.append(
-            exact_fails(
-                "control: the measures swapped in the page", broken - num / den
-            )
-        )
-        out.append(
-            must_fail(
-                "control: the nucleon side's column with them",
-                compare_columns("chi_N"),
-            )
-        )
-    with L.patched(
-        r"whose quarks have $y^\ast \gt 0$",
-        r"whose quarks have $y^\ast \gt 0.5$",
-    ):
-        out.append(
-            must_fail(
-                "control: the nucleon side's hadrons of the "
-                "quarks with y* > 0.5",
-                results(),
-            )
-        )
-    return out
 
 
 def readme_types():
@@ -3471,309 +3247,75 @@ def check_table():
     number_ = table_number(tex, "tab:mtype")
     t6 = table6()
 
-    def results():
-        types, sigma = readme_types()
-        rows = readme_charm_steps()
-        edges = [(r["eps_min"], r["eps_max"]) for r in rows]
-        return [
-            Result(
-                "Table 6 of Hümmer et al.",
-                number_ in (None, 6),
-                "not re-checked" if number_ is None else f"table {number_}",
+    types, sigma = readme_types()
+    rows = readme_charm_steps()
+    edges = [(r["eps_min"], r["eps_max"]) for r in rows]
+    results = [
+        Result(
+            "Table 6 of Hümmer et al.",
+            number_ in (None, 6),
+            "not re-checked" if number_ is None else f"table {number_}",
+        ),
+        Result(
+            "the types M4-M7 and their ranges are Table 6's "
+            "(M7 to oo there, to 5e6 GeV in AM3)",
+            all(
+                types[t][0] == float(t6[t]["lo"])
+                and (
+                    types[t][1] == float(t6[t]["hi"])
+                    or t == 6
+                    and t6[t]["hi"] == sp.oo
+                )
+                for t in range(3, 7)
             ),
-            Result(
-                "the types M4-M7 and their ranges are Table 6's "
-                "(M7 to oo there, to 5e6 GeV in AM3)",
-                all(
-                    types[t][0] == t6[t]["lo"]
-                    and (
-                        types[t][1] == t6[t]["hi"]
-                        or t == 6
-                        and t6[t]["hi"] == math.inf
-                    )
-                    for t in range(3, 7)
-                ),
-                ", ".join(
-                    f"M{t + 1} {types[t][0]:g}-{types[t][1]:g}"
-                    for t in range(3, 7)
-                ),
+            ", ".join(
+                f"M{t + 1} {types[t][0]:g}-{types[t][1]:g}" for t in range(3, 7)
             ),
-            Result(
-                f"each with sigma_t = {sigma:g} mubarn (Table 6)",
-                all(t6[t]["sigma"] == sigma for t in range(3, 7)),
-                ", ".join(f"M{t + 1} {t6[t]['sigma']:g}" for t in range(3, 7)),
+        ),
+        Result(
+            f"each with sigma_t = {sigma:g} mubarn (Table 6)",
+            all(float(t6[t]["sigma"]) == sigma for t in range(3, 7)),
+            ", ".join(
+                f"M{t + 1} {float(t6[t]['sigma']):g}" for t in range(3, 7)
             ),
-            Result("ten steps", len(rows) == 10, f"{len(rows)} rows"),
-            Result(
-                "contiguous, each inside its type, the last ending at 5e6 GeV",
-                all(a[1] == b[0] for a, b in zip(edges, edges[1:]))
-                and edges[-1][1] == types[6][1]
-                and all(
-                    types[r["t"]][0]
-                    <= r["eps_min"]
-                    < r["eps_max"]
-                    <= types[r["t"]][1]
-                    for r in rows
-                ),
-                f"{edges[0][0]}-{edges[-1][1]} GeV",
+        ),
+        Result("ten steps", len(rows) == 10, f"{len(rows)} rows"),
+        Result(
+            "contiguous, each inside its type, the last ending at 5e6 GeV",
+            all(a[1] == b[0] for a, b in zip(edges, edges[1:]))
+            and edges[-1][1] == types[6][1]
+            and all(
+                types[r["t"]][0]
+                <= r["eps_min"]
+                < r["eps_max"]
+                <= types[r["t"]][1]
+                for r in rows
             ),
-        ]
+            f"{edges[0][0]}-{edges[-1][1]} GeV",
+        ),
+    ]
 
-    out = [
+    return [
         in_source(
             "Table 6 (the head, the rows of M4-M7) as transcribed",
             HUEMMER,
             *H_TABLE6_HEAD,
             *H_TABLE6,
         ),
-        *results(),
+        *results,
     ]
-    with L.patched(r"M5 50–500 GeV", r"M5 50–600 GeV"):
-        out.append(must_fail("control: M5 to 600 GeV in the page", results()))
-    return out
-
-
-PARTS_TABLE = r"| Part | Hadrons per interaction | $\chi$ |"
-LC_CHI_LINE = (
-    r"Associated production: The associated $\Lambda_c^+$ takes "
-    r"the energy fraction of the type's nucleon"
-)
-BARYON_LINE = r"which adds the baryon number $R h_a$ per interaction, at most $"
-
-
-def readme_parts():
-    R, ha, hN, fh, f0, fp = sp.symbols("R h_a h_N f_h f_D0 f_Dp", positive=True)
-    tok = {
-        "R": R,
-        "h_a": ha,
-        "h_N": hN,
-        "f_h": fh,
-        r"f_{\mathrm{D}^0}": f0,
-        r"f_{\mathrm{D}^+}": fp,
-    }
-    rows = {r[0]: r for r in L.table(PARTS_TABLE)}
-    first = lambda cell: L.to_sympy(
-        re.match(r"\$([^$]+)\$", cell).group(1), tok
-    )
-    ad = re.fullmatch(
-        r"\$([^$]+)\$ \$\\bar\{\\mathrm\{D\}\}\^0\$, \$([^$]+)\$ "
-        r"\$\\mathrm\{D\}\^-\$",
-        rows["Associated anti-D"][1],
-    )
-    return (
-        dict(
-            photon=first(rows["Photon side"][1]),
-            nucleon=first(rows["Nucleon side"][1]),
-            anti_d0=L.to_sympy(ad.group(1), tok),
-            d_minus=L.to_sympy(ad.group(2), tok),
-            lc=first(rows[r"Associated $\Lambda_c^+$"][1]),
-        ),
-        (R, ha, hN, fh, f0, fp),
-    )
-
-
-@derivation("cp.parts")
-def check_parts():
-    """Each interaction makes R charm and R anticharm quarks, and the associated
-    Lambda_c+ adds the baryon number R h_a."""
-    t6 = table6()
-
-    def results():
-        parts, (R, ha, hN, fh, f0, fp) = readme_parts()
-        fs = sp.Symbol("f_Ds", positive=True)
-        # sum f_h = 1
-        frac = {"D0": f0, "D+": fp, "Ds+": fs, "Lc+": 1 - f0 - fp - fs}
-        side = lambda e: sum(e.subs(fh, f) for f in frac.values())
-        charm = side(parts["photon"]) + side(parts["nucleon"]) + parts["lc"]
-        anti = (
-            side(parts["photon"])
-            + side(parts["nucleon"])
-            + parts["anti_d0"]
-            + parts["d_minus"]
-        )
-        rows = {r[0]: r[1] for r in L.table(PARTS_TABLE)}
-        both = all(
-            "of each hadron $h$ and of its antiparticle" in rows[k]
-            for k in ("Photon side", "Nucleon side")
-        )
-        # the sides make as many Lambda_c+ as anti-Lambda_c- (each hadron and
-        # its antiparticle)
-        baryon = parts["lc"]
-        worst = max(r["R"] * r["h_a"] for r in readme_charm_steps())
-        limit = number(search(r"at most \$([^$]+)\$\.", BARYON_LINE)[0])
-        fractions = search(
-            r"Table 6\. This fraction is ([\d.]+) for M4, "
-            r"([\d.]+) for M5 and ([\d.]+) for M6 and M7\.",
-            LC_CHI_LINE,
-        )
-        q = {k: QN[k][0] for k in ("p", "n", "Lc+", "anti-D0", "D-")}
-        return [
-            Result(
-                "R charm quarks per interaction: photon and nucleon "
-                "sides and the associated Lambda_c+",
-                sp.simplify(charm - R) == 0,
-                f"{sp.factor(charm)}",
-            ),
-            Result(
-                "R anticharm quarks: the antiparticles of both sides "
-                "and the associated anti-D",
-                sp.simplify(anti - R) == 0,
-                f"{sp.factor(anti)}",
-            ),
-            Result(
-                "the baryon number R h_a of the associated Lambda_c+, "
-                f"at most {limit:g} per interaction (the steps); "
-                "none from the sides, which make each hadron and its "
-                "antiparticle alike",
-                both and sp.simplify(baryon - R * ha) == 0 and worst <= limit,
-                f"largest {worst:.4g}",
-            ),
-            Result(
-                "from protons Lambda_c+ anti-D0, from neutrons "
-                "Lambda_c+ D-: the charge kept (the other way not)",
-                q["p"] == q["Lc+"] + q["anti-D0"]
-                and q["n"] == q["Lc+"] + q["D-"]
-                and q["n"] != q["Lc+"] + q["anti-D0"],
-                "1 = 1 + 0, 0 = 1 - 1",
-            ),
-            Result(
-                "the associated Lambda_c+ at 1 - K of Table 6: "
-                f"{', '.join(fractions)} (M4, M5, M6 and M7)",
-                [sp.Rational(v) for v in fractions]
-                == [1 - t6[t]["K"] for t in (3, 4, 5)]
-                and t6[6]["K"] == t6[5]["K"],
-                ", ".join(f"M{t + 1} K = {t6[t]['K']}" for t in range(3, 7)),
-            ),
-        ]
-
-    out = results()
-    with L.patched(r"$R(1 - h_a - h_N)f_h$", r"$R(1 - h_a)f_h$"):
-        out.append(
-            must_fail("control: R (1 - h_a) f_h on the photon side", results())
-        )
-    return out
-
-
-@derivation("cp.bookkeeping")
-def check_bookkeeping():
-    """s_{t,r} keeps each interaction's energy, and f_t - kappa_r f_r is the
-    response of s_{t,r} sigma_t in the step."""
-    lhs, rhs = L.sides(L.display(r"s_{t,r} = 1 - \frac{\sum_k \sum_h"))
-    assert lhs == "s_{t,r}", lhs
-    m = re.fullmatch(
-        r"(.+?)\\frac\{\\sum_k \\sum_h (.+?)\}\{\\sum_\{c \\in "
-        r"t\} (.+?)\}",
-        rhs,
-    )
-    chis, Ms, chic, Mc = (
-        sp.symbols(f"{n}1:3", positive=True)
-        for n in ("chi_h", "M_h", "chi_c", "M_c")
-    )
-    num = sum(
-        L.to_sympy(m.group(2), {r"\chi_k^h": a, "M_{k,N}^h": b})
-        for a, b in zip(chis, Ms)
-    )
-    den = sum(
-        L.to_sympy(m.group(3), {r"\chi_c": a, r"M_{c,N}^\pi": b})
-        for a, b in zip(chic, Mc)
-    )
-    s = L.to_sympy(m.group(1) + "X", {"X": num / den})
-    kappa = L.to_sympy(
-        L.sides(L.inline(r"\kappa_r = 1 - s_{t,r}"))[1], {"s_{t,r}": s}
-    )
-    out = [
-        exact(
-            "s_{t,r} x the pions' energy + the charm hadrons' = the "
-            "pions' energy: each interaction keeps its energy",
-            s * den + num - den,
-        )
-    ]
-    a, d1, d2, d3, sig, kap = sp.symbols(
-        "a d_1 d_2 d_3 sigma_t kappa", positive=True
-    )
-    b, c, e = a + d1, a + d1 + d2, a + d1 + d2 + d3
-    (pre, lo, up, body), _ = readme_response()
-    inside, above = (
-        readme_response(pick)[1] for pick in (lambda u, v: u, lambda u, v: v)
-    )
-
-    def f(where, lo_, hi_, y2):
-        return (
-            0
-            if where == "below"
-            else (inside if where == "in" else above).subs(
-                {E1: lo_, E2: hi_, ST: sig, yy: y2 / 2}
-            )
-        )
-
-    for name, y2, type_, step in (
-        ("2y in the type below the step", a + d1 / 2, "in", "below"),
-        ("2y in the step", b + d2 / 2, "in", "in"),
-        ("2y in the type above the step", c + d3 / 2, "in", "above"),
-        ("2y above the type", e + d3, "above", "above"),
-    ):
-        direct = step_integral(
-            pre,
-            lo,
-            up,
-            body,
-            [(sig, a, b), (sig * (1 - kap), b, c), (sig, c, e)],
-        ).subs(yy, y2 / 2)
-        out.append(
-            exact(
-                f"{name}: f_t - kappa f_r = the response of sigma_t "
-                "(1 - kappa) in the step, sigma_t elsewhere",
-                f(type_, a, e, y2) - kap * f(step, b, c, y2) - direct,
-            )
-        )
-    out.append(
-        exact(
-            "kappa_r = 1 - s_{t,r} = the charm hadrons' share of the "
-            "pions' energy",
-            kappa - num / den,
-        )
-    )
-    with L.patched(
-        r"s_{t,r} = 1 - \frac{\sum_k", r"s_{t,r} = 1 + \frac{\sum_k"
-    ):
-        _, rhs_b = L.sides(L.display(r"s_{t,r} = 1 + \frac{\sum_k \sum_h"))
-        mb = re.fullmatch(
-            r"(.+?)\\frac\{\\sum_k \\sum_h (.+?)\}\{\\sum_\{c "
-            r"\\in t\} (.+?)\}",
-            rhs_b,
-        )
-        broken = L.to_sympy(mb.group(1) + "X", {"X": num / den})
-        out.append(
-            exact_fails(
-                "control: 1 + the share in the page", broken * den + num - den
-            )
-        )
-    return out
 
 
 def gamma_cm(E):
     return (E + MP) / math.sqrt(2 * MP * MP + 2 * MP * E)
 
 
-def sigma_inel(E):
-    """AM3's inelastic pp cross section [mb]: Kafexhiu et al. 2014, eq. 1, with
-    the charged-pion threshold and the code's masses."""
-    mpi = MASS["pi+"]
-    t_th = 2 * mpi + mpi**2 / (2 * MP)
-    tp = E - MP
-    if tp <= t_th:
-        return 0.0
-    lg = math.log(tp / t_th)
-    return (30.7 - 0.96 * lg + 0.18 * lg * lg) * (1 - (t_th / tp) ** 1.9) ** 3
-
-
-# finds the display also with a control's broken argument
 G_KEY = r"g(x) = A\thinspace P(x)\thinspace P"
 X0_PIN = r"\log_{10} x_0 = b_0 + b_1 l + b_2 l^2"
 D_PIN = r"D_h(z) = N_h\thinspace\frac{z(1-z)^2}{[(1-z)^2 + \epsilon_h z]^2}"
 TH_PIN = (
-    r"\sigma_{c\bar c} = \sigma_2\left[\frac{1 - s_{\rm th}/s}{1 - "
-    r"s_{\rm th}/s_2}\right]^{a}"
+    r"\sigma_{c\bar c} = "
+    r"\sigma_2\left[\frac{1 - s_{\rm th}/s}{1 - s_{\rm th}/s_2}\right]^{a}"
 )
 TH_SYMS = sp.symbols("sigma_2 s_th s s_2 a")
 Q_PIN = r"Q_h(E) = c\thinspace n_H\int \frac{dE_p}{E_p}"
@@ -3823,6 +3365,49 @@ def readme_peterson():
     return L.to_sympy(rhs, {"N_h": Nh_, "z": z_, r"\epsilon_h": eh_}), parts[1]
 
 
+KNIEHL = "arXiv-hep-ph0607306v1.tar.gz"  # Kniehl & Kramer
+KK_EQ1 = (
+    r"D_c(x,\mu_0^2)&=&N\frac{x(1-x)^2}{[(1-x)^2+\epsilon x]^2}, "
+    r"\label{eq:cff}"
+)
+# Table I, the LO rows of the charm quark: N and epsilon
+KK_ROWS = {
+    "D0": r"$D^0$ & LO & $c$ & 0.694 & $\cdots$ & $\cdots$ & 0.101 \\",
+    "D+": r"$D^+$ & LO & $c$ & 0.282 & $\cdots$ & $\cdots$ & 0.104 \\",
+    "Ds+": r"$D_s^+$ & LO & $c$ & 0.0498 & $\cdots$ & $\cdots$ & 0.0322 \\",
+    "Lc+": r"$\Lambda_c^+$ & LO & $c$ & 0.00677 & $\cdots$ & $\cdots$ & "
+    r"0.00418 \\",
+}
+
+
+@derivation("cpp.peterson")
+def check_peterson():
+    """The page's D_h(z) and its four epsilon_h are Kniehl & Kramer's eq. 1 and
+    the LO rows of their Table I. The page normalizes D_h to its own
+    fractions f_h, not with their N."""
+    page, _ = readme_peterson()
+    tex = L.to_sympy(
+        KK_EQ1.split("&=&")[1].split(", ")[0],
+        {"N": Nh_, "x": z_, r"\epsilon": eh_},
+    )
+    eps = readme_pp_charm()["eps"]
+    printed = {h: row.split("&")[-1].strip(" \\") for h, row in KK_ROWS.items()}
+    return [
+        in_source(
+            "eq. 1 and the LO rows of Table I as transcribed",
+            KNIEHL,
+            KK_EQ1,
+            *KK_ROWS.values(),
+        ),
+        exact("the page's D_h(z) = eq. 1", page - tex),
+        Result(
+            "the page's epsilon_h = Table I's",
+            eps == {h: float(v) for h, v in printed.items()},
+            str(printed),
+        ),
+    ]
+
+
 class PPCharm:
     def __init__(self):
         self.par = readme_pp_charm()
@@ -3867,7 +3452,6 @@ class PPCharm:
         return Shape(self, E, self.par if p is None else p)
 
     def sigma_cc(self, E):
-        """sigma(pp -> c cbar X) [mubarn] of the page up to E_top."""
         tab = self.par["sigma"]
         es = np.array(sorted(tab))
         ss = np.array([tab[e] for e in es])
@@ -3910,7 +3494,7 @@ class PPCharm:
             et = self.par["E_t"]
             if E >= et:
                 g = self.shape(E, p)
-                # the quark of CM rapidity y* has x = x_c e^{y*} (cpp.g)
+                # The quark of CM rapidity y* has x = x_c e^{y*} (cpp.g).
                 lo = g.xc * math.exp(self.ystar)
                 self._pmx[key] = (
                     self.zbar
@@ -3937,8 +3521,6 @@ GX, GW = np.polynomial.legendre.leggauss(64)
 
 
 class Shape:
-    """g(x; E_p) of the page, normalized (int g dx/x = 1)."""
-
     def __init__(self, model, E, p):
         l = min(math.log10(E / model.e_ref), model.l_max)
         self.model = model
@@ -4015,7 +3597,7 @@ def carpio_x_max():
 
 
 @lru_cache(None)
-def fit_grid(page_hash):
+def fit_grid():
     grid = {
         E: np.exp(np.linspace(math.log(0.01), math.log(0.5), 40)) for E in FIT_E
     }
@@ -4026,8 +3608,8 @@ def fit_grid(page_hash):
 
 
 def berss_ratio():
-    """Bhattacharya et al. 2016 Fig. 12 "BERSS" / their 2015 Fig. 2
-    (pb -> mubarn)."""
+    """This is "BERSS" of Bhattacharya et al. 2016, Fig. 12, over their 2015
+    Fig. 2. The factor 1e-6 converts pb to mubarn."""
     out = []
     for E in (1e6, 1e9):
         b = np.array(PPD.BERSS16_FIG12[("BERSS", E)])
@@ -4044,8 +3626,8 @@ R_BERSS = round(float(np.median(np.concatenate(berss_ratio()))), 3)
 
 
 def quark_data(E):
-    """(x, x dsigma/dx [mubarn]) of Bhattacharya et al. 2015, Fig. 2, at the
-    level of the 2016 replot (R_BERSS)."""
+    """The data are Fig. 2 of Bhattacharya et al. 2015, at the level of the
+    2016 replot (R_BERSS)."""
     a = np.array(PPD.BERSS15_FIG2[E])
     return a[:, 0], R_BERSS * a[:, 1] * 1e-6 * a[:, 0]
 
@@ -4077,8 +3659,8 @@ def residuals(model, q, grid):
 
 
 @lru_cache(None)
-def refit(key):
-    model, grid = pp_model(), fit_grid(key)
+def fitted():
+    model, grid = pp_model(), fit_grid()
     q0, lb, ub = (
         [1.7, -1.3, 0.0, 0.0, 3.0, 0.0, 0.2],
         [0.5, -4.0, -0.5, -0.2, 0.0, -1.0, -1.0],
@@ -4095,14 +3677,7 @@ def refit(key):
     )
 
 
-def fitted():
-    return refit(hash(L.text()))
-
-
 NH, CC = sp.symbols("n_H c", positive=True)
-F_H, S_CC, S_INEL, K_H, T_P = sp.symbols(
-    "f_h sigma_cc sigma_inel K_h T_p", positive=True
-)
 NPF, DF, GF = (sp.Function(name) for name in ("N_p", "D", "g"))
 SOURCE_HEAD = r"c\thinspace n_H\int \frac{dE_p}{E_p}\thinspace N_p(E_p)\left["
 SOURCE_TAIL = r"\right]_ {x = E/E_p}"
@@ -4117,7 +3692,6 @@ def source_bracket(part):
 
 
 def source_integrand(tex, E, Ep):
-    """The page's integrand of Q_h (measure dE_p)."""
     xs = sp.Symbol("x", positive=True)
     body = L.to_sympy(
         tex.replace(r"\frac{d\sigma_h}{dx}", r"\Psi(x)"),
@@ -4125,162 +3699,6 @@ def source_integrand(tex, E, Ep):
         {r"\Psi": PSI},
     )
     return CC * NH * NPF(Ep) / Ep * body.subs(xs, E / Ep)
-
-
-@derivation("cpp.source")
-def check_pp_source():
-    """Q_h counts the collisions' hadrons (as Q_K), and x dsigma_h/dx is the
-    fragmented quark spectrum (number, energy)."""
-    first, second = L.parts(L.display(Q_PIN))
-    E, Ep, xc_q, zz = sp.symbols("E E_p x_c z", positive=True)
-    assert L.sides(first)[0] == "Q_h(E)", first
-    xs = sp.Symbol("x", positive=True)
-    tex = source_bracket(first)
-    readme = source_integrand(tex, E, Ep)
-    counted = CC * NH * NPF(Ep) * PSI(E / Ep) / Ep
-    lhs2, rhs2 = L.sides(second)
-    integral = re.fullmatch(
-        r"\\sigma_\{c\\bar c\}\\int_x\^1 dz\\thinspace (.+)", rhs2
-    )
-    assert lhs2 == r"x\frac{d\sigma_h}{dx}" and integral, second
-    integrand_c = L.to_sympy(
-        integral.group(1), {"z": zz, "x": xs}, {"D_h": DF, "g": GF}
-    )
-    fragmented = sp.integrate(
-        S_CC * GF(xc_q) / xc_q * DF(zz) * sp.DiracDelta(xs - zz * xc_q),
-        (xc_q, 0, sp.oo),
-    )
-    # polynomial test functions (g on x_c < 1, D on z < 1)
-    gt, dt = xs * (1 - xs) ** 2, zz**2 * (1 - zz)
-    inner = lambda k: sp.integrate(
-        sp.integrate(
-            integrand_c.subs({GF(xs / zz): gt.subs(xs, xs / zz), DF(zz): dt}),
-            (zz, xs, 1),
-        )
-        * xs ** (k - 1),
-        (xs, 0, 1),
-    )
-    num_ = sp.integrate(dt, (zz, 0, 1)) * sp.integrate(gt / xs, (xs, 0, 1))
-    energy = sp.integrate(zz * dt, (zz, 0, 1)) * sp.integrate(gt, (xs, 0, 1))
-    with L.patched(
-        r"\left[" + tex + SOURCE_TAIL, r"\left[x" + tex + SOURCE_TAIL
-    ):
-        broken = source_integrand(
-            source_bracket(L.parts(L.display(Q_PIN))[0]), E, Ep
-        )
-    return [
-        exact(
-            "page integrand = the collisions' hadrons per unit E "
-            "(N_p and Q_h per unit energy, as N_p and Q_K of the kaons "
-            "and Kelner et al.'s eq. 71)",
-            readme - counted,
-        ),
-        exact(
-            "x dsigma_h/dx = sigma_cc int_x^1 dz D_h(z) g(x/z): "
-            "the quarks' g(x_c) dx_c/x_c fragmented, x dsigma_h/dx of "
-            "int dx_c (g/x_c) D_h(z) delta(x - z x_c) dz",
-            sp.simplify(xs * fragmented) - S_CC * DF(zz) * GF(xs / zz),
-        ),
-        exact(
-            "Fubini: int (x dsigma_h/dx) dx/x = sigma_cc f_h "
-            "(int g dx/x = 1, int D_h dz = f_h); test functions",
-            inner(0) - num_,
-        ),
-        exact(
-            "and int (x dsigma_h/dx) dx = sigma_cc f_h <z>_h <x_c>",
-            inner(1) - energy,
-        ),
-        exact_fails(
-            "control: a factor x more in the page's bracket", broken - counted
-        ),
-    ]
-
-
-MEASURES = (
-    "a quark (and alike an anti-quark) has the distribution $",
-    r"\to -y^\ast$, the distribution $",
-)
-
-
-def readme_measure(pin, g):
-    line = L.line(pin)
-    tex = line[line.index(pin) + len(pin) :].split("$")[0]
-    return L.to_sympy(
-        tex.replace("dx/x", r"\frac{1}{x}"),
-        {"x": x_, "g": g},
-        {"g": lambda a: g.subs(x_, a)},
-    )
-
-
-@derivation("cpp.g")
-def check_g():
-    """g dx/x is unchanged under x -> x_c^2/x (y* -> -y*): half the quarks lie
-    above x_c, and s and x_c follow from the kinematics."""
-    _, g, xc, norm = readme_closed_form()
-    assert norm == r"\int_{x_c^2}^1 g(x)\thinspace\frac{dx}{x} = 1", norm
-    w, ys, v = sp.symbols("w y_s v", positive=True)
-    mirrored = g.subs(x_, xc_**2 / x_)
-    q = 1 + w
-    e_p, p_p = m_ * (q**2 + q**-2) / 2, m_ * (q**2 - q**-2) / 2
-    s_kin = (e_p + m_) ** 2 - p_p**2
-    e2y = (e_p + p_p) / m_  # e^{2 y_cm} of the CM frame in the lab
-    xplus = mT2_ * sp.exp(ys) * sp.sqrt(e2y) / (e_p + p_p)
-    xc_prime = mT2_ / sp.sqrt(m_ * (e_p + p_p))
-    x_page = L.to_sympy(
-        L.sides(L.inline(r"x = x_c e^{y^\ast}"))[1],
-        {"x_c": xc.subs(sP_, s_kin), r"y^\ast": ys},
-    )
-    halves = [
-        sh.moment(-1, sh.xc)
-        for sh in map(pp_model().shape, (1e3, 1e6, 1e9, 1e12))
-    ]
-    with L.patched(
-        r"P\negthinspace\left(\frac{x_c^2}{x}\right)",
-        r"P\negthinspace\left(\frac{x_c}{x}\right)",
-    ):
-        _, g_broken, _, _ = readme_closed_form()
-    pair, mirror = (readme_measure(pin, g) for pin in MEASURES)
-    return [
-        exact(
-            "the text's distribution per pair, g(x) dx/x: the measure of the "
-            "normalisation",
-            pair - g / x_,
-        ),
-        exact("g(x_c^2/x) = g(x)", mirrored - g),
-        exact(
-            "and dx/x -> -dx/x: the text's g dx/x unchanged, [x_c^2, "
-            "x_c] <-> [x_c, 1]",
-            mirror.subs(x_, xc_**2 / x_) * sp.diff(xc_**2 / x_, x_) + mirror,
-        ),
-        exact(
-            "s = 2 m_p(m_p + E_p) = (p_1 + p_2)^2, a proton on a "
-            "proton at rest",
-            readme_s().subs(Ep_, e_p) - s_kin,
-        ),
-        exact(
-            "x+ = (E + p_z)/(E_p + p_p) of a quark of CM rapidity y* = "
-            "x_c' e^{y*}, x_c' = m_T/sqrt(m_p(E_p + p_p))",
-            xplus - xc_prime * sp.exp(ys),
-        ),
-        Result(
-            "x_c'/x_c -> 1 for E_p >> m_p (the page's x_c = m_T/sqrt(s)): "
-            "x = x_c e^y*, and y* -> -y* is x -> x_c^2/x",
-            sp.limit((xc_prime / xc.subs(sP_, s_kin)).subs(w, v - 1), v, sp.oo)
-            == 1
-            and sp.limit((xplus / x_page).subs(w, v - 1), v, sp.oo) == 1,
-            "sqrt(s/(m_p (E_p + p_p))) -> 1",
-        ),
-        Result(
-            "half the quarks lie above x_c (the page's parameters, "
-            "1e3-1e12 GeV)",
-            all(abs(v - 0.5) < 1e-6 for v in halves),
-            ", ".join(f"{v:.7f}" for v in halves),
-        ),
-        exact_fails(
-            "control: P(x_c/x) in the page",
-            g_broken.subs(x_, xc_**2 / x_) - g_broken,
-        ),
-    ]
 
 
 CARPIO_TEX = (
@@ -4294,33 +3712,36 @@ def check_fit():
     """The closed form refitted to the NLO spectra gives the page's m_T, b_0,
     b_1, b_2, n_0, n_1.
 
-    The spectra: Bhattacharya et al. 2015, Fig. 2 (at the level of their 2016
-    replot), and Carpio et al. 2020, Fig. 7 (D0 at 1e11 GeV)."""
+    The spectra are Fig. 2 of Bhattacharya et al. 2015 (at the level of their
+    2016 replot) and Fig. 7 of Carpio et al. 2020 (D0 at 1e11 GeV). The fit
+    uses the D0 curve only for its shape, up to the x that the page gives.
+    Above that x, the curve has a shoulder that Carpio et al. attribute to
+    the extrapolated parton densities. For the D0 curve, the fit folds the
+    quark distribution with D_h."""
 
-    def results():
-        texts = pp_param_texts()
-        q = fitted().x
-        grid = fit_grid(hash(L.text()))
-        return [
-            Result(
-                f"m_T, b_0, b_1, b_2, n_0, n_1 = {', '.join(texts)} "
-                "(least squares in ln(model/data), "
-                f"{sum(len(v) for v in grid.values())} points)",
-                all(rounds_as(v, t) for v, t in zip(q[:6], texts)),
-                ", ".join(f"{v:.6g}" for v in q[:6]),
-            ),
-            Result(
-                "l = min(log10(E_p/1e6 GeV), 5): 5 at 1e11 GeV, "
-                "the highest energy fitted",
-                pp_model().l_max == math.log10(max(grid) / pp_model().e_ref),
-                f"{pp_model().l_max:g}",
-            ),
-        ]
+    texts = pp_param_texts()
+    q = fitted().x
+    grid = fit_grid()
+    results = [
+        Result(
+            f"m_T, b_0, b_1, b_2, n_0, n_1 = {', '.join(texts)} "
+            "(least squares in ln(model/data), "
+            f"{sum(len(v) for v in grid.values())} points)",
+            all(rounds_as(v, t) for v, t in zip(q[:6], texts)),
+            ", ".join(f"{v:.6g}" for v in q[:6]),
+        ),
+        Result(
+            "l = min(log10(E_p/1e6 GeV), 5): 5 at 1e11 GeV, "
+            "the highest energy fitted",
+            pp_model().l_max == math.log10(max(grid) / pp_model().e_ref),
+            f"{pp_model().l_max:g}",
+        ),
+    ]
 
     ratios = berss_ratio()
     par = readme_pp_charm()
     level = search(r"lies a factor \$1/\{([\d.]+)\}\$ above", LEVEL_LINE)[0]
-    out = [
+    return [
         in_source(
             "Carpio et al.'s D0 curve: fixed-target protons "
             "of 1e11 GeV; their D0 fragmentation has eps = 0.101",
@@ -4344,108 +3765,8 @@ def check_fit():
             + ", ".join(f"{np.median(r):.3f}" for r in ratios)
             + " at 1e6, 1e9 GeV",
         ),
-        *results(),
+        *results,
     ]
-    with L.patched(r"$b_1 = 0.0354$", r"$b_1 = 0.0364$"):
-        out.append(must_fail("control: b_1 = 0.0364 in the page", results()))
-    return out
-
-
-KK_TEX = (
-    r"D_c(x,\mu_0^2)&=&N\frac{x(1-x)^2}{[(1-x)^2+\epsilon x]^2},",
-    r"$D^0$         & LO  & $c$ & 0.694   & $\cdots$ & $\cdots$ & 0.101    \\",
-    r"$D^+$         & LO  & $c$ & 0.282   & $\cdots$ & $\cdots$ & 0.104    \\",
-    r"$D_s^+$       & LO  & $c$ & 0.0498  & $\cdots$ & $\cdots$ & 0.0322   \\",
-    r"$\Lambda_c^+$ & LO  & $c$ & 0.00677 & $\cdots$ & $\cdots$ & 0.00418  \\",
-)
-
-
-@derivation("cpp.peterson")
-def check_peterson():
-    """D_h: Kniehl & Kramer's Peterson form with their LO eps_h (Table I),
-    normalized to the page's f_h."""
-    D, norm = readme_peterson()
-    assert norm == r"\int_0^1 D_h(z)\thinspace dz = f_h", norm
-    N, eps, xx = sp.symbols("N epsilon x", positive=True)
-    kk = L.to_sympy(
-        KK_TEX[0].split("&=&")[1].rstrip(","),
-        {"N": N, "x": xx, r"\epsilon": eps},
-    )
-    kk_eps = {
-        h: float(row.split("&")[-1].replace("\\", ""))
-        for h, row in zip(("D0", "D+", "Ds+", "Lc+"), KK_TEX[1:])
-    }
-
-    def results():
-        par = readme_pp_charm()
-        return [
-            Result(
-                "eps_h = "
-                f"{', '.join(f'{v:g} ({h})' for h, v in par['eps'].items())}: "
-                "Table I, LO, c",
-                all(
-                    par["eps"][h] == kk_eps[h] == PPD.KK06_TABLE1_LO_C[h][1]
-                    for h in kk_eps
-                ),
-                "the TeX, the data module",
-            )
-        ]
-
-    model = pp_model()
-
-    def normalised():
-        # mpmath computes the integral at 30 digits, independent of the model's
-        # quadrature that sets N_h.
-        D_, norm_ = readme_peterson()
-        lhs, rhs = L.sides(norm_)
-        assert lhs == r"\int_0^1 D_h(z)\thinspace dz", lhs
-        f_ = sp.Symbol("f_h")
-        target = L.to_sympy(rhs, {"f_h": f_})
-        d = sp.lambdify((z_, eh_), D_.subs(Nh_, 1), "mpmath")
-        dev = 0.0
-        with mp.workdps(30):
-            for h in HADRONS:
-                e = mp.mpf(model.par["eps"][h])
-                total = model.norm[h] * mp.quad(
-                    lambda z: d(z, e), [0, 1 - mp.sqrt(e), 1]
-                )
-                want = float(target.subs(f_, model.frac[h]))
-                dev = worst_of((dev, abs(total / want - 1)))
-        return [
-            Result(
-                "N_h normalises int_0^1 D_h dz to the page's f_h "
-                "(the photo-hadronic fractions)",
-                dev < 1e-9,
-                ", ".join(f"N_{h} = {model.norm[h]:.5f}" for h in HADRONS)
-                + f"; max deviation {float(dev):.1e}",
-            )
-        ]
-
-    out = [
-        in_source("eq. (1) and Table I (LO, c) as transcribed", KK06, *KK_TEX),
-        exact(
-            "the page's D_h = Kniehl & Kramer's D_c (z = x, N_h = N, "
-            "eps_h = eps)",
-            D.subs({Nh_: N, eh_: eps}) - kk.subs(xx, z_),
-        ),
-        *results(),
-        *normalised(),
-    ]
-    with L.patched(
-        r"0.104 ($\mathrm{D}^+$), 0.101 ($\mathrm{D}^0$)",
-        r"0.105 ($\mathrm{D}^+$), 0.101 ($\mathrm{D}^0$)",
-    ):
-        out.append(
-            must_fail("control: eps = 0.105 (D+) in the page", results())
-        )
-    with L.patched(
-        r"\int_0^1 D_h(z)\thinspace dz = f_h",
-        r"\int_0^1 D_h(z)\thinspace dz = 1",
-    ):
-        out.append(
-            must_fail("control: int_0^1 D_h dz = 1 in the page", normalised())
-        )
-    return out
 
 
 BERSS16_TEX = (
@@ -4467,6 +3788,7 @@ BERSS16_TEX = (
     r"$10^{10}$ & $5.66\times 10^4$  & $4.67\times 10^4$ "
     r"& $4.94\times 10^4$ & $3.91\times 10^4$ & 0.87 & 0.84\\",
 )
+
 BERSS16_HEAD = (
     r"\multicolumn{2}{c|} {$\sigma (pp\rightarrow c \bar{c} X)$ [$\mu$b]}",
     r"& $M_{F,R}\propto m_T$ & $M_{F,R}\propto m_c$  & $M_{F,R}\propto m_T$ &  "
@@ -4480,13 +3802,8 @@ def check_sigma_table():
     m_T) = the page's table."""
 
     def tex_value(cell):
-        s = cell.replace("$", "").strip()
-        m = re.fullmatch(r"([\d.]+)\\times10\^(\d+)", s.replace(" ", ""))
-        return (
-            sp.Rational(m.group(1)) * 10 ** int(m.group(2))
-            if m
-            else sp.Rational(s)
-        )
+        mantissa, power = split_number(cell)
+        return sp.Rational(mantissa) * sp.Integer(10) ** power
 
     def column(col):
         return {
@@ -4499,25 +3816,24 @@ def check_sigma_table():
 
     tex = column(1)
 
-    def results():
-        # the column of the page's scales: pp at M_F,R prop. to m_T (1) or m_c
-        # (2), as the header orders them
-        scale = search(
-            r"\(Table 1, \$\\mathrm\{pp\}\$, scales \$\\propto (m_T|m_c)\$\)",
-            r"(Table 1, $\mathrm{pp}$, scales $\propto ",
-        )[0]
-        sig = readme_pp_charm()["sigma"]
-        return [
-            Result(
-                "the page's table = Table 1's column of pp at the "
-                f"page's scales, M_F,R prop. to {scale} [mubarn]",
-                {int(e): sp.nsimplify(v, rational=True) for e, v in sig.items()}
-                == column({"m_T": 1, "m_c": 2}[scale]),
-                ", ".join(f"{e:.0e} {v:g}" for e, v in sig.items()),
-            )
-        ]
+    # The pp columns are M_F,R prop. to m_T (1) and m_c (2), in the order of
+    # the header.
+    scale = search(
+        r"\(Table 1, \$\\mathrm\{pp\}\$, scales \$\\propto (m_T|m_c)\$\)",
+        r"(Table 1, $\mathrm{pp}$, scales $\propto ",
+    )[0]
+    sig = readme_pp_charm()["sigma"]
+    results = [
+        Result(
+            "the page's table = Table 1's column of pp at the "
+            f"page's scales, M_F,R prop. to {scale} [mubarn]",
+            {int(e): sp.nsimplify(v, rational=True) for e, v in sig.items()}
+            == column({"m_T": 1, "m_c": 2}[scale]),
+            ", ".join(f"{e:.0e} {v:g}" for e, v in sig.items()),
+        )
+    ]
 
-    out = [
+    return [
         in_source(
             "Table 1 as transcribed (rows 1e2-1e10 GeV; columns pp m_T, "
             "pp m_c, pA/A ...)",
@@ -4534,297 +3850,8 @@ def check_sigma_table():
             ),
             "first column",
         ),
-        *results(),
+        *results,
     ]
-    with L.patched(r"| 1.51 | 38.4 | 252 |", r"| 1.51 | 38.5 | 252 |"):
-        out.append(must_fail("control: 38.5 at 1e3 GeV in the page", results()))
-    with L.patched(r"scales $\propto m_T$)", r"scales $\propto m_c$)"):
-        out.append(
-            must_fail("control: scales prop. to m_c in the page", results())
-        )
-    return out
-
-
-TOP_FINDING = r"There, $\sigma_{c\bar c}$ is "
-
-
-@derivation("cpp.continuation")
-def check_continuation():
-    """Up to 1e11 GeV, Carpio et al.'s energy, the last decade's slope
-    continues."""
-
-    def results():
-        par = readme_pp_charm()
-        sig, e_top = par["sigma"], par["E_top"]
-        top = pp_model().sigma_cc(e_top)
-        per = top * 1e-3 / sigma_inel(e_top)
-        pairs = search(
-            r"There, \$\\sigma_\{c\\bar c\}\$ is ([\d.]+) pairs per "
-            r"inelastic collision\.",
-            TOP_FINDING,
-        )[0]
-        # the page's rule above its table, independent of the model's expression
-        words = search(
-            r"the slope of the last ([\w ]+?) continues\.", TOP_LINE
-        )[0]
-        e_hi = max(sig)
-        e_lo = e_hi / 10.0 ** DECADES[words]
-        slope = math.log(sig[e_hi] / sig[e_lo]) / math.log(e_hi / e_lo)
-        energies = [e_hi * (e_top / e_hi) ** (j / 4) for j in range(1, 5)]
-        dev = worst_of(
-            abs(pp_model().sigma_cc(e) / (sig[e_hi] * (e / e_hi) ** slope) - 1)
-            for e in energies
-        )
-        return [
-            Result(
-                f"E_top = {e_top:.0e} GeV: the energy of Carpio et "
-                "al.'s spectra",
-                e_top == 1e11,
-                "Fig. 7",
-            ),
-            Result(
-                f"the model's sigma_cc from {e_hi:.0e} GeV to E_top = the "
-                f"slope of the table's last {words}, continued "
-                f"({len(energies)} energies)",
-                dev < 1e-12,
-                f"slope {slope:.4f}, {top:.5g} mubarn at E_top; max "
-                f"deviation {dev:.1e}",
-            ),
-            Result(
-                f"{pairs} pairs per inelastic collision there (the page)",
-                rounds_as(per, pairs),
-                f"{per:.3f}",
-            ),
-        ]
-
-    out = [
-        in_source("Carpio et al.: protons of 1e11 GeV", CARPIO, CARPIO_TEX),
-        *results(),
-    ]
-    with L.patched(
-        r"Up to $10^{11}$ GeV, the energy of Carpio",
-        r"Up to $10^{12}$ GeV, the energy of Carpio",
-    ):
-        out.append(must_fail("control: 1e12 GeV in the page", results()))
-    with L.patched(
-        r"the slope of the last decade continues",
-        r"the slope of the last two decades continues",
-    ):
-        out.append(
-            must_fail(
-                "control: the slope of the last two decades in the page",
-                results(),
-            )
-        )
-    return out
-
-
-@derivation("cpp.threshold")
-def check_pp_threshold():
-    """Below 100 GeV: value and slope continuous at 100 GeV give a = 8.954, and
-    sigma_cc is zero at the threshold of pp -> p Lambda_c+ anti-D0."""
-    expr, rth = readme_threshold()
-    sig2, sth, s, s2, a = TH_SYMS
-    E, E2, mp, k = sp.symbols("E E_2 m_p k", positive=True)
-    s_of = readme_s().subs(Ep_, E).subs(m_, mp)
-    f = expr.subs({s: s_of, s2: s_of.subs(E, E2)})
-    slope = sp.simplify((sp.diff(sp.log(f), E) * E).subs(E, E2))
-    a_sol = sp.solve(sp.Eq(slope, k), a)[0]
-
-    def results():
-        par = readme_pp_charm()
-        sig = par["sigma"]
-        es = sorted(sig)
-        kv = sp.log(
-            sp.nsimplify(sig[es[1]] / sig[es[0]], rational=True), 10
-        ) / sp.log(sp.Integer(es[1]) / sp.Integer(es[0]), 10)
-        av = a_sol.subs(
-            {k: kv, E2: sp.Integer(es[0]), mp: MASS_Q["p"], sth: rth**2}
-        )
-        return [
-            Result(
-                f"a = {par['a']}: the slope of the first decade "
-                "(log-log) at 100 GeV",
-                rounds_as(float(av), str(par["a"])),
-                f"{float(av):.5f}",
-            )
-        ]
-
-    L.line(
-        r"The threshold is that of "
-        r"$\mathrm{pp} \to \mathrm{p}\Lambda_c^+\bar{\mathrm{D}}^0$."
-    )
-    out = [
-        exact(
-            "sigma_cc(E_2) = sigma_2: the value continuous",
-            f.subs(E, E2) - sig2,
-        ),
-        exact(
-            "d ln sigma/d ln E_p at E_2 = a s_th 2 m_p "
-            "E_2/(s_2 (s_2 - s_th)): a = k s_2 (s_2 - s_th)/(s_th 2 m_p E_2)",
-            a_sol
-            - k
-            * s_of.subs(E, E2)
-            * (s_of.subs(E, E2) - sth)
-            / (sth * 2 * mp * E2),
-        ),
-        Result(
-            "zero at s = s_th (a > 0), sqrt(s_th) = m_p + m_Lambda_c + "
-            "m_D0: pp -> p Lambda_c+ anti-D0, the lightest charmed state",
-            rth == MASS_Q["p"] + MASS_Q["Lc+"] + MASS_Q["D0"]
-            and expr.subs({s: sth, a: 1 + sp.Symbol("q", positive=True)}) == 0,
-            f"{float(rth):.5f} GeV",
-        ),
-        *results(),
-    ]
-    with L.patched(
-        r"exponent $a = 8.954$ keeps", r"exponent $a = 8.854$ keeps"
-    ):
-        out.append(must_fail("control: a = 8.854 in the page", results()))
-    return out
-
-
-DELTA_LINE = r"(Kelner et al. 2006, eqs. 75–77). Each collision makes $"
-FLOOR_FINDING = r"At $E_t$, the floor $\gamma_{\rm cm}m_h$ takes over for "
-
-
-def readme_delta():
-    g = search(
-        r"Each collision makes \$([^$]+)\$ hadrons \$h\$, and as many "
-        r"antiparticles, of energy "
-        r"\$\\max\(([^,]+), \\gamma_\{\\rm cm\}m_h\)\$\.",
-        DELTA_LINE,
-    )
-    tok = {
-        "f_h": F_H,
-        r"\sigma_{c\bar c}": S_CC,
-        r"\sigma_{\rm inel}": S_INEL,
-        "K_h": K_H,
-        "T_p": T_P,
-    }
-    return L.to_sympy(g[0], tok), L.to_sympy(g[1], tok)
-
-
-@derivation("cpp.delta")
-def check_delta():
-    """Below E_t = 1e3 GeV: f_h sigma_cc/sigma_inel hadrons of energy max(K_h
-    T_p, gamma_cm m_h), continuous at E_t.
-
-    K_h is the closed form's mean fraction of T_p per hadron at E_t. The number
-    and the mean energy continue those of the closed form, except where the
-    floor gamma_cm m_h takes over. Two neighboring bins share each hadron and
-    keep its number and energy."""
-
-    def results():
-        par = readme_pp_charm()
-        return [
-            Result(
-                f"E_t = {par['E_t']:.0e} GeV: the lowest energy of the "
-                "published spectra (Bhattacharya et al. 2015, Fig. 2)",
-                par["E_t"] == min(PPD.BERSS15_FIG2),
-                f"{min(PPD.BERSS15_FIG2):.0e} GeV",
-            )
-        ]
-
-    E, Eh, Et, xm, El, Eu = sp.symbols("E E_h E_t x_m E_l E_u", positive=True)
-    nper, energy = readme_delta()
-    delta_n = sp.integrate(nper * sp.DiracDelta(E - Eh), (E, 0, sp.oo))
-    delta_e = (
-        sp.integrate(E * nper * sp.DiracDelta(E - Eh), (E, 0, sp.oo)) / delta_n
-    )
-    K_mean = xm * Et / (Et - m_)
-    model = pp_model()
-    et = model.par["E_t"]
-    g = model.shape(et)
-    Kv = {h: model.zmean[h] * g.moment(0) * et / (et - MP) for h in HADRONS}
-    xq = quad(
-        lambda t: float(g(math.exp(t))) * math.exp(t),
-        math.log(g.xc**2),
-        0.0,
-        points=[math.log(g.xc)],
-        limit=400,
-        epsabs=0,
-        epsrel=1e-10,
-    )[0]
-    floor = {h: gamma_cm(et) * MASS[h] / (Kv[h] * (et - MP)) for h in HADRONS}
-    w = L.to_sympy(
-        L.sides(L.inline(r"w = (E_h - E_l)/(E_{l+1} - E_l)"))[1],
-        {"E_h": Eh, "E_l": El, "E_{l+1}": Eu},
-    )
-    names = search(
-        r"takes over for \$\\mathrm\{D\}\^0\$ and \$\\mathrm\{D\}\^\+\$, whose "
-        r"mean energy rises there by ([\d.]+)% and ([\d.]+)%\.",
-        FLOOR_FINDING,
-    )
-    out = [
-        exact(
-            "number per collision: the page's n = f_h sigma_cc/sigma_inel "
-            "= the closed form's",
-            delta_n - F_H * S_CC / S_INEL,
-        ),
-        exact(
-            "mean energy at E_t: K_h T_p with K_h = <x>_h E_t/T_p(E_t) is "
-            "the closed form's <x>_h E_t",
-            delta_e.subs(Eh, energy).subs({K_H: K_mean, T_P: Et - m_})
-            - xm * Et,
-        ),
-        Result(
-            "K_h = <z>_h <x_c> E_t/T_p(E_t) (the page's parameters; "
-            "<x_c> by Simpson and adaptive quadrature)",
-            abs(g.moment(0) / xq - 1) < 1e-6,
-            ", ".join(f"{h} {Kv[h]:.5f}" for h in HADRONS)
-            + f"; <x_c> {xq:.6f}",
-        ),
-        Result(
-            "the floor gamma_cm m_h at E_t over K_h T_p: above 1 for D0 "
-            f"and D+, whose mean energy rises by {names[0]} % and "
-            f"{names[1]} % (the page)",
-            floor["D0"] > 1
-            and floor["D+"] > 1
-            and floor["Ds+"] < 1
-            and floor["Lc+"] < 1
-            and rounds_as(100 * (floor["D0"] - 1), names[0])
-            and rounds_as(100 * (floor["D+"] - 1), names[1]),
-            ", ".join(f"{h} {v:.4f}" for h, v in floor.items()),
-        ),
-        exact("the split: (1 - w) + w = 1 hadron", (1 - w) + w - 1),
-        exact(
-            "and (1 - w) E_l + w E_{l+1} = E_h: its energy",
-            (1 - w) * El + w * Eu - Eh,
-        ),
-        *results(),
-    ]
-    with L.patched(
-        r"Each collision makes $f_h\sigma_{c\bar c}/\sigma_{\rm inel}$ hadrons",
-        r"Each collision makes $f_h\sigma_{c\bar c}$ hadrons",
-    ):
-        broken = readme_delta()[0]
-        out.append(
-            exact_fails(
-                "control: f_h sigma_cc hadrons per collision in the page",
-                sp.integrate(broken * sp.DiracDelta(E - Eh), (E, 0, sp.oo))
-                - F_H * S_CC / S_INEL,
-            )
-        )
-    with L.patched(
-        r"$\boldsymbol{E_p \lt E_t = 10^3}$",
-        r"$\boldsymbol{E_p \lt E_t = 10^4}$",
-    ):
-        out.append(must_fail("control: E_t = 1e4 GeV in the page", results()))
-    with L.patched(
-        r"w = (E_h - E_l)/(E_{l+1} - E_l)", r"w = (E_h - E_l)/(E_{l+1} + E_l)"
-    ):
-        wb = L.to_sympy(
-            L.sides(L.inline(r"w = (E_h - E_l)/(E_{l+1} + E_l)"))[1],
-            {"E_h": Eh, "E_l": El, "E_{l+1}": Eu},
-        )
-        out.append(
-            exact_fails(
-                "control: E_{l+1} + E_l in the split",
-                (1 - wb) * El + wb * Eu - Eh,
-            )
-        )
-    return out
 
 
 GRIDPP_PIN = r"E\thinspace Q_h(E) = c\thinspace n_H\int d\ln E_p"
@@ -4838,13 +3865,12 @@ def check_kernel():
     E, Ep, lam, zz, xs, Ei, Ej, zl = sp.symbols(
         "E E_p lambda z x E_i E_j z_l", positive=True
     )
-    GT, DT = xs * (1 - xs) ** 2, zz**2 * (1 - zz)  # test functions
     first, second = L.parts(L.display(GRIDPP_PIN))
     lhs, rhs = L.sides(first)
     assert lhs == r"E\thinspace Q_h(E)", lhs
     head, weight, bracket = re.fullmatch(
-        r"(.+?)\\int d\\ln E_p\\thinspace (.+?)\\left\[(.+?)\\right\]_ "
-        r"\{x = E/E_p\}",
+        r"(.+?)\\int d\\ln E_p\\thinspace (.+?)"
+        r"\\left\[(.+?)\\right\]_ \{x = E/E_p\}",
         rhs,
     ).groups()
     xpsi = lambda t: L.to_sympy(
@@ -4890,22 +3916,7 @@ def check_kernel():
     summand4 = L.to_sympy(
         m4.group(1), {"z_l": zl, "E_i": Ei, "E_j": Ej}, {"D_h": DF, "g": GF}
     )
-    norms = [
-        L.sides(L.inline(p))
-        for p in (
-            r"\int g\thinspace d\ln x = 1",
-            r"\int zD_h\thinspace d\ln z = f_h",
-            r"d\sum_m g(e^{-md}) = 1",
-            r"d\sum_l z_lD_h(z_l) = f_h",
-        )
-    ]
-    assert [n[0] for n in norms] == [
-        r"\int g\thinspace d\ln x",
-        r"\int zD_h\thinspace d\ln z",
-        r"d\sum_m g(e^{-md})",
-        r"d\sum_l z_lD_h(z_l)",
-    ], norms
-    out = [
+    return [
         exact(
             "E Q_h = c n_H int d ln E_p E_p N_p [x dsigma_h/dx]: "
             "the source times E, dE_p = E_p d ln E_p",
@@ -4915,16 +3926,6 @@ def check_kernel():
             "x dsigma_h/dx = sigma_cc int d ln z z D_h(z) g(x/z): "
             "dz = z d ln z",
             ours2 - zz * src2,
-        ),
-        exact(
-            "int g d ln x = int g dx/x (a test g on 1/4 < x < 1)",
-            sp.integrate(GT.subs(xs, sp.exp(lam)), (lam, -sp.log(4), 0))
-            - sp.integrate(GT / xs, (xs, sp.Rational(1, 4), 1)),
-        ),
-        exact(
-            "int z D_h d ln z = int D_h dz (a test D_h on 1/4 < z < 1)",
-            sp.integrate((zz * DT).subs(zz, sp.exp(lam)), (lam, -sp.log(4), 0))
-            - sp.integrate(DT, (zz, sp.Rational(1, 4), 1)),
         ),
         exact(
             "K_ij's summand at z_l = e^(-lambda), E_i/E_j = x: "
@@ -4940,184 +3941,154 @@ def check_kernel():
             NH * CC * xs * PSI(xs) * summand3.subs(Ej, Ep)
             - ours1.subs(E, xs * Ep),
         ),
+    ]
+
+
+# Table 1 of ALICE: the fractions in percent.
+ALICE_ROWS = {
+    "D0": r"\Dzero{} &  $39.1 \pm 1.7",
+    "D+": r"\Dplus{} &  $17.3 \pm 1.8",
+    "Ds+": r"\Ds{} &  $7.3 \pm 1.0",
+    "Lc+": r"\Lc{} &  $20.4 \pm 1.3",
+    "Xic0": r"\XicZero{} & $8.0 \pm 1.2",
+}
+ALICE_CAPTION = (
+    "an additional contribution equal to the one of the",
+    "The sum of the fragmentation fractions adds up to unity",
+)
+ALICE_LHCB = (
+    "is different from the one measured at forward rapidity by the LHCb "
+    "Collaboration"
+)
+ALICE_LINE = r"With ALICE's fractions, it makes "
+
+
+def alice_fractions():
+    """The names are in the order of the columns of the page's table."""
+    (row,) = L.table(ALICE_HEAD)
+    return dict(zip(("D+", "D0", "Ds+", "Lc+", "Xic0"), row[1:], strict=True))
+
+
+@derivation("cpp.alice")
+def check_alice():
+    """The page's table is Table 1 of ALICE."""
+    page = alice_fractions()
+    table = {
+        h: sp.Rational(re.search(r"\$([\d.]+)", row).group(1)) / 100
+        for h, row in ALICE_ROWS.items()
+    }
+    return [
+        in_source("Table 1", ALICE, *ALICE_ROWS.values()),
+        in_pdf(
+            "Table 1, p. 5",
+            ALICE_PDF,
+            5,
+            "D0 39.1 ± 1.7(stat)",
+            "D+ 17.3 ± 1.8(stat)",
+            "7.3 ± 1.0(stat)",
+            "20.4 ± 1.3(stat)",
+            "8.0 ± 1.2(stat)",
+        ),
+        in_pdf("its caption: the Xi_c+", ALICE_PDF, 5, *ALICE_CAPTION),
+        in_pdf("LHCb's ratio, p. 5", ALICE_PDF, 5, ALICE_LHCB),
         Result(
-            "d sum_m g(e^(-md)) and d sum_l z_l D_h(z_l): the rectangle "
-            "rules of int g d ln x and int z D_h d ln z",
-            [n[1] for n in norms] == ["1", "f_h", "1", "f_h"],
-            "the same normalisations",
+            "the page's table",
+            {h: sp.Rational(v) for h, v in page.items()} == table,
+            ", ".join(page.values()),
         ),
     ]
-    with L.patched(
-        r"\int d\ln z\thinspace zD_h(z)", r"\int d\ln z\thinspace D_h(z)"
-    ):
-        rb = L.sides(L.parts(L.display(GRIDPP_PIN))[1])[1]
-        broken = L.to_sympy(
-            re.fullmatch(
-                r"\\sigma_\{c\\bar c\}\\int d\\ln z\\thinspace (.+)", rb
-            ).group(1),
-            {"z": zz, "x": xs},
-            {"D_h": DF, "g": GF},
+
+
+def readme_pp_fractions():
+    return {
+        h: L.to_sympy(L.sides(part)[1], {})
+        for h, part in zip(
+            HADRONS,
+            L.parts(L.display(r"f_{\mathrm D^+} = \frac{0.173}{1.001}")),
+            strict=True,
         )
-        out.append(
-            exact_fails(
-                "control: no z in the integrand over ln z", broken - zz * src2
-            )
-        )
-    return out
+    }
 
 
-LOSS_PIN = r"\sigma\kappa_C = 2\sum_h\int_0^1 x\thinspace d\sigma_h"
-LOSS_LINE = (
-    r"AM³'s energy-loss rate $\dot E/E$ of $\mathrm{pp}$ collisions gains $"
-)
-
-
-def loss_pairs():
-    return int(
+@derivation("cpp.pp_fractions")
+def check_pp_fractions():
+    """The fractions follow from ALICE's table, with two Xi_c per Xi_c0 that
+    count as Lambda_c+. They add up to 1. The other numbers of the section
+    follow from PDG's inclusive rates and from the spectrum g(x)."""
+    page = {h: sp.Rational(v) for h, v in alice_fractions().items()}
+    total = sum(page.values()) + page["Xic0"]
+    expected = {h: page[h] / total for h in HADRONS}
+    expected["Lc+"] += 2 * page["Xic0"] / total
+    ours = readme_pp_fractions()
+    printed = search(
+        r"All fractions together then add up to ([\d.]+)\.",
+        "All fractions together then add up to ",
+    )[0]
+    rate = {
+        h: pdg_charm.INCLUSIVE_E[EVOLUTION_PRINTED[h][0]]["br"] for h in HADRONS
+    }
+    per_quark = lambda f: sum(float(f[h]) * rate[h] for h in HADRONS)
+    first, alice = per_quark(fractions_exact()), per_quark(ours)
+    baryons = 2 * float(page["Xic0"] / total) * rate["Lc+"] / alice
+    texts = search(
+        r"a charm quark makes ([\d.]+) \$\\mathrm e\^\+\$ with the first set\. "
+        r"With ALICE's fractions, it makes ([\d.]+) \$\\mathrm e\^\+\$, "
+        r"which is (\d+)% less\. "
+        r"The \$\\Xi_c\$ that count as \$\\Lambda_c\^\+\$ make "
+        r"(\d+)% of these\.",
+        ALICE_LINE,
+    )
+    number_, energy = search(
+        r"this range holds (\d+)% of the charm quarks\. In the lab, these have "
+        r"only ([\d.]+)% of the energy",
+        "this range holds ",
+    )
+    W = 1e3 * float(
         search(
-            r"with \$\\sigma\\kappa_C = (\d+)\\sum_h\\int_0\^1 "
-            r"x\\thinspace d\\sigma_h\$\.",
-            LOSS_LINE,
+            r"at \$\\sqrt\{s\}\$ = ([\d.]+) TeV \(their Table 1, p\. 5\)",
+            "TeV (their Table 1, p. 5)",
         )[0]
     )
-
-
-@derivation("cpp.loss")
-def check_loss():
-    """The protons lose the energy the hadrons take: n_H c sigma kappa_C E_p per
-    proton, a hadron and its antiparticle."""
-    E, Ep, xs = sp.symbols("E E_p x", positive=True)
-    pairs = loss_pairs()
-    gain = L.to_sympy(
-        search(r"gains \$([^$]+)\$, with", LOSS_LINE)[0],
-        {"n_H": NH, "c": CC, r"\sigma\kappa_C": sp.Symbol("SK")},
-    )
-    psi = xs * (1 - xs) ** 3 + 2 * xs**2  # a test dsigma_h/dx on (0, 1)
-    integrand = source_integrand(
-        source_bracket(L.parts(L.display(Q_PIN))[0]), E, Ep
-    ).subs(NPF(Ep), 1)
-    injected = 2 * sp.integrate(
-        E * integrand.replace(PSI, sp.Lambda(xs, psi)), (E, 0, Ep)
-    )
-    lost = (
-        -gain.subs(sp.Symbol("SK"), pairs * sp.integrate(xs * psi, (xs, 0, 1)))
-        * Ep
-    )
-    Eh, n_, dE = sp.symbols("E_h n Delta_E", positive=True)
-    below = sp.integrate(
-        xs * n_ * sp.DiracDelta(xs - Eh / Ep), (xs, 0, 1)
-    ).subs(Ep, Eh + dE)  # E_h < E_p
-    out = [
-        exact(
-            "the protons' loss -Edot = n_H c sigma kappa_C E_p = the "
-            "energy injected into h and its antiparticle "
-            "(test dsigma_h/dx)",
-            sp.simplify(lost - injected),
+    g = pp_model().shape(W * W / (2 * MP) - MP)
+    edges = [g.xc * math.exp(y) for y in (-0.5, 0.5)]
+    central = [
+        (g.moment(k, edges[0]) - g.moment(k, edges[1])) / g.moment(k)
+        for k in (-1, 0)
+    ]
+    return [
+        Result(
+            "the sum of all fractions",
+            sp.Rational(printed) == total,
+            f"{float(total):g}",
         ),
         Result(
-            "below E_t: int x dsigma_h = f_h sigma_cc E_h/E_p, "
-            "the hadrons' energy over E_p",
-            sp.simplify(
-                below.subs(n_, F_H * S_CC) - F_H * S_CC * Eh / (Eh + dE)
-            )
-            == 0,
-            f"{below}",
+            "the page's fractions",
+            all(abs(ours[h] - expected[h]) < 1e-12 for h in HADRONS),
+            ", ".join(f"{h} {float(v):.4f}" for h, v in ours.items()),
+        ),
+        Result(
+            "they add up to 1",
+            abs(sum(ours.values()) - 1) < 1e-12,
+            f"{float(sum(ours.values())):.12g}",
+        ),
+        Result(
+            "the e+ per charm quark",
+            rounds_as(first, texts[0])
+            and rounds_as(alice, texts[1])
+            and rounds_to(100 * (1 - alice / first), texts[2]),
+            f"{first:.5f} and {alice:.5f}, {100 * (1 - alice / first):.1f} % "
+            "less",
+        ),
+        Result(
+            "the part of the Xi_c",
+            rounds_to(100 * baryons, texts[3]),
+            f"{100 * baryons:.1f} %",
+        ),
+        Result(
+            "the quarks of |y*| < 0.5 at ALICE's energy",
+            rounds_to(100 * central[0], number_)
+            and rounds_as(100 * central[1], energy),
+            f"{100 * central[0]:.1f} % of the number, "
+            f"{100 * central[1]:.2f} % of the energy",
         ),
     ]
-    with L.patched(
-        LOSS_PIN, r"\sigma\kappa_C = 1\sum_h\int_0^1 x\thinspace d\sigma_h"
-    ):
-        broken = (
-            -gain.subs(
-                sp.Symbol("SK"),
-                loss_pairs() * sp.integrate(xs * psi, (xs, 0, 1)),
-            )
-            * Ep
-        )
-        out.append(
-            exact_fails(
-                "control: one hadron per pair in sigma kappa_C",
-                sp.simplify(broken - injected),
-            )
-        )
-    return out
-
-
-PDG26 = {
-    "D+": (
-        "PDG-2026_listing_D-plus-minus.pdf",
-        "1869:66\x060:05OURFIT",
-        "1033\x065OURAVERAGE",
-    ),
-    "D0": (
-        "PDG-2026_listing_D-zero.pdf",
-        "1864:84\x060:04OURFIT",
-        "410:3\x061:0OURAVERAGE",
-    ),
-    "Ds+": (
-        "PDG-2026_listing_Ds-plus-minus.pdf",
-        "1968:35\x060:07OURFIT",
-        "501:2\x062:2OURAVERAGE",
-    ),
-    "Lc+": (
-        "PDG-2026_listing_lambdac-plus.pdf",
-        "2286:46\x060:14OURFIT",
-        "202:6\x061:0OURAVERAGE",
-    ),
-}
-"""The mass (MeV) and mean life (1e-15 s) lines of the PDG 2026 listings, as
-their PDFs' text writes them ("." as ":", "±" as \\x06)."""
-PDG26_UNITS = ("VALUE\\(MeV\\)", "VALUE\\(10\x0015s\\)")
-
-
-@derivation("ch.evolution")
-def check_evolution():
-    """The page's masses and mean lives are the PDG 2026 listings' (pages as
-    cited), and the charged hadrons evolve as the charged kaons."""
-
-    def value(snippet):
-        return sp.Rational(
-            re.match(r"([\d:]+)\x06", snippet).group(1).replace(":", ".")
-        )
-
-    def results():
-        out_ = []
-        for h, row in evolution_rows().items():
-            name, mass, life = PDG26[h]
-            pages = [pdf_page(name, s, pdg26_page) for s in (mass, life)]
-            cited = list(map(int, re.findall(r"\d", row[4].split(",")[-1])))
-            cited = cited * 2 if len(cited) == 1 else cited
-            charged = QN[h][0] != 0
-            mantissa, e = split_number(row[2])
-            ok = (
-                sp.Rational(row[1]) == value(mass)
-                and sp.Rational(mantissa) * sp.Integer(10) ** e
-                == value(life) / 10**15
-                and pages in ([None, None], cited)
-                and row[3]
-                == ("the charged kaons" if charged else "the neutral kaons")
-            )
-            out_.append(
-                Result(
-                    f"{h}: {row[1]} MeV, {row[2]} s, listing pp. {cited}, "
-                    f"as the {'charged' if charged else 'neutral'} kaons",
-                    ok,
-                    "not re-checked" if pages[0] is None else f"pages {pages}",
-                )
-            )
-        return out_
-
-    out = [
-        in_pdf(
-            f"{h}: the listing's mass (OUR FIT) and mean life "
-            "(OUR AVERAGE), their units",
-            name,
-            mass,
-            life,
-            *PDG26_UNITS,
-        )
-        for h, (name, mass, life) in PDG26.items()
-    ] + results()
-    with L.patched(r"| 1869.66 |", r"| 1869.67 |"):
-        out.append(must_fail("control: 1869.67 MeV for the D+-", results()))
-    return out

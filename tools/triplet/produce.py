@@ -1,29 +1,22 @@
-"""Production of the triplet tables. For each photon energy k (electron rest
-frame), the script computes the total cross section and the per-interaction
-distributions of the products' lab energy fractions:
-  role 0: positron, y = x_+ k
-  role 1: lower-energy electron, y = x_low k
-  role 2: higher-energy (recoil) electron through its energy loss
-  xi = 1 - x_high = x_+ + x_low,
-          y = xi k
-Each k has four VEGAS maps (Lepage 1978, J. Comput. Phys. 27, 192; the package
-vegas, Lepage 2021, arXiv:2009.05112), adapted to the rate and to the rate
-weighted by x_+, x_low and xi.
+"""Production of the triplet tables.
 
-The photon energies are the 60 of K_NODES, from 4.02 to 1e10 (m_e c^2), or those
-given. Every k and map seeds gvar's generator, which vegas draws from, so a run
-is reproducible. The tables in src/ come from an unseeded run. A new run
-therefore reproduces them within their Monte Carlo errors (the cross sections
-to 3e-4), not bit for bit.
+Each k has four VEGAS maps (Lepage 1978, J. Comput. Phys. 27, 192; the package
+vegas, Lepage 2021, arXiv:2009.05112).
+
+Every k and map seeds gvar's generator, which vegas draws from, so a run is
+reproducible. The tables in src/ come from an unseeded run. So a new run
+reproduces them within their Monte Carlo errors (the cross sections to 3e-4),
+not bit for bit.
 
 usage: produce.py OUT_DIR [k ...]   (one file OUT_DIR/k_<k>.npz per k)
-As the README runs it, OUT_DIR is results/tools/triplet: the tools' outputs go
-to results/tools/. The script skips each k whose file exists. So a run can be
-resumed, and processes given different k values can share the work. All 60 take
-about 40 minutes with 8 processes.
+As the README runs it, OUT_DIR is results/tools/triplet, because the outputs of
+the tools go to results/tools/. The script skips each k whose file exists and
+holds the digest of the current code, settings and bins (digest()). So a user
+can resume a run, and processes with different k values can share the work.
+The 60 k values of K_NODES take about 40 minutes with 8 processes.
 """
 
-import os, sys, time
+import hashlib, inspect, os, sys, time
 
 import numpy as np
 import gvar
@@ -32,12 +25,12 @@ import vegas
 from qed_triplet import amplitude_sq_fast
 from kinematics import generate
 
-# (the bins of the tables that make_tables.py writes and physics/triplet.mojo
-#  reads, so that the Monte Carlo fills exactly these)
+# These are the bins of the tables that make_tables.py writes and
+# physics/electron_gamma/triplet.mojo reads, so the Monte Carlo fills exactly
+# these bins.
 from make_tables import DLY, LY0, tpp_nbins
 
-
-# events per amplitude call (larger arrays are slower because of memory traffic)
+# Larger arrays per amplitude call are slower because of memory traffic.
 CHUNK = 4096
 
 
@@ -78,7 +71,7 @@ def run_k(k, neval_adapt=100000, nitn_adapt=10, neval=250000, npass=16, seed=0):
     roles = [-1, 0, 1, 2]
     est = {}
     for role in roles:
-        # vegas draws from gvar's generator
+        # vegas draws from gvar's generator.
         gvar.ranseed(rng_seed + 7 * (role + 1))
         np.random.seed(rng_seed + 7 * (role + 1))
         integ = vegas.Integrator(4 * [[0.0, 1.0]])
@@ -161,6 +154,19 @@ def run_k(k, neval_adapt=100000, nitn_adapt=10, neval=250000, npass=16, seed=0):
     )
 
 
+def digest():
+    """The digest covers everything that makes the numbers of a file besides
+    k. make_tables.py takes only files with the current digest."""
+    h = hashlib.sha256(repr((LY0, DLY)).encode())
+    here = os.path.dirname(os.path.abspath(__file__))
+    for name in ("qed_triplet.py", "kinematics.py"):
+        with open(os.path.join(here, name), "rb") as f:
+            h.update(f.read())
+    for f in (events, make_integrand, run_k):
+        h.update(inspect.getsource(f).encode())
+    return h.hexdigest()
+
+
 K_NODES = [
     4.02,
     4.05,
@@ -188,12 +194,25 @@ if __name__ == "__main__":
     out = sys.argv[1]
     ks = [float(a) for arg in sys.argv[2:] for a in arg.split()] or K_NODES
     os.makedirs(out, exist_ok=True)
+    current = digest()
     for k in ks:
         fn = os.path.join(out, f"k_{k:.6g}.npz")
         if os.path.exists(fn):
-            continue
+            with np.load(fn) as z:
+                if str(z.get("digest")) == current:
+                    continue
         r = run_k(k)
-        np.savez(fn, **r)
+        # The file goes into place only when it is whole. So a run that stops
+        # in np.savez leaves no k_*.npz that the next run skips and that
+        # make_tables cannot read. (The temporary name ends in .npz, or savez
+        # appends it, and does not match make_tables' k_*.npz.)
+        tmp = os.path.join(out, f".k_{k:.6g}.{os.getpid()}.npz")
+        try:
+            np.savez(tmp, digest=current, **r)
+            os.replace(tmp, fn)
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
         print(
             f"k={k:g}: sigma={r['sig']:.6g}({r['dsig']:.1e}) "
             f"means={r['means']} [{r['seconds']:.0f} s]",

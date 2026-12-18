@@ -1,41 +1,47 @@
-"""Prints am3_mojo's kaon production in pp collisions
-(tests/unit/test_added_processes.py), by mode, for the K+, the K- and the
-neutral kaons, in this order:
-  fit E...       pp_kaon_mult_fit, the multiplicity fit below E_t, at each
-                 proton energy E [GeV] (one line per E, one column per kaon).
-  ct             c_t, the fit over Koers et al.'s kaons per collision at
-                 E_t = KPW_E_MIN (pp_kaon_moments), one line per kaon.
-  fade c E...    pp_kaon_fade(c, E) at each E [GeV] (one value per line).
-  kernel         per proton energy E_j of the default hadron grid, a line
-                 with E_j [GeV], then two values per kaon. The first value is
-                 the kaons per collision on the grid from the kernels. From
-                 E_t on, this is the sum of dlnE K[i, j] over i, and below
-                 E_t, the delta-functional term, both divided by c sigma_inel.
-                 The second value is, from E_t on, the same sum of
-                 Koers et al.'s F_K without the factor (0 below E_t).
+"""The program prints am3_mojo's kaon production in pp collisions
+(tests/unit/test_added_processes.py), for the K+, the K- and the neutral kaons.
+
+Arguments: fit E... | ct | fade c E... | kernel, with the proton energy E in
+GeV.
 """
 
 from std.sys import argv
 
 from am3_mojo.model.arrays import AM3Arrays
-from am3_mojo.model.particles import KP, KM, KS
-from am3_mojo.physics.proton_proton import (
+from am3_mojo.model.particles import KM, KP, KS
+from am3_mojo.physics.decay.short_lived import at_once_tables
+from am3_mojo.physics.proton_proton.kaons import (
     KPW_E_MIN,
+    kpw_rho_s,
     pp_kaon_F,
-    pp_kaon_moments,
     pp_kaon_fade,
+    pp_kaon_moments,
     pp_kaon_mult_fit,
-    ProtonProton,
 )
+from am3_mojo.physics.proton_proton.proton_proton import ProtonProton
 from am3_mojo.utils.constants import C_LIGHT
 
 
 def kernel():
     var dat = AM3Arrays()
     var pp = ProtonProton(dat, False)
-    pp.initialize_kernels(dat, 100.0, 0, 0, True, False)
+    pp.initialize_kernels(
+        dat,
+        100.0,
+        0,
+        0,
+        False,
+        True,
+        False,
+        False,
+        False,
+        False,
+        False,
+        at_once_tables(dat, ProtonProton.at_once_species(False, False)),
+    )
     var nh = dat.nbins_had
     var species: List[Int] = [KP, KM, KS]
+    var rho_s = kpw_rho_s()
     for j in range(nh):
         var Ej = dat.egrid_had[j]
         var line = String(Ej)
@@ -46,10 +52,12 @@ def kernel():
             if Ej >= KPW_E_MIN:
                 for i in range(j):
                     var Ei = dat.egrid_had[i]
-                    n += dat.dlnE * pp.KER_PP2K[s].get(i, j) / csig
-                    bare += dat.dlnE * pp_kaon_F(s, Ei / Ej, Ej, 0) * Ei / Ej
-            elif pp.kd_l[s][j] >= 0:
-                n = pp.kd_n[s][j] / csig
+                    n += dat.dlnE * pp.kaons.KER_PP2K[s].get(i, j) / csig
+                    bare += (
+                        dat.dlnE * pp_kaon_F(s, Ei / Ej, Ej, 0, rho_s) * Ei / Ej
+                    )
+            elif pp.kaons.kd_l[s][j] >= 0:
+                n = pp.kaons.kd_n[s][j] / csig
             line += String(" ", n, " ", bare)
         print(line)
 

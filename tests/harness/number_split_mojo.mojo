@@ -1,6 +1,7 @@
-"""Prints am3_mojo's number_split for the bin width dlnE (first argument) at
-each position x (in bins). Each line holds the grid point below x and the
-share of the point above it (tests/unit/test_fixes.py)."""
+"""The program prints am3_mojo's number_split at each position x
+(tests/unit/test_fixes.py).
+
+Arguments: the bin width dlnE, then the positions x in bins."""
 
 from std.sys import argv
 

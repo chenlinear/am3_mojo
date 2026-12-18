@@ -1,149 +1,118 @@
-"""Photo-hadronic kaons, kaons/README.md "Kaons in multi-pion production": the
-kaons of the multi-pion types M2 (0.9-1.5 GeV) and M3 (1.5-5 GeV) from measured
-strange-particle photoproduction on protons, and the code's kaons of M2-M4
-against these measurements. M4's kaons come from the measurement at 20 GeV
-(m4_steps.py). The two-body reactions gamma N -> K Lambda, K Sigma are channels
-of their own in the code (two_body.py). So the multi-pion kaons are those made
-with further particles. Strangeness balance and the measured strange particles
-give the multiplicities. eps_r is the photon energy in the rest frame of the
-proton.
+"""Photo-hadronic kaons, kaons/README.md "Kaons in multi-pion production". The
+script derives the kaons of the multi-pion types M2 (0.9-1.5 GeV) and M3
+(1.5-5 GeV) from the measured photoproduction of strange particles on protons.
+If the code's rows of M2 and M3 are not the ones derived here, the script
+fails. The kaons of M4 come from the measurement at 20 GeV
+(tests/support/measured/strange_20gev.py). The two-body reactions
+gamma N -> K Lambda, K Sigma are channels of their own in the code. So the
+multi-pion kaons are those made with further particles. Strangeness balance
+and the measured strange particles give the multiplicities. eps_r is the
+photon energy in the rest frame of the proton.
 
   * M2 from the three-body reactions. Below the threshold of gamma N -> K Lambda
     pi (1.15 GeV), only the two-body reactions make a kaon. An antikaon comes
     only with a kaon pair, from 1.51 GeV on, so M2 makes none. kaons/README.md
-    gives these thresholds from its s, and kaon_production.threshold_span
-    computes them. Of the three-body reactions of protons below 1.5 GeV, SAPHIR
-    measured gamma p -> K+ Sigma+- pi-+ (Schulday et al. 2010, arXiv:1011.0823,
-    Tables 2-4, and HEPData ins875421). CBELSA/TAPS measured K0 pi0 Sigma+
-    (Nanova et al. 2008, arXiv:0803.2146, Fig. 13, and HEPData ins781382), and
-    ABBHHM (the Aachen-Berlin-Bonn-Hamburg-Heidelberg-Muenchen collaboration,
-    Erbe et al. 1969, Phys. Rev. 188, 2060) measured K0 Lambda pi+ (Fig. 29).
-    The unmeasured partners of these reactions are estimated from them.
-    K+ Lambda pi0 is taken as 0.5 to 1 times K0 Lambda pi+. K+ Sigma0 pi0 and
-    K0 Sigma0 pi+ are each taken as K0 pi0 Sigma+. ABBHHM give a single value,
-    0.74 +- 0.34 mubarn for 1.2-1.7 GeV. It is counted either evenly over that
-    range or only above 1.42 GeV, the threshold of Sigma(1385) K. The three-body
-    cross sections of protons are then averaged over the photon energies from
-    1.15 to 1.5 GeV, with the weight 1, 1/eps_r or 1/eps_r^2. These averages add
-    up to 0.5-1.4 mubarn. The sum has an error of about 40 %, nearly all of it
-    the statistical error of ABBHHM's K0 Lambda pi+. For each species, the code
-    takes the average with the weight 1/eps_r, that is, over ln eps_r. It then
-    takes the middle of the range that the two choices above give: 0.43 mubarn
-    of K+ and 0.51 mubarn of K0. Divided by the cross section of M2, 85 mubarn,
-    these give the row of M2: 0.0051 K+ and 0.0060 K0 per interaction.
-  * M3 from ABBHHM's events. ABBHHM's hydrogen bubble chamber was exposed to a
-    bremsstrahlung beam of photons up to 5.8 GeV. It found 1312 events with
-    strange particles (Table VI), 1185 of them with a visible strange-particle
-    decay. The beam's photon spectrum falls about as 1/E with the photon energy
-    E, the eps_r of a proton at rest. So the events of a reaction count the
-    integral int sigma dE/E of its cross section sigma. Corrected for the decays
-    not seen (p. 2074), the two-body events match the code's two-body steps at
-    145 events per mubarn of int sigma dE/E. The paper's own cross sections of
-    five reactions give 129-182 events per mubarn. The events with a hyperon and
-    further particles then correspond to int sigma dE/E = 7.1 mubarn up to
-    5.8 GeV. Those with a kaon pair correspond to 3.2-3.8 mubarn. One
-    multiplicity for all of M3 can give these totals, but not their rise across
-    the type. So M3 has two steps, 1.5-2.5 and 2.5-5 GeV.
-  * M3's two steps. As for M2, a step's value is the mean over its photon
+    gives these thresholds from its s. Of the three-body reactions of protons
+    below 1.5 GeV, SAPHIR measured gamma p -> K+ Sigma+- pi-+ (Schulday et al.
+    2010, arXiv:1011.0823, Tables 2-4, and HEPData ins875421). CBELSA/TAPS
+    measured K0 pi0 Sigma+ (Nanova et al. 2008, arXiv:0803.2146, Fig. 13, and
+    HEPData ins781382), and ABBHHM (the
+    Aachen-Berlin-Bonn-Hamburg-Heidelberg-Muenchen collaboration, Erbe et al.
+    1969, Phys. Rev. 188, 2060) measured K0 Lambda pi+ (Fig. 29). The script
+    estimates the unmeasured partners of these reactions from them. It takes
+    K+ Lambda pi0 as 0.5 to 1 times K0 Lambda pi+. It takes K+ Sigma0 pi0 and
+    K0 Sigma0 pi+ each as K0 pi0 Sigma+. ABBHHM give a single value,
+    0.74 +- 0.34 mubarn for 1.2-1.7 GeV. The script counts it either evenly
+    over that range or only above 1.42 GeV, the threshold of Sigma(1385) K. For
+    each species, the code takes the mean of the three-body cross sections of
+    protons over the photon energies from 1.15 to 1.5 GeV. The weight is
+    1/eps_r, so the mean is over ln eps_r. The code then takes the middle of
+    the range that the choices above give: 0.43 mubarn of K+ and 0.51 mubarn of
+    K0. These values over the cross section of M2, 85 mubarn, give the row of
+    M2: 0.0051 K+ and 0.0060 K0 per interaction.
+  * M3 from ABBHHM's events. ABBHHM exposed a hydrogen bubble chamber to a
+    bremsstrahlung beam of photons up to 5.8 GeV. They found 1312 events with
+    strange particles (Table VI), 1185 of them with a visible decay of a
+    strange particle. The beam's photon spectrum falls about as 1/E with the
+    photon energy E, the eps_r of a proton at rest. So the events of a reaction
+    count the integral int sigma dE/E of its cross section sigma. After the
+    correction for the decays not seen (p. 2074), the two-body events match the
+    code's two-body steps at 145 events per mubarn of int sigma dE/E. The
+    events with a hyperon and further particles then correspond to
+    int sigma dE/E = 7.1 mubarn up to 5.8 GeV. M3 has two steps, 1.5-2.5 and
+    2.5-5 GeV.
+  * The two steps of M3. As for M2, a step's value is the mean over its photon
     energies with the weight 1/eps_r. The events with a kaon pair follow the
-    cross section of gamma p -> p K+ K- (ABBHHM's Table V). This cross section
-    is scaled by the number of all such events per p K+ K- event. The lower step
-    counts only the reactions without a pion, as those with one start at
-    1.8 GeV. So these events give 0.6 mubarn in the lower step and
-    3.4-4.1 mubarn in the upper one. For the events with a hyperon and further
-    particles at 1.5-2.5 GeV, the reactions with measured cross sections
-    (ABBHHM's read off its Fig. 29) make 2.2 mubarn. Here SAPHIR's Sigma+- K+
-    pi-+ replaces ABBHHM's. In ABBHHM's events, these reactions are 35 % of all
-    events with a hyperon and further particles. The CBELSA/TAPS cross section
-    is counted together with the third of their K*0 Sigma+ that decays into K0
-    pi0 (K0PI0). Their paper gives that channel separately above 1.85 GeV. The
-    K*0 is an excited neutral kaon. With the unmeasured partners and the other
-    reactions with two pions, these events give 3.9-4.4 mubarn in the lower
-    step. The rest of them, from 2.5 up to 5.8 GeV, give 5.5-5.8 mubarn in the
-    upper step. With ABBHHM's kaons per event of each kind (Table VI), the
-    middles of these ranges give ABBHHM's steps. At 1.5-2.5 GeV, these are 2.76,
-    2.05, 0.30 and 0.34 mubarn of K+, K0, K- and anti-K0. At 2.5-5 GeV, they are
-    5.32, 4.08, 1.95 and 1.83 mubarn.
+    cross section of gamma p -> p K+ K- (ABBHHM's Table V). The script scales
+    this cross section by the number of all such events per p K+ K- event. The
+    lower step counts only the reactions without a pion, because those with a
+    pion start at 1.8 GeV. So these events give 0.6 mubarn in the lower step
+    and 3.4-4.1 mubarn in the upper one. For the events with a hyperon and
+    further particles at 1.5-2.5 GeV, the reactions with measured cross
+    sections (ABBHHM's read off its Fig. 29) make 2.2 mubarn. Here SAPHIR's
+    Sigma+- K+ pi-+ replace ABBHHM's. The script counts the CBELSA/TAPS cross
+    section together with the third of their K*0 Sigma+ that decays into
+    K0 pi0 (K0PI0). Their paper gives that channel separately above 1.85 GeV.
+    With the unmeasured partners and the other reactions with two pions, these
+    events give 3.9-4.4 mubarn in the lower step. The rest of them, from 2.5 up
+    to 5.8 GeV, give 5.5-5.8 mubarn in the upper step. With ABBHHM's kaons per
+    event of each kind (Table VI), the middles of these ranges give ABBHHM's
+    steps. At 1.5-2.5 GeV, these are 2.76, 2.05, 0.30 and 0.34 mubarn of K+,
+    K0, K- and anti-K0. At 2.5-5 GeV, they are 5.32, 4.08, 1.95 and
+    1.83 mubarn.
   * The factors of M3 from SLAC and DESY. Two other experiments saw more events
     with strange particles than ABBHHM. The SLAC 82-inch bubble chamber, with
     photons of one energy, measured the cross section of the events with a
     visible decay of a strange particle. It is 4.4 +- 0.9, 8.1 +- 0.5 and
     8.7 +- 0.4 mubarn at 1.44, 2.8 and 4.7 GeV (Ballam et al. 1972,
     Phys. Rev. D 5, 545, Table V). At 9.3 GeV, it is 9.8 +- 0.4 mubarn (Bingham
-    et al. 1973, Phys. Rev. D 8, 1277, Table IV). Integrated over ABBHHM's
-    photon spectrum, these cross sections give 1.36 times the 1185 events with a
-    visible decay that ABBHHM found. Above 2 GeV, they give about 1.6 times as
-    many. The DESY streamer chamber, with tagged photons, gives lower limits in
-    eight bins from 1.6 to 6.3 GeV (Struczinski et al. 1976, Nucl. Phys. B 108,
-    45, Table 2, p. 52, not in the HEPData record). From 2 to 5.8 GeV, its
-    events give int sigma dE/E = 8.2 +- 0.3 (statistical) +- 0.4 (normalization)
-    mubarn. This is 1.5 times ABBHHM's value and 0.95 times SLAC's. The overall
-    normalizations of the chambers differ less. In gamma p -> p K+ K-, SLAC has
-    1.42 +- 0.26 and 0.69 +- 0.15 times ABBHHM's cross section at 2.8 and
-    4.7 GeV (Ballam et al., Table VII, and Bingham et al., Table V, at 9.3 GeV).
-    SLAC's channels without strange particles agree with DESY's (HEPData
-    ins100089, Table 1, the paper's Table 3, p. 53, normalized to a fit of the
-    published total cross sections, +-5 %) to 0.98 +- 0.06 and 1.04 +- 0.09. So
-    the chambers differ in how they found and counted the events with strange
-    particles. The Lambda measured at 20 GeV speak for ABBHHM, because they come
-    from the fragmentation of the target. Their rate changes little with energy
-    (Abe et al. 1984, Phys. Rev. D 29, 1877, Sec. 3). ABBHHM's steps give no
-    more of them at 2.8 and 4.7 GeV than the 5.6 +- 0.2 mubarn measured at
-    20 GeV (Abe et al. 1985, tests/support/measured/strange_20gev.py). SLAC's
-    visible decays need 7.4, 7.8 and 6.8 mubarn of them at 2.8, 4.7 and 9.3 GeV.
+    et al. 1973, Phys. Rev. D 8, 1277, Table IV). The DESY streamer chamber,
+    with tagged photons, gives lower limits in eight bins from 1.6 to 6.3 GeV
+    (Struczinski et al. 1976, Nucl. Phys. B 108, 45, Table 2, p. 52, not in the
+    HEPData record).
   * The code's factors. The code takes ABBHHM's mix of reactions and kaon
     species, and the number of kaons from all three experiments. An experiment's
-    factor on ABBHHM's multi-pion kaons is a ratio of visible decays, each
-    integrated over the step with the weight 1/eps_r. Its numerator is the
-    experiment's visible decays less those of the code's two-body kaons. Its
-    denominator is the visible decays of ABBHHM's multi-pion kaons and of the
-    hyperons that come with them. In the two steps, the factor is 1.38 and 1.53
-    for SLAC and 1 for ABBHHM. For DESY it is 1.37 and 1.45, and at least 1.21
-    and 1.32 if no decay is lost. The code takes the middle of the range of
-    these three factors, 1.19 and 1.27, raised to the least that DESY allows:
-    1.21 and 1.32. Multiplied by these factors and divided by M3's cross section
-    of 120 mubarn, ABBHHM's steps give the rows of M3. Up to 5.8 GeV, the code
-    then has 33 %, 37 %, 32 % and 60 % more K+, K0, K- and anti-K0 than ABBHHM's
-    events give. These kaons give 25 % more visible decays than ABBHHM found and
-    9 % fewer than the SLAC cross sections. At SLAC's four energies, they and
-    the hyperons that balance their strangeness give 3.6, 7.6, 7.1 and
-    9.4 mubarn of visible decays. These are 19 %, 6 %, 18 % and 4 % below SLAC.
-    From 2 to 5.8 GeV they give 7.5 mubarn, 8 % below DESY.
+    factor on ABBHHM's multi-pion kaons is a ratio of visible decays. The
+    script integrates each over the step with the weight 1/eps_r. The numerator
+    is the experiment's visible decays less those of the code's two-body kaons.
+    The denominator is the visible decays of ABBHHM's multi-pion kaons and of
+    the hyperons that come with them. In the two steps, the factor is 1.38 and
+    1.53 for SLAC and 1 for ABBHHM. For DESY it is 1.37 and 1.45. If DESY
+    lost no decay, it is at least 1.21 and 1.32. The code takes the middle of
+    the range of these three factors, 1.19 and 1.27. It then raises this
+    middle to the least that DESY allows: 1.21 and 1.32. ABBHHM's steps times
+    these factors, over the cross section of M3, 120 mubarn, give the rows of
+    M3.
 
-The code's tables are read from src/ by code_tables.py and its Lambda decays by
-tests/support/code_decays.py. The script fails if the code's rows of M2 and M3
-are not the ones derived here."""
+The script also derives the shares of ABBHHM's events that
+tests/support/measured/strange_20gev.py uses at 20 GeV. If the module's values
+are not the derived ones, the script fails."""
 
 import math, os, sys
 
 sys.path.insert(
     1, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
-)  # tests/
+)
 from code_tables import code_it3, code_mpi, two_body_steps
 from support.code_decays import code_short_lived, key
 from support.measured import strange_20gev as g20
 from support.paths import load_derivation
 
-# the code's masses (PDG 2026), the s of kaons/README.md
 derivation = load_derivation("kaon_production")
-# the branching ratios of the kaon decays
 kaon_decays = load_derivation("kaon_decays")
 
-# masses [GeV]
 MP, MKP, MK0, MLAM, MSIG1385 = (
     derivation.MASS[q] for q in ("p", "K+", "K0", "Lambda", "Sigma*+")
 )
 threshold = derivation.threshold
 
 SIG3, EM3, EX3 = (code_it3(n) for n in ("IT3sig", "IT3Em", "IT3Ex"))
-# [emin, emax, chi x 4, sigma of p -> K+, p -> K0, n -> K+, n -> K0]
 KY = two_body_steps()
-MPI = code_mpi()  # [t, eps_min, eps_max, K+, K0, K-, anti-K0, h+, h-, f]:
-# steps of type M(t + 1), protons
+MPI = code_mpi()
 START = min(r[1] for r in MPI)
-M2, M3, M4 = ((EM3[2 * t], EX3[2 * t]) for t in (1, 2, 3))
+M2 = (EM3[2], EX3[2])
 M3_STEPS = sorted(tuple(r[1:3]) for r in MPI if int(r[0]) == 2)
-ABB_TOP = 5.8  # top of ABBHHM's photon spectrum [GeV]
+ABB_TOP = 5.8  # the top of ABBHHM's photon spectrum [GeV]
 SPECIES = ("K+", "K0", "K-", "anti-K0")
 fmt = lambda v, d=2: ", ".join(f"{x:.{d}f}" for x in v)
 
@@ -185,25 +154,13 @@ def lnint(f, a, b):
     return mean(f, a, b, 1) * math.log(b / a)
 
 
-def steps_lnint(table):
-    return sum(r[2] * math.log(r[1] / r[0]) for r in table)
-
-
-E3 = derivation.threshold_span(
-    derivation.NUCLEON, derivation.KAON, ("Lambda",), derivation.PION
-)[0]
 E_Y1385 = threshold(MP, MK0, MSIG1385)
 
-print(
-    f"== M2 ({M2[0]:g}-{M2[1]:g} GeV). Below {E3:.3f} GeV only the two-body"
-    " reactions make a kaon."
-)
-m2 = multi(0.5 * (START + M2[1]))
+print(f"== M2 ({M2[0]:g}-{M2[1]:g} GeV), with kaons from {START:g} GeV")
 
-# cross sections [mub] of reactions with further particles: (E_low,
-# E_high [GeV], sigma ..., error ...)
-# SAPHIR (Schulday et al. 2010, HEPData ins875421). The errors include that of
-# the background subtraction.
+# SAPHIR (Schulday et al. 2010, HEPData ins875421): cross sections [mub] in
+# bins of the photon energy [GeV]. The errors include the error of the
+# background subtraction.
 # gamma p -> K+ Sigma- pi+ (HEPData Table 1, the paper's Table 2):
 SAPHIR_SM = [
     (1.3, 1.4, 0.0028, 0.0026),
@@ -220,9 +177,10 @@ SAPHIR_SM = [
     (2.4, 2.5, 0.2595, 0.03),
     (2.5, 2.6, 0.3339, 0.0243),
 ]
-# gamma p -> K+ Sigma+ pi-, the whole cross section from Sigma+ -> n pi+ and
-# from Sigma+ -> p pi0, then their errors (HEPData Table 2, the paper's
-# Tables 3-4). The last p pi0 error is printed as 0, in a bin not used here.
+# gamma p -> K+ Sigma+ pi- (HEPData Table 2, the paper's Tables 3-4): the whole
+# cross section from Sigma+ -> n pi+ and from Sigma+ -> p pi0, then their
+# errors. The source prints the last p pi0 error as 0. The script does not use
+# that bin.
 SAPHIR_SP = [
     (1.3, 1.4, 0.0116, 0.0067, 0.0076, 0.0113),
     (1.4, 1.5, 0.072, 0.0367, 0.0191, 0.0347),
@@ -242,11 +200,11 @@ SAPHIR_SP_MEAN = [
     (lo, hi, 0.5 * (a + b), 0.5 * math.hypot(ea, eb))
     for lo, hi, a, b, ea, eb in SAPHIR_SP
 ]
-# CBELSA/TAPS (Nanova et al. 2008, HEPData ins781382, with statistical errors):
-# gamma p -> K0 pi0 Sigma+ (Table 13, the paper's Fig. 13), without K*0 Sigma+
-# above 1.85 GeV (sigma_Sigma - sigma_SigmaK*, the paper's Sec. 6.2 and the
-# counts of its Table 1), and gamma p -> K*0 Sigma+ (Table 12), a third of which
-# decays into K0 pi0:
+# CBELSA/TAPS (Nanova et al. 2008, HEPData ins781382, with statistical errors).
+# First gamma p -> K0 pi0 Sigma+ (Table 13, the paper's Fig. 13), without
+# K*0 Sigma+ above 1.85 GeV (sigma_Sigma - sigma_SigmaK*, the paper's Sec. 6.2
+# and the counts of its Table 1). Then gamma p -> K*0 Sigma+ (Table 12). A third
+# of the K*0 decay into K0 pi0.
 CBELSA_K0PI0 = [
     (1.4, 1.5, 0.085, 0.034),
     (1.5, 1.7, 0.0975, 0.0224),
@@ -262,10 +220,10 @@ CBELSA_KSTAR = [
     (2.15, 2.3, 0.5301, 0.0846),
     (2.3, 2.5, 0.5192, 0.0762),
 ]
-# The whole final state K0 pi0 Sigma+ (E_low, E_high, sigma, error), with the
-# errors added as independent. Above 1.85 GeV, where Tables 13 and 12 are
-# anti-correlated, this overstates the error (not used there).
-# share of the K*0 decaying into K0 pi0 (isospin: the rest go into K+ pi-)
+# The whole final state K0 pi0 Sigma+ adds the errors as independent. Above
+# 1.85 GeV, Tables 13 and 12 are anti-correlated, so this overstates the error.
+# The script does not use the error there.
+# Isospin gives the share of the K*0 that decay into K0 pi0.
 K0PI0 = 1 / 3
 CBELSA_K0 = [
     (
@@ -286,28 +244,14 @@ CBELSA_K0 = [
     )
     for lo, hi, s, e in CBELSA_K0PI0
 ]
-# ABBHHM (Erbe et al. 1969), Fig. 29, read off to about 0.02 mub: (E_low,
-# E_high, sigma, error). Read on its own tick marks, the Lambda K0 pi+ panel
-# puts its threshold arrow at 1.17-1.19 GeV (true: 1.168 GeV).
+# ABBHHM (Erbe et al. 1969), Fig. 29, read off to about 0.02 mub. On its own
+# tick marks, the Lambda K0 pi+ panel puts its threshold arrow at
+# 1.17-1.19 GeV. The true threshold is 1.168 GeV.
 ABB_LK0PIP = [
     (1.2, 1.7, 0.74, 0.34),
     (1.7, 2.0, 1.43, 0.59),
     (2.0, 3.5, 0.80, 0.26),
     (3.5, 5.8, 0.22, 0.14),
-]
-ABB_SPKPPIM = [
-    (1.3, 1.5, 0.07, 0.055),
-    (1.5, 2.0, 0.22, 0.085),
-    (2.0, 2.5, 0.73, 0.185),
-    (2.5, 3.0, 0.36, 0.14),
-    (3.0, 3.5, 0.26, 0.135),
-    (3.5, 5.8, 0.19, 0.09),
-]
-ABB_SMKPPIP = [
-    (1.3, 1.5, 0.05, 0.05),
-    (1.5, 2.0, 0.13, 0.06),
-    (2.0, 3.5, 0.24, 0.05),
-    (3.5, 5.8, 0.17, 0.055),
 ]
 ABB_LKPPIPPIM = [
     (1.45, 2.0, 0.03, 0.035),
@@ -330,12 +274,9 @@ ABB_PKK = [
 
 
 def three_body(e, r, lam):
-    """Measured three-body kaon cross sections (K+, K0) [mub] of protons at the
-    photon energy e < 1.5 GeV:
-    K+ Sigma+- pi-+ (SAPHIR), K0 pi0 Sigma+ (CBELSA/TAPS),
-    K0 Lambda pi+ = lam(e) (from ABBHHM's value for 1.2-1.7 GeV) and
-    K+ Lambda pi0 = r x that. The unmeasured K+ Sigma0 pi0 and K0 Sigma0 pi+
-    are each taken equal to K0 pi0 Sigma+."""
+    """This sum is for protons at the photon energy e < 1.5 GeV. The
+    sources are SAPHIR (K+ Sigma+- pi-+), CBELSA/TAPS (K0 pi0 Sigma+) and
+    ABBHHM's value for 1.2-1.7 GeV (K0 Lambda pi+ = lam(e))."""
     k0s = step(CBELSA_K0, e)
     return (
         step(SAPHIR_SP_MEAN, e) + step(SAPHIR_SM, e) + k0s + r * lam(e),
@@ -344,8 +285,8 @@ def three_body(e, r, lam):
 
 
 lo, hi, sig, err = ABB_LK0PIP[0]
-# The same int sigma dE/E, flat or only above the Sigma+(1385) K0 threshold.
-# Most of the reaction goes through that channel there (the paper's Table VII:
+# The form `late` is zero below the threshold of Sigma+(1385) K0. Most of the
+# reaction goes through that channel there (the paper's Table VII:
 # 0.68 +- 0.48 mub for 1.42-2.0 GeV).
 flat = lambda e: sig if lo <= e < hi else 0.0
 late = lambda e: (
@@ -364,38 +305,6 @@ print(
 )
 print("  K+ Lambda pi0 = 0.5 ... 1 x K0 Lambda pi+:")
 
-
-def three_body_errors(r, lam, alpha):
-    """SAPHIR's and CBELSA/TAPS's bins are independent. K0 pi0 Sigma+ counts
-    three times (with the two reactions taken equal to it). K0 Lambda pi+ and
-    K+ Lambda pi0 = r x that have ABBHHM's relative error, fully correlated."""
-    w = lambda lo, hi: mean(
-        lambda e: 1.0 if lo <= e < hi else 0.0, START, M2[1], alpha
-    )
-    var = sum((w(lo, hi) * de) ** 2 for lo, hi, _, de in SAPHIR_SM)
-    var += sum((w(lo, hi) * de) ** 2 for lo, hi, _, de in SAPHIR_SP_MEAN)
-    var += sum((3 * w(lo, hi) * de) ** 2 for lo, hi, _, de in CBELSA_K0)
-    abb = (1 + r) * mean(lam, START, M2[1], alpha) * err / sig
-    return math.sqrt(var + abb**2), math.sqrt(var)
-
-
-for alpha in (0, 1, 2):
-    vals, rel, others = [], [], []
-    for lam in (late, flat):
-        for r in (0.5, 1.0):
-            v = mean(lambda e: sum(three_body(e, r, lam)), START, M2[1], alpha)
-            e_all, e_others = three_body_errors(r, lam, alpha)
-            vals.append(v)
-            rel.append(e_all / v)
-            others.append(e_others)
-    print(
-        f"    weight e^-{alpha}: {min(vals):.2f}-{max(vals):.2f},"
-        f" error {min(rel):.0%}-{max(rel):.0%} (ABBHHM's K0 Lambda pi+ alone"
-        f" {err / sig:.0%}; SAPHIR's and CBELSA/TAPS's reactions"
-        f" {max(others):.2f} mub); the code (M2): K+ {m2[0]:.3f},"
-        f" K0 {m2[1]:.3f}, together {m2[0] + m2[1]:.3f}"
-    )
-# the code's M2 (weight 1/E, as for the steps of M3)
 kp_vals, k0_vals = (
     [
         mean(lambda e: three_body(e, r, lam)[i], START, M2[1], 1)
@@ -420,14 +329,15 @@ print(
     f" {fmt(m2_have, 4)}" + (" (the same)" if m2_same else " (DIFFERENT)")
 )
 
-print(f"\n== M3 ({M3[0]:g}-{M3[1]:g} GeV) and M4 ({M4[0]:g}-{M4[1]:g} GeV)")
-# Visibility of a decay in the bubble chamber: the branching ratio into charged
-# particles over ABBHHM's correction for decays outside the chamber or too close
-# to the vertex. The branching ratios are Lambda -> p pi- (the code's,
-# physics/decays.mojo) and K0_S -> pi+ pi- (as in kaons/README.md, where a K0
-# is a K0_S half the time). V_KCH: few K+- decay in the chamber (an estimate).
+print(f"\n== M3 ({M3_STEPS[0][0]:g}-{M3_STEPS[-1][1]:g} GeV)")
+# The visibility is the branching ratio into charged particles over ABBHHM's
+# correction for decays outside the bubble chamber or too close to the vertex.
+# The branching ratios are Lambda -> p pi- (the code's,
+# physics/decay/short_lived.mojo) and K0_S -> pi+ pi- (as in kaons/README.md,
+# where a K0 is a K0_S half the time).
+# V_KCH is an estimate: few K+- decay in the chamber.
 LAMBDA_MODES = code_short_lived()["Lambda"]
-# the code renormalizes the table to its sum
+# The code renormalizes the table to its sum.
 BR_LAMBDA = float(
     sum(md["br"] for md in LAMBDA_MODES if md["fs"] == key(["p", "pi-"]))
     / sum(md["br"] for md in LAMBDA_MODES)
@@ -448,11 +358,11 @@ def vis(*p):
     return 1.0 - q
 
 
-# ABBHHM, Table VI: (reaction, events with a visible decay (column B, ambiguous
-# ones apportioned), kaons (K+, K0, K-, anti-K0), probability of a visible
-# decay, class: 2 two-body, Y with a hyperon and further particles, KK with
-# K anti-K). p K+ K- and p K+ K- pi+ pi- include the events without a visible
-# decay (107 and 20), found by kinematics and ionization.
+# ABBHHM, Table VI. The events are those with a visible decay (column B, with
+# the ambiguous ones apportioned). p K+ K- and p K+ K- pi+ pi- include the
+# events without a visible decay (107 and 20), which ABBHHM found by
+# kinematics and ionization. (Sigma0, Lambda) is ABBHHM's brace of Sigma0 over
+# Lambda (either hyperon).
 TABLE_VI = [
     ("Lambda K+", 186, (1, 0, 0, 0), vis(V_LAM), "2"),
     ("Sigma+ K0", 18, (0, 1, 0, 0), vis(V_SIGP, V_K0), "2"),
@@ -473,7 +383,8 @@ TABLE_VI = [
     ("Sigma0 K+ pi+ pi-", 6, (1, 0, 0, 0), vis(V_LAM), "Y"),
     ("Sigma- K0 pi+ pi+", 10, (0, 1, 0, 0), vis(V_SIGM, V_K0), "Y"),
     ("p K0 anti-K0 pi0 (pi0 ...)", 5, (0, 1, 0, 1), vis(V_K0, V_K0), "KK"),
-    # seen only when a K+- decays in the chamber
+    # An event of this reaction is visible only when a K+- decays in the
+    # chamber.
     ("n K+ K- pi+ (pi0 ...)", 7, (1, 0, 1, 0), vis(V_KCH, V_KCH), "KK?"),
     ("n K0 anti-K0 pi+ (pi0 ...)", 12, (0, 1, 0, 1), vis(V_K0, V_K0), "KK"),
     ("Sigma+ K+ pi- pi0 (pi0 ...)", 31, (1, 0, 0, 0), vis(V_SIGP), "Y"),
@@ -485,7 +396,7 @@ TABLE_VI = [
         "Y",
     ),
     ("Sigma- K+ pi+ pi0 (pi0 ...)", 13, (1, 0, 0, 0), vis(V_SIGM), "Y"),
-    # printed Xi- K+ anti-K0 pi+, which violates strangeness
+    # The paper prints Xi- K+ anti-K0 pi+, which violates strangeness.
     ("Xi- K+ K0 pi+ (pi0 ...)", 1, (1, 1, 0, 0), 0.95, "Y"),
     ("p K+ K- pi+ pi-", 5 + 20, (1, 0, 1, 0), 1.0, "KK"),
     ("Lambda K0 pi+ pi+ pi-", 7, (0, 1, 0, 0), vis(V_LAM, V_K0), "Y"),
@@ -545,7 +456,7 @@ TABLE_VI = [
         "Y",
     ),
 ]
-# the sums of the paper's table
+# These are the sums of the paper's table.
 assert sum(n for _, n, _, _, _ in TABLE_VI) == 1185 + 107 + 20
 CLASSES = ("2", "Y", "KK", "KK?")
 seen = {c: sum(n for _, n, _, _, cls in TABLE_VI if cls == c) for c in CLASSES}
@@ -579,43 +490,12 @@ print(
     "    int sigma dE/E of the code's two-body steps (protons):"
     f" {ln2:.2f} mub, so {1 / per_event:.0f} events per mub"
 )
-# those with cross sections (Fig. 29, Table V)
-ABB_FIG = [
-    ("Lambda K0 pi+", ABB_LK0PIP),
-    ("Sigma+ K+ pi-", ABB_SPKPPIM),
-    ("Sigma- K+ pi+", ABB_SMKPPIP),
-    ("Lambda K+ pi+ pi-", ABB_LKPPIPPIM),
-    ("p K+ K-", ABB_PKK),
-]
-for name, table in ABB_FIG:
-    ev = corrected(name)
-    print(
-        f"      (the paper's own cross section of {name}: int sigma dE/E ="
-        f" {steps_lnint(table):.2f} mub for {ev:.0f}"
-        f" events: {ev / steps_lnint(table):.0f} per mub)"
-    )
 data_Y = per_event * made["Y"]
-data_KK = (per_event * made["KK"], per_event * (made["KK"] + made["KK?"]))
 m_Y = lambda e: hyp(multi(e))
-m_KK = lambda e: kkbar(multi(e))
-code_Y, code_KK = lnint(m_Y, M2[0], ABB_TOP), lnint(m_KK, M2[0], ABB_TOP)
 print(
     f"    int sigma dE/E up to {ABB_TOP:g} GeV, with a hyperon and further"
-    f" particles: {data_Y:.2f} mub; the code {code_Y:.2f}"
-    f" ({code_Y / data_Y - 1:+.0%}) (M2 {lnint(m_Y, *M2):.2f},"
-    f" M3 {lnint(m_Y, *M3):.2f}, M4 up to {ABB_TOP:g} GeV"
-    f" {lnint(m_Y, M4[0], ABB_TOP):.2f})"
+    f" particles: {data_Y:.2f} mub"
 )
-print(
-    f"    with K anti-K: {data_KK[0]:.2f}-{data_KK[1]:.2f} mub; the code"
-    f" {code_KK:.2f} ({code_KK / data_KK[0] - 1:+.0%} ..."
-    f" {code_KK / data_KK[1] - 1:+.0%}) (M3 {lnint(m_KK, *M3):.2f}, M4 up to"
-    f" {ABB_TOP:g} GeV {lnint(m_KK, M4[0], ABB_TOP):.2f})"
-)
-for i, name in enumerate(SPECIES):
-    d = per_event * (kaons["Y"][i] + kaons["KK"][i] + kaons["KK?"][i])
-    c = lnint(lambda e: multi(e)[i], M2[0], ABB_TOP)
-    print(f"      {name:8s} {d:.2f} mub; the code {c:.2f} ({c / d - 1:+.0%})")
 LAMBDA_OR_SIGMA0 = ("Lambda", "Sigma0", "(Sigma0, Lambda)")
 lam, sgp, sgm = (
     sum(
@@ -632,28 +512,6 @@ print(
 )
 V_Y = fl * V_LAM + fp * V_SIGP + fm * V_SIGM
 
-print(
-    "    the five reactions with further particles whose cross sections the"
-    " paper gives, together [mub]:"
-)
-for lo, hi in [
-    (1.25, 1.5),
-    (1.5, 1.75),
-    (1.75, 2.05),
-    (2.05, 2.5),
-    (2.5, 3.0),
-    (3.0, 3.5),
-    (3.5, 5.8),
-]:
-    e = 0.5 * (lo + hi)
-    s5 = sum(step(t, e) for _, t in ABB_FIG)
-    print(f"      {lo:.2f}-{hi:.2f} GeV: {s5:.2f}")
-five = corrected(*(nm for nm, _ in ABB_FIG))
-print(
-    f"      (they are {five / (made['Y'] + made['KK'] + made['KK?']):.0%} of"
-    " the events with further particles)"
-)
-
 print("  the two steps of M3 from ABBHHM [mub]:")
 (LO1, LO2), (HI1, HI2) = M3_STEPS
 L_LO, L_HI = math.log(LO2 / LO1), math.log(ABB_TOP / HI1)
@@ -661,25 +519,17 @@ step_mean = lambda table, a, b: (
     lnint(lambda e: step(table, e), a, b) / math.log(b / a)
 )
 # The lower step counts only the K anti-K events without further particles,
-# as those with a pion start at 1.8 GeV.
+# because those with a pion start at 1.8 GeV.
 THREE = ("p K+ K-", "p K0 anti-K0 (pi0 ...)", "n K+ anti-K0 (pi0 ...)")
 kk_lo = step_mean(ABB_PKK, LO1, LO2) * corrected(*THREE) / corrected("p K+ K-")
 kk_hi = [
     step_mean(ABB_PKK, HI1, HI2) * x / corrected("p K+ K-")
     for x in (made["KK"], made["KK"] + made["KK?"])
 ]
-# With a hyperon, lower step: the reactions with three pions, from 1.7-1.9 GeV
-# on, are left out. Upper limit: the measured reactions scaled to all events
-# with a hyperon, as if all rose as early. SAPHIR's Sigma+- K+ pi-+ cover the
-# step in ten bins (2-3 % errors on the step means), ABBHHM's in two (21-23 %).
+# The lower step with a hyperon leaves out the reactions with three pions (from
+# 1.7-1.9 GeV on). SAPHIR's Sigma+- K+ pi-+ cover the step in ten bins, and
+# ABBHHM's cover it in two.
 MEASURED = (ABB_LK0PIP, SAPHIR_SP_MEAN, SAPHIR_SM, ABB_LKPPIPPIM, CBELSA_K0)
-MEASURED_ABBHHM = (
-    ABB_LK0PIP,
-    ABB_SPKPPIM,
-    ABB_SMKPPIP,
-    ABB_LKPPIPPIM,
-    CBELSA_K0,
-)
 TWO_PIONS = (
     "Sigma+ K0 pi+ pi-",
     "Sigma0 K+ pi+ pi-",
@@ -693,15 +543,7 @@ assert all(
     for name in TWO_PIONS
 )
 y_meas = sum(step_mean(t, LO1, LO2) for t in MEASURED)
-y_meas_abb = sum(step_mean(t, LO1, LO2) for t in MEASURED_ABBHHM)
 STEP_LO, STEP_HI = f"{LO1:g}-{LO2:g} GeV", f"{HI1:g}-{HI2:g} GeV"
-print(
-    f"    {STEP_LO}, Sigma+ K+ pi- and Sigma- K+ pi+ (mean with the weight"
-    f" 1/E): SAPHIR {step_mean(SAPHIR_SP_MEAN, LO1, LO2):.3f} and"
-    f" {step_mean(SAPHIR_SM, LO1, LO2):.3f} mub, ABBHHM (Fig. 29)"
-    f" {step_mean(ABB_SPKPPIM, LO1, LO2):.3f} and"
-    f" {step_mean(ABB_SMKPPIP, LO1, LO2):.3f}"
-)
 partners = [
     r * step_mean(ABB_LK0PIP, LO1, LO2) + 2 * step_mean(CBELSA_K0, LO1, LO2)
     for r in (0.5, 1.0)
@@ -712,44 +554,20 @@ two_pions = (
     / corrected("Lambda K+ pi+ pi-")
 )
 y_lo = [y_meas + x + two_pions for x in partners]
-measured_events = corrected(
-    "Lambda K0 pi+",
-    "Sigma+ K+ pi-",
-    "Sigma- K+ pi+",
-    "Lambda K+ pi+ pi-",
-    "Sigma+ K0 pi0 (pi0 ...)",
-)
-y_lo_max = y_meas * made["Y"] / measured_events
 y_hi = lambda lower: (data_Y - lnint(m_Y, *M2) - lower * L_LO) / L_HI
-code_lo, code_hi = multi(math.sqrt(LO1 * LO2)), multi(math.sqrt(HI1 * HI2))
 print(
     f"    {STEP_LO}, with a hyperon and further particles: {y_meas:.1f} in the"
-    f" measured reactions ({measured_events / made['Y']:.0%} of the events),"
-    f" + {partners[0]:.1f}-{partners[1]:.1f} for their three-body partners,"
-    f" + {two_pions:.1f} for the other reactions with two pions:"
-    f" {y_lo[0]:.1f}-{y_lo[1]:.1f} (at most {y_lo_max:.1f}); the code"
-    f" {hyp(code_lo):.2f}"
+    f" measured reactions, + {partners[0]:.1f}-{partners[1]:.1f} for their"
+    f" three-body partners, + {two_pions:.1f} for the other reactions with"
+    f" two pions: {y_lo[0]:.1f}-{y_lo[1]:.1f}"
 )
-print(
-    f"    {STEP_LO}, with K anti-K: {kk_lo:.2f}; the code {kkbar(code_lo):.2f}"
-)
+print(f"    {STEP_LO}, with K anti-K: {kk_lo:.2f}")
 print(
     f"    {STEP_HI}, with a hyperon and further particles"
     f" (the rest of the events up to {ABB_TOP:g} GeV):"
     f" {y_hi(y_lo[1]):.1f}-{y_hi(y_lo[0]):.1f}"
-    f" (at least {y_hi(y_lo_max):.1f}); the code {hyp(code_hi):.2f}"
 )
-print(
-    f"    {STEP_HI}, with K anti-K: {kk_hi[0]:.1f}-{kk_hi[1]:.1f}; the code"
-    f" {kkbar(code_hi):.2f}"
-)
-y_lo_abb = [y_meas_abb + x + two_pions for x in partners]
-print(
-    "    (with ABBHHM's cross sections of Sigma+- K+ pi-+ instead of"
-    f" SAPHIR's: {y_meas_abb:.1f} in the measured reactions,"
-    f" {y_lo_abb[0]:.1f}-{y_lo_abb[1]:.1f} at {STEP_LO} and"
-    f" {y_hi(y_lo_abb[1]):.1f}-{y_hi(y_lo_abb[0]):.1f} at {STEP_HI})"
-)
+print(f"    {STEP_HI}, with K anti-K: {kk_hi[0]:.1f}-{kk_hi[1]:.1f}")
 k_y = [kaons["Y"][i] / made["Y"] for i in range(4)]
 k_three = [
     sum(n / v * k[i] for nm, n, k, v, _ in TABLE_VI if nm in THREE)
@@ -771,7 +589,7 @@ print(
 )
 
 
-# the K0 shares by hyperon, as strange_20gev.py takes them for 20 GeV
+# strange_20gev.py takes these K0 shares by hyperon for 20 GeV.
 def k0_share_of(prefixes, classes=("Y",)):
     k0 = sum(
         n / v * k[1]
@@ -795,11 +613,8 @@ print(
     "    K0 among the kaons of the events with a hyperon and further"
     " particles: "
     + ", ".join(f"with {h} {v:.2f}" for h, v in k0_by_hyperon.items())
-    + "; with the two-body events too, with Lambda or Sigma0"
-    f" {k0_share_of(LAMBDA_OR_SIGMA0, ('Y', '2')):.2f}"
 )
-# strange_20gev.py's shares of these events, to their two decimals
-# K0 among the kaons (i = 1), anti-K0 among the antikaons (i = 3)
+# strange_20gev.py gives the shares of these events to two decimals.
 pair_share = lambda k, i: k[i] / (k[i - 1] + k[i])
 for name, value in (
     ("LAMBDA_SHARE_ABBHHM", fl),
@@ -817,30 +632,6 @@ for name, value in (
 assert [f"{v}" for v in g20.ANTI_K0_SHARE_RANGE] == [
     f"{v:.2f}" for v in sorted(pair_share(k, 3) for k in k_kk)
 ]
-lo_species = [[y * k_y[i] + kk_lo * k_three[i] for i in range(4)] for y in y_lo]
-hi_species = [
-    [y * k_y[i] + kk * k[i] for i in range(4)]
-    for y, kk, k in (
-        (y_hi(y_lo[1]), kk_hi[0], k_kk[0]),
-        (y_hi(y_lo[0]), kk_hi[1], k_kk[1]),
-    )
-]
-for label, d, c in (
-    (STEP_LO, lo_species, code_lo),
-    (STEP_HI, hi_species, code_hi),
-):
-    span = lambda x, y: (
-        f"{x:.2f}"
-        if f"{x:.2f}" == f"{y:.2f}"
-        else f"{min(x, y):.2f}-{max(x, y):.2f}"
-    )
-    print(
-        f"    {label}: "
-        + ", ".join(
-            f"{name} {span(d[0][i], d[1][i])}" for i, name in enumerate(SPECIES)
-        )
-        + f"; the code {fmt(c)}"
-    )
 y_mid = 0.5 * (y_lo[0] + y_lo[1])
 mid_lo = [y_mid * k_y[i] + kk_lo * k_three[i] for i in range(4)]
 mid_hi = [
@@ -860,16 +651,14 @@ for label, d in ((STEP_LO, mid_lo), (STEP_HI, mid_hi)):
         + f"; with a hyperon {hyp(d):.2f}, with K anti-K {kkbar(d):.2f}"
     )
 
-# SLAC: (E [GeV], events with a visible strange-particle decay [mub], error)
+# SLAC: (E [GeV], events with a visible decay of a strange particle [mub],
+# error)
 SLAC = [(1.44, 4.4, 0.9), (2.8, 8.1, 0.5), (4.7, 8.7, 0.4), (9.3, 9.8, 0.4)]
 print(
-    "  SLAC: events with a visible strange-particle decay [mub], measured and"
-    " from the code's kaons"
-)
-print(
-    f"    (visible: Lambda -> p pi- {V_LAM:.2f}, K0 -> pi+ pi- {V_K0:.2f},"
-    f" Sigma+ {V_SIGP:.2f}, Sigma- {V_SIGM:.2f}, K+- {V_KCH}; a hyperon of"
-    f" the events with further particles {V_Y:.2f})"
+    "  the probability of a visible decay: Lambda -> p pi-"
+    f" {V_LAM:.2f}, K0 -> pi+ pi- {V_K0:.2f}, Sigma+ {V_SIGP:.2f}, Sigma-"
+    f" {V_SIGM:.2f}, K+- {V_KCH}; a hyperon of the events with further"
+    f" particles {V_Y:.2f}"
 )
 
 
@@ -889,25 +678,12 @@ def code_visible(e, mf=multi, v=None):
     vy = (kp + k0 - km - k0b) * (
         (1 - f0) * vis(v_y, v_kch) + f0 * vis(v_y, v_k0)
     )
-    # an antikaon with a K+ or a K0 in the proportion of the type's kaons
     vkk = km * ((1 - f0) * vis(v_kch, v_kch) + f0 * vis(v_k0, v_kch)) + k0b * (
         (1 - f0) * vis(v_k0, v_kch) + f0 * vis(v_k0, v_k0)
     )
     return v2, vy, vkk
 
 
-for e, visible, err in SLAC:
-    v2, vy, vkk = code_visible(e)
-    print(
-        f"    {e:5.2f} GeV: measured {visible:.1f} +- {err:.1f}; the code"
-        f" {v2 + vy + vkk:.1f} (two-body {v2:.2f}, with a hyperon and further"
-        f" particles {vy:.2f}, with K anti-K {vkk:.2f}):"
-        f" {(v2 + vy + vkk) / visible - 1:+.0%}"
-    )
-
-# ABBHHM against SLAC, without the code's multiplicities. ABBHHM: its events
-# with a visible decay, normalized by its two-body ones to the visible decays of
-# the code's two-body steps.
 E_THR = threshold(MP, MKP, MLAM)
 PTS = [(E_THR, 0.0)] + [(e, v) for e, v, _ in SLAC]
 
@@ -919,213 +695,12 @@ def slac_visible(e):
     return 0.0
 
 
-ln2_visible = sum(
-    (r[6] * V_LAM + r[7] * vis(V_SIGP, V_K0)) * math.log(r[1] / r[0])
-    for r in KY
-)
-abbhhm = 1185 * ln2_visible / seen["2"]
-slac = lnint(slac_visible, E_THR, ABB_TOP)
-code_vis = lambda e: sum(code_visible(e))
-code = lnint(code_vis, E_THR, ABB_TOP)
-print(
-    f"  events with a visible decay up to {ABB_TOP:g} GeV, int sigma dE/E:"
-    f" ABBHHM {abbhhm:.1f} mub (1185 events, {seen['2']} of them two-body for"
-    f" {ln2_visible:.2f} mub), SLAC {slac:.1f} mub ({slac / abbhhm:.2f} times"
-    f" as many), the code {code:.1f} mub ({code / abbhhm - 1:+.0%} and"
-    f" {code / slac - 1:+.0%})"
-)
-E2 = 2.0
-below = lnint(code_vis, E_THR, E2)
-slac2, code2, L2 = (
-    lnint(slac_visible, E2, ABB_TOP),
-    lnint(code_vis, E2, ABB_TOP),
-    math.log(ABB_TOP / E2),
-)
-print(
-    f"    above {E2:g} GeV (the code's {below:.1f} mub below"
-    f" {E2:g} GeV taken off): ABBHHM {abbhhm - below:.1f}, SLAC"
-    f" {slac2:.1f}, the code {code2:.1f} mub; per unit ln E:"
-    f" {(abbhhm - below) / L2:.1f}, {slac2 / L2:.1f} and {code2 / L2:.1f} mub"
-)
-
-# gamma p -> p K+ K-, given by both: SLAC (Ballam et al., Table VII: photons of
-# 2.4-3.3 and 4.1-5.3 GeV, their note 24) against ABBHHM's Table V over the same
-# photon energies
-print(
-    "  gamma p -> p K+ K- [mub], SLAC against ABBHHM over the same"
-    " photon energies:"
-)
-SLAC_PKK = [(2.8, 2.4, 3.3, 1.0, 0.1), (4.7, 4.1, 5.3, 0.7, 0.1)]
-for e, lo, hi, sig, err in SLAC_PKK:
-    parts = [
-        (min(b, hi) - max(a, lo), v, dv)
-        for a, b, v, dv in ABB_PKK
-        if min(b, hi) > max(a, lo)
-    ]
-    width = sum(w for w, _, _ in parts)
-    abb = sum(w * v for w, v, _ in parts) / width
-    abb_err = math.sqrt(sum((w * dv) ** 2 for w, _, dv in parts)) / width
-    ratio = sig / abb
-    print(
-        f"    {e} GeV: SLAC {sig} +- {err}, ABBHHM {abb:.2f}"
-        f" +- {abb_err:.2f}: ratio {ratio:.2f}"
-        f" +- {ratio * math.hypot(err / sig, abb_err / abb):.2f}"
-    )
-# with pions as well (SLAC, and Bingham et al., Table V, at 9.3 GeV):
-# p K+ K-, p K+ K- pi+ pi-, p K+ K- 2pi+ 2pi-
-SLAC_CHARGED = [
-    (2.8, (1.0, 0.01, 0.0)),
-    (4.7, (0.7, 0.3, 0.0)),
-    (9.3, (0.58, 0.46, 0.06)),
-]
-print(
-    "    K+ K- with a proton and charged pions only (SLAC), and the K anti-K"
-    " events of the code:"
-)
-for e, parts in SLAC_CHARGED:
-    kk = kkbar(multi(e))
-    print(
-        f"      {e} GeV: {' + '.join(f'{x:g}' for x in parts)} ="
-        f" {sum(parts):.2f}; the code {kk:.2f} ({sum(parts) / kk:.0%} of them)"
-    )
-
-# The Lambda that each experiment needs. ABBHHM: its Lambda share of the
-# hyperons with further particles, plus the two-body K+ Lambda, K+ Sigma0
-# (Sigma0 -> Lambda gamma).
-print(
-    "  Lambda (with those from Sigma0) [mub]; measured at 20 GeV:"
-    f" {g20.LAMBDA[0]:.2f} +- {g20.LAMBDA[1]:.2f} (Abe et al. 1985;"
-    f" {g20.LAMBDA[0] - g20.ANTI_LAMBDA[0]:.2f} less the anti-Lambda;"
-    f" the code {g20.lambda_share() * m_Y(20.0):.2f} with the share of Lambda"
-    f" among the hyperons measured there, {g20.lambda_share():.2f});"
-    f" below 10 GeV with the share of ABBHHM, {fl:.2f}:"
-)
-for e, visible, err in SLAC[1:]:
-    v2, vy, vkk = code_visible(e)
-    need = m_Y(e) * (visible - v2 - vkk) / vy
-    print(
-        f"    {e} GeV: the code {fl * m_Y(e) + two_body(e)[0]:.1f}; for the"
-        f" visible decays of SLAC {fl * need + two_body(e)[0]:.1f}"
-        f" ({need:.1f} mub of events with a hyperon and further particles"
-        f" instead of {m_Y(e):.1f})"
-    )
-
-# SLAC's normalization, channels without strange particles [mub]. DESY
-# (Struczinski et al. 1976, HEPData ins100089, Table 1): linear in ln E between
-# its bin middles, plus its 5 % normalization error (independent of energy).
-# SLAC: Ballam et al. 1972, Table VII.
-DESY_NORM = 0.05
-DESY_BINS = [
-    (1.6, 1.9),
-    (1.9, 2.1),
-    (2.1, 2.3),
-    (2.3, 2.6),
-    (2.6, 3.25),
-    (3.25, 4.0),
-    (4.0, 5.0),
-    (5.0, 6.3),
-]
-DESY = {
-    "p pi+ pi-": (
-        [41.7, 39.7, 38.5, 33.8, 28.1, 23.4, 22.5, 19.5],
-        [2.3, 2.4, 2.4, 1.7, 1.6, 1.2, 2.0, 1.8],
-    ),
-    "p pi+ pi- pi0": (
-        [25.9, 25.0, 26.0, 23.6, 23.2, 18.8, 18.0, 14.4],
-        [1.7, 1.8, 2.1, 1.3, 1.3, 1.4, 1.6, 1.5],
-    ),
-    "n 2pi+ pi-": (
-        [8.0, 11.4, 9.1, 9.5, 11.3, 9.8, 7.9, 7.7],
-        [0.8, 1.1, 1.0, 0.7, 0.8, 0.9, 1.3, 1.3],
-    ),
-    "3 prongs, more neutrals": (
-        [17.9, 19.0, 23.6, 27.2, 30.2, 35.0, 29.8, 31.8],
-        [1.1, 1.3, 1.7, 1.3, 1.4, 1.9, 2.3, 2.4],
-    ),
-    "p 2pi+ 2pi-": (
-        [3.0, 2.9, 2.0, 3.4, 4.5, 4.4, 5.5, 5.4],
-        [1.0, 0.8, 0.6, 0.6, 0.6, 0.5, 0.5, 0.4],
-    ),
-    "p 2pi+ 2pi- pi0": (
-        [0.0, 0.3, 0.6, 1.4, 2.7, 4.0, 5.7, 7.4],
-        [0.0, 0.2, 0.2, 0.3, 0.5, 0.5, 0.6, 0.6],
-    ),
-    "n 3pi+ 2pi-": (
-        [0.0, 0.1, 0.2, 0.3, 0.5, 1.5, 2.3, 2.2],
-        [0.0, 0.1, 0.2, 0.1, 0.2, 0.3, 0.3, 0.3],
-    ),
-    "5 prongs, more neutrals": (
-        [0.3, 0.3, 0.4, 1.3, 2.3, 4.1, 7.1, 10.5],
-        [0.3, 0.2, 0.2, 0.4, 0.5, 0.6, 0.9, 1.1],
-    ),
-}
-# The channels with more neutrals are those with a proton plus those with a
-# neutron.
-SLAC_CHANNELS = {
-    "p pi+ pi-": ((30.9, 1.2), (20.5, 0.8)),
-    "p pi+ pi- pi0": ((24.9, 1.5), (15.1, 1.5)),
-    "n 2pi+ pi-": ((10.1, 1.3), (7.2, 2.0)),
-    "3 prongs, more neutrals": (
-        (14.0 + 11.2, math.hypot(2.0, 0.9)),
-        (20.8 + 16.3, math.hypot(3.9, 2.3)),
-    ),
-    "p 2pi+ 2pi-": ((4.1, 0.3), (5.1, 0.3)),
-    "p 2pi+ 2pi- pi0": ((3.2, 0.3), (7.0, 0.6)),
-    "n 3pi+ 2pi-": ((0.4, 0.07), (1.6, 0.5)),
-    "5 prongs, more neutrals": (
-        (0.2 + 0.2, math.hypot(0.15, 0.08)),
-        (3.2 + 1.6, math.hypot(0.7, 0.3)),
-    ),
-}
-
-
-def desy_at(name, e):
-    mid = [math.sqrt(a * b) for a, b in DESY_BINS]
-    vals, errs = DESY[name]
-    for i in range(len(mid) - 1):
-        if mid[i] <= e <= mid[i + 1]:
-            w = math.log(e / mid[i]) / math.log(mid[i + 1] / mid[i])
-            return (
-                (1 - w) * vals[i] + w * vals[i + 1],
-                math.hypot((1 - w) * errs[i], w * errs[i + 1]),
-            )
-    raise ValueError(e)
-
-
-print(
-    "  the normalisation of SLAC: channels without strange particles,"
-    " SLAC (Ballam et al., Table VII) against the DESY streamer chamber"
-    " (Struczinski et al. 1976, normalised to the published total cross"
-    " sections, +-5 % included) [mub]:"
-)
-CHANNELS = list(DESY)  # four with three prongs, then four with five
-for j, e in enumerate((2.8, 4.7)):
-    parts = []
-    for label, names in [
-        ("p pi+ pi-", ["p pi+ pi-"]),
-        ("3 prongs", CHANNELS[:4]),
-        ("5 prongs", CHANNELS[4:]),
-    ]:
-        sv = sum(SLAC_CHANNELS[n][j][0] for n in names)
-        se = math.sqrt(sum(SLAC_CHANNELS[n][j][1] ** 2 for n in names))
-        dv = sum(desy_at(n, e)[0] for n in names)
-        de = math.hypot(
-            math.sqrt(sum(desy_at(n, e)[1] ** 2 for n in names)), DESY_NORM * dv
-        )
-        r = sv / dv
-        parts.append(
-            f"{label} {sv:.1f} against {dv:.1f}: {r:.2f}"
-            f" +- {r * math.hypot(se / sv, de / dv):.2f}"
-        )
-    print(f"    {e} GeV: " + "; ".join(parts))
-
 # DESY's events with a visible decay (V or kink) of a strange particle
-# (Struczinski et al. 1976, Table 2, p. 52), normalized as its channels. They
-# are lower limits, not corrected for decays outside the visible volume or
-# within the vertex resolution (p. 51). A vertex needs two tracks. So they can
-# also lack the events whose only charged particle from the vertex comes with a
-# V (most two-body ones). With no decay lost, the visibilities are the
-# branching ratios alone (K+- still 0.05).
+# (Struczinski et al. 1976, Table 2, p. 52), normalized to a fit of the
+# published total cross sections. They are lower limits, because they have no
+# correction for decays outside the visible volume or within the vertex
+# resolution (p. 51). With no decay lost, the visibilities are the branching
+# ratios alone (K+- still 0.05).
 DESY_VISIBLE = [
     (1.6, 1.9, 5.2, 0.6),
     (1.9, 2.1, 5.9, 0.7),
@@ -1137,42 +712,6 @@ DESY_VISIBLE = [
     (5.0, 6.3, 8.7, 0.9),
 ]
 V_NO_LOSS = (BR_LAMBDA, BR_K0_PIPI, 1.0, 1.0, V_KCH)
-V_NO_LOSS_K = V_NO_LOSS[:4] + (0.25,)
-print(
-    "  DESY streamer chamber: events with a visible strange-particle decay"
-    " [mub], measured (not corrected for the decays it could not see) and the"
-    " code with ABBHHM's visibilities / with no decay lost / and K+- visible"
-    " in 0.25 (two-body part):"
-)
-for lo, hi, val, err in DESY_VISIBLE:
-    c, c0, ck = (
-        mean(lambda e: sum(code_visible(e, v=v)), lo, hi, 1)
-        for v in (None, V_NO_LOSS, V_NO_LOSS_K)
-    )
-    tb = mean(lambda e: code_visible(e)[0], lo, hi, 1)
-    print(
-        f"    {lo:.2f}-{hi:.2f} GeV: {val:.1f} +- {err:.1f}; the code {c:.1f}"
-        f" ({c / val - 1:+.0%}) / {c0:.1f} ({c0 / val - 1:+.0%}) / {ck:.1f}"
-        f" ({ck / val - 1:+.0%}) ({tb:.1f})"
-    )
-
-desy = lnint(lambda e: step(DESY_VISIBLE, e), E2, ABB_TOP)
-desy_err = math.sqrt(
-    sum(
-        (err * math.log(min(hi, ABB_TOP) / max(lo, E2))) ** 2
-        for lo, hi, _, err in DESY_VISIBLE
-        if hi > E2
-    )
-)
-c0 = lnint(lambda e: sum(code_visible(e, v=V_NO_LOSS)), E2, ABB_TOP)
-print(
-    f"    int sigma dE/E from {E2:g} to {ABB_TOP:g} GeV: DESY {desy:.2f}"
-    f" +- {desy_err:.2f} (stat.) +- {DESY_NORM * desy:.2f} (norm.) mub,"
-    f" {desy / (abbhhm - below):.2f} times ABBHHM ({abbhhm - below:.2f}) and"
-    f" {desy / slac2:.2f} times SLAC ({slac2:.2f}); the code {code2:.2f}"
-    f" ({code2 / desy - 1:+.0%}), with no decay lost {c0:.2f}"
-    f" ({c0 / desy - 1:+.0%})"
-)
 
 
 def abbhhm_multi(e):

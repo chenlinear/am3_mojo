@@ -1,14 +1,15 @@
-import hashlib, json, os, subprocess, sys
+import hashlib, json, os, sys
 
 import numpy as np
 
+from support.harness import stdout_of
 from support.paths import (
     CACHE_SUFFIX,
     LABELS,
+    REFERENCE_SUFFIX,
     SUPPORT,
     built_from_another_patch,
     module_fingerprint,
-    module_mtime,
     results_dir,
 )
 
@@ -29,23 +30,16 @@ def _run(script, env=None, capture=False, **opts):
     args = [
         x for k, v in opts.items() if v is not None for x in ("--" + k, str(v))
     ]
-    r = subprocess.run(
+    out = stdout_of(
         [PY, os.path.join(SUPPORT, script)] + args,
         env={**os.environ, **(env or {})},
-        text=True,
-        stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
     )
-    if r.returncode != 0:
-        raise RuntimeError(
-            f"{script} {' '.join(args)} failed:\n{r.stderr[-3000:]}"
-        )
-    return json.loads(r.stdout.strip().splitlines()[-1]) if capture else None
+    return json.loads(out.strip().splitlines()[-1]) if capture else None
 
 
 def save_npz(out, **arrays):
-    """A reader never sees a part of the file, and a run that is stopped, or two
-    runs at once, leave a whole file. (If the file is written in place, a
+    """A reader never sees a part of the file. A stopped run, or two runs at
+    once, leave a whole file. (If the function writes the file in place, a
     stopped run leaves a part of the file, which _stale takes for current.)"""
     tmp = f"{out}.{os.getpid()}.tmp.npz"
     try:
@@ -69,7 +63,6 @@ def run_scenario(impl, scenario, out, steps=None, every=None, env=None):
     return np.load(out)
 
 
-# the files that define the cached runs (scenarios, set-ups, their units)
 DEFINITIONS = [
     os.path.join(SUPPORT, f)
     for f in (
@@ -83,9 +76,9 @@ DEFINITIONS = [
 
 
 def _made_by(impl):
-    """The fingerprint and the digest are taken before a run. If a module is
-    rebuilt or a definition is edited (or restored with an older time) during
-    the run, the output is stale."""
+    """The callers take the fingerprint and the digest before a run. If someone
+    rebuilds a module or edits a definition (or restores it with an older time)
+    during the run, the output is stale."""
     h = hashlib.sha256()
     for f in DEFINITIONS:
         with open(f, "rb") as fh:
@@ -99,21 +92,29 @@ def _record(out, made_by):
 
 
 def _stale(out, impl):
-    newest = max(
-        [module_mtime(impl)] + [os.path.getmtime(f) for f in DEFINITIONS]
-    )
-    if not os.path.exists(out) or os.path.getmtime(out) < newest:
-        return True
-    if not os.path.exists(out + ".module"):
+    """The record decides, not the modification times, so that a definition
+    file touched or saved without a change keeps the cache. (The function takes
+    an npz put back without its own record for current.)"""
+    if not os.path.exists(out) or not os.path.exists(out + ".module"):
         return True
     with open(out + ".module") as f:
         return f.read() != _made_by(impl)
 
 
-def cached_scenario(impl, scenario, rerun=False):
-    out = os.path.join(
-        results_dir("runs" + CACHE_SUFFIX), f"{impl}_{scenario}.npz"
+def _cache(kind, impl, name):
+    """A variant build caches apart from the default builds, because the
+    figures and the summary read the outputs of the default builds. A shared
+    folder is not safe. A variant's run that stops between its output and its
+    record can leave the variant's output under the default's record. Two
+    sessions at once can do the same."""
+    cpp = impl in ("cpp", "cpp-fixed")
+    return os.path.join(
+        results_dir(kind + CACHE_SUFFIX + REFERENCE_SUFFIX * cpp), name
     )
+
+
+def cached_scenario(impl, scenario, rerun=False):
+    out = _cache("runs", impl, f"{impl}_{scenario}.npz")
     _current(impl)
     if rerun or _stale(out, impl):
         made_by = _made_by(impl)
@@ -123,9 +124,7 @@ def cached_scenario(impl, scenario, rerun=False):
 
 
 def run_reuse(impl, setup, mode, rerun=False):
-    out = os.path.join(
-        results_dir("reuse" + CACHE_SUFFIX), f"{impl}_{setup}_{mode}.npz"
-    )
+    out = _cache("reuse", impl, f"{impl}_{setup}_{mode}.npz")
     _current(impl)
     if rerun or _stale(out, impl):
         made_by = _made_by(impl)
@@ -135,8 +134,6 @@ def run_reuse(impl, setup, mode, rerun=False):
 
 
 def time_scenario(impl, scenario, repeats, env):
-    """{'init': [s...], 'evolve': [s...], 'steps': n, 'max_rss': bytes} from a
-    fresh process."""
     return _run(
         "time_scenario.py",
         env,
@@ -148,8 +145,6 @@ def time_scenario(impl, scenario, repeats, env):
 
 
 def profile_scenario(impl, scenario, steps, env=None):
-    """{'labels': [...], 'ms': [...]}: AM3's profiler slots, ms per step
-    (tests/support/profile_scenario.py)."""
     return _run(
         "profile_scenario.py",
         env,
@@ -157,6 +152,23 @@ def profile_scenario(impl, scenario, steps, env=None):
         impl=impl,
         scenario=scenario,
         steps=steps,
+    )
+
+
+def setup_scenario(impl, scenario, env=None, kinds=None):
+    return _run(
+        "setup_scenario.py",
+        env,
+        capture=True,
+        impl=impl,
+        scenario=scenario,
+        kinds=kinds,
+    )
+
+
+def memory_scenario(impl, scenario, env=None):
+    return _run(
+        "memory_scenario.py", env, capture=True, impl=impl, scenario=scenario
     )
 
 
@@ -171,7 +183,8 @@ def checkpoints(npz):
 
 
 class Getters(dict):
-    """Arrays by getter, with the `files` of an npz (what compare() takes)."""
+    """compare() takes an npz, so this dict of arrays by getter has the `files`
+    of an npz."""
 
     files = property(lambda self: list(self))
 

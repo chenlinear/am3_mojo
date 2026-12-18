@@ -1,19 +1,17 @@
-"""Run a sequence of parameter configurations with one am3 implementation.
+"""Run a sequence of parameter settings with one am3 implementation.
 
 usage: python tests/support/reuse_runner.py --impl IMPL --setup SETUP
        --mode MODE --out FILE.npz
 
-  mode "reused": one AM3 object, init_kernels() once, then per configuration:
-                 clear_am3() (not before the first), set the parameters, evolve,
-                 dump all getters.
-  mode "fresh":  a new AM3 object and init_kernels() per configuration.
-  Wrong on purpose, for contrast in tests/plots/plot_reuse.py:
-  mode "no_clear":        like "reused", but clear_am3() is never called.
-  mode "no_escape_reset": like "reused", but set_escape_timescale() is not
-                          called again after clear_am3().
-
-The output holds f'{config_index}/{getter}' for every public getter, and the
-wall-clock seconds of init_kernels (`__init_s`) and of evolving (`__evolve_s`).
+  mode "reused": one AM3 object and one call of init_kernels(). Then, for each
+                 set of settings: clear_am3() (not before the first), set the
+                 parameters, evolve, dump all getters.
+  mode "fresh":  a new AM3 object and init_kernels() for each set of settings.
+  The next modes are wrong on purpose, for contrast in
+  tests/plots/plot_reuse.py:
+  mode "no_clear":        like "reused", but without any call of clear_am3().
+  mode "no_escape_reset": like "reused", but without a new call of
+                          set_escape_timescale() after clear_am3().
 """
 
 import argparse, os, sys, time
@@ -27,8 +25,11 @@ from support.runs import save_npz
 from support.scenarios import (
     blazar_switches,
     dump_state,
+    exotic_switches,
     leptohadronic_switches,
+    set_target_gas,
     sphere_volume,
+    ssc_external_switches,
 )
 
 N_STEPS = 100
@@ -66,7 +67,63 @@ CONFIGS = [
 ]
 CONFIGS.append(dict(CONFIGS[0]))
 
+# The figures of tests/plots/plot_reuse.py show these set-ups.
 SETUPS = {"blazar": blazar_switches, "leptohadronic": leptohadronic_switches}
+
+
+def ssc_external_runs(a, c):
+    """Only the runs with t_esc >= 1 set the arrays, so clear_am3 must reset
+    them for the other runs."""
+    a.set_electron_accel_factor(1e4 * c["t_esc"])
+    if c["t_esc"] >= 1.0:
+        eg = a.get_egrid_photons()
+        kT = 7.0 + 3.0 * c["t_esc"]
+        a.set_injection_rate_photons(
+            eg**3 / np.expm1(np.minimum(eg / kT, 700.0)) * 1e-38
+        )
+        a.set_t_pair_extra_cooling(
+            np.full(a.get_grid_size_lep(), 1e9 * c["t_exp"])
+        )
+        a.set_t_photon_escape(
+            np.full(a.get_grid_size_photons(), 2.0 * c["t_esc"] * T_LC)
+        )
+
+
+def exotic_runs(a, c):
+    """Every run sets the escape fractions, because clear_am3 keeps them (as
+    AM3's does). Only the runs with t_esc >= 1 set the arrays, so clear_am3 must
+    reset them for the other runs."""
+    a.set_escape_fraction_neutral_particles(0.5 / c["t_esc"])
+    a.set_escape_fraction_charged_particles(0.1 * c["t_esc"])
+    if c["t_esc"] >= 1.0:
+        nh, ng, nn = (
+            a.get_grid_size_had(),
+            a.get_grid_size_photons(),
+            a.get_grid_size_neutrinos(),
+        )
+        lne = np.log(a.get_egrid_had() / (3e11 * c["t_esc"]))
+        bump = np.exp(-0.5 * lne**2)
+        a.set_injection_rate_pion_plus(1e-8 * bump)
+        a.set_injection_rate_mu_minus_left(2e-8 * bump)
+        a.set_injection_rate_electron_neutrinos(np.full(nn, 1e-12))
+        a.set_current_densities_protons(1e-3 * bump)
+        a.set_current_densities_photons(np.full(ng, 1e-2))
+        a.set_t_proton_extra_cooling(np.full(nh, 3e5 * c["t_exp"]))
+        a.set_t_muon_escape(np.full(nh, 1e4 * c["t_esc"]))
+        a.set_t_photon_extra_cooling(np.full(ng, 1e7 * c["t_exp"]))
+
+
+# tests/unit/test_reuse.py runs these set-ups. The switches of the blazar
+# set-up are among those of the leptohadronic one. The exotic set-up builds the
+# full gamma-gamma pair kernel, the one without the eight-bin approximation.
+UNIT_SETUPS = {
+    "leptohadronic": leptohadronic_switches,
+    "ssc_external": ssc_external_switches,
+    "exotic": exotic_switches,
+}
+ALL_SETUPS = {**SETUPS, **UNIT_SETUPS}
+PER_RUN = {"ssc_external": ssc_external_runs, "exotic": exotic_runs}
+HALFWAY = {"exotic": lambda a, c: a.set_mag_field(0.1 * c["B"])}
 
 
 def apply_config(a, c, set_escape=True):
@@ -74,7 +131,7 @@ def apply_config(a, c, set_escape=True):
     if set_escape:
         a.set_escape_timescale(c["t_esc"] * T_LC)
     a.set_expansion_timescale(c["t_exp"] * T_LC)
-    a.set_pp_target_proton_density(c["n_pp"])
+    set_target_gas(a, c["n_pp"])
     a.set_solver_time_step(c["dt"] * T_LC)
     L, emin, eb, emax, i1, i2 = c["e"]
     a.set_powerlaw_injection_parameters_electrons(
@@ -89,7 +146,7 @@ def apply_config(a, c, set_escape=True):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--impl", required=True)
-    ap.add_argument("--setup", required=True, choices=sorted(SETUPS))
+    ap.add_argument("--setup", required=True, choices=list(ALL_SETUPS))
     ap.add_argument(
         "--mode",
         required=True,
@@ -101,15 +158,19 @@ def main():
     for k, c in enumerate(CONFIGS):
         if mode == "fresh" or a is None:
             a = new_am3(args.impl)
-            SETUPS[args.setup](a)
+            ALL_SETUPS[args.setup](a)
             t0 = time.perf_counter()
             a.init_kernels()
             t_init += time.perf_counter() - t0
         elif mode != "no_clear":
             a.clear_am3()
         apply_config(a, c, set_escape=(mode != "no_escape_reset" or k == 0))
+        if args.setup in PER_RUN:
+            PER_RUN[args.setup](a, c)
         t0 = time.perf_counter()
-        for _ in range(N_STEPS):
+        for s in range(N_STEPS):
+            if s == N_STEPS // 2 and args.setup in HALFWAY:
+                HALFWAY[args.setup](a, c)
             a.evolve_step()
         t_run += time.perf_counter() - t0
         for name, v in dump_state(a).items():

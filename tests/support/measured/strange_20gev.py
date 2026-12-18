@@ -2,17 +2,16 @@
 behind the kaons of the multi-pion type M4 at 5-50 GeV
 (tests/literature_checks/kaons/README.md, "Kaons in multi-pion production").
 
-SLAC Hybrid Facility Photon Collaboration, gamma p at 20 GeV in a hydrogen
-bubble chamber. Cross sections are corrected for unseen decays and normalized to
-the total 115 mubarn. The 1984 distributions and 1985 cross sections are those
-of the HEPData records (kaons/m4_steps.py checks them). The other values were
-checked against the preprints.
+The data are those of the SLAC Hybrid Facility Photon Collaboration: gamma p
+at 20 GeV in a hydrogen bubble chamber. The papers correct the cross sections
+for unseen decays and normalize them to the total 115 mubarn. The 1984
+distributions and 1985 cross sections are those of the HEPData records
+(kaons/m4_steps.py checks them). The other values agree with the preprints.
   * Abe et al. 1985 (Phys. Rev. D 32, 2869; SLAC-PUB-3634; HEPData ins213727),
     284,000 hadronic events: inclusive cross sections, and the pairs of neutral
     strange particles in one event (preprint Table 2, not in HEPData).
   * Abe et al. 1984 (Phys. Rev. D 29, 1877; SLAC-PUB-3162; HEPData ins190724),
-    an earlier 97,100 of these events: the inclusive K0_S cross section
-    (Table II), K*+-(890) (Sec. 6), and the K0_S distributions in x, z and pT^2
+    an earlier 97,100 of these events: the K0_S distributions in x, z and pT^2
     (Tables III, V and VI).
 """
 
@@ -30,12 +29,7 @@ L = load_derivation("latex")
 PAGE = "kaons"
 
 M_P, M_K0 = readme.MASS["p"], readme.MASS["K0"]  # GeV, PDG 2026
-E_GAMMA = 20.0  # GeV
-SIGMA_TOT = (115.0, 2.0)  # mubarn (Caldwell et al. 1978, their Ref. 25)
-# total gamma p cross sections [mubarn] of the SLAC 82-inch bubble chamber at
-# its photon energies [GeV] (Ballam et al. 1972, Table V; Bingham et al. 1973,
-# Table IV)
-SIGMA_TOT_SLAC = ((1.44, 145.1), (2.8, 132.0), (4.7, 127.0), (9.3, 124.0))
+E_GAMMA = 20.0
 
 # Abe et al. 1985: inclusive cross sections [mubarn] and errors. The Lambda
 # include those from Sigma0 -> Lambda gamma and from Sigma*(1385) and Xi decays
@@ -50,20 +44,11 @@ SIGMA1385_PLUS = (0.63, 0.06)
 SIGMA1385_MINUS = (0.33, 0.05)
 OMEGA_MINUS_LIMIT = 0.017
 # Abe et al. 1985, preprint Table 2: pairs of neutral strange particles in one
-# event [mubarn]. They are corrected for unseen decays as the single particles
-# are (counted in parts of the decay angle cos theta_cm, corrected for the
-# rest).
-K0S_K0S = (0.973, 0.040)
+# event [mubarn]. The paper corrects them for unseen decays as it corrects the
+# single particles. It counts them in parts of the decay angle cos theta_cm and
+# corrects for the rest.
 K0S_LAMBDA = (1.125, 0.059)
-K0S_ANTI_LAMBDA = (0.023, 0.009)
 LAMBDA_ANTI_LAMBDA = (0.126, 0.038)
-LAMBDA_LAMBDA = (0.028, 0.014)
-# Abe et al. 1984, Table II: the K0_S cross section from the sample of the
-# distributions below. Sec. 6: K*+(890) and K*-(890) [mubarn] (systematic errors
-# of 15 % and 30 %).
-K0S_1984 = (9.447, 0.318)
-KSTAR_PLUS = (3.27, 0.35)
-KSTAR_MINUS = (1.90, 0.28)
 
 # Abe et al. 1984, Table III: (2 E*/(pi sqrt s)) dsigma/dx [mubarn] of the K0_S
 # in bins of x = 2 p_L*/sqrt(s) in the center-of-momentum frame, positive along
@@ -179,48 +164,35 @@ DSDPT2_K0S = np.array(
 )
 
 # Shares in ABBHHM's strange-particle events (Erbe et al. 1969, Table VI,
-# photons up to 5.8 GeV), derived and checked by kaons/multibody_strangeness.py.
-# K0 among the kaons of K anti-K events: 0.45 without the reactions seen only
-# when a K+- decays, 0.37 with them. The anti-K0 among the antikaons: 0.53 and
-# 0.44, taken as 0.5. K0 with a Sigma+ and a Sigma- (events with further
-# particles): 0.38 and 0.32. K0 with a Lambda or Sigma0: 0.48, which the
-# K0_S Lambda pairs at 20 GeV replace. Lambda or Sigma0 among the hyperons of
-# events with further particles: 0.76.
+# photons up to 5.8 GeV). kaons/multibody_strangeness.py derives and checks
+# them. K0 among the kaons of K anti-K events: 0.45 without the reactions that
+# the experiment sees only when a K+- decays, 0.37 with them. The anti-K0
+# among the antikaons: 0.53 and 0.44, and this file takes 0.5. K0 with a
+# Sigma+ and a Sigma- (events with further particles): 0.38 and 0.32. K0 with
+# a Lambda or Sigma0: 0.48, which the K0_S Lambda pairs at 20 GeV replace.
+# Lambda or Sigma0 among the hyperons of events with further particles: 0.76.
 K0_SHARE, ANTI_K0_SHARE = 0.45, 0.5
 K0_SHARE_ALL, ANTI_K0_SHARE_RANGE = 0.37, (0.44, 0.53)
 K0_SHARE_SIGMA_PLUS, K0_SHARE_SIGMA_MINUS, K0_SHARE_LAMBDA = 0.38, 0.32, 0.48
 LAMBDA_SHARE_ABBHHM = 0.76
-# The charged Sigma, not measured: Sigma+ + Sigma- = SIGMA_PM x Sigma0. Isospin
-# gives 2 if the Sigma are made alike. Any production linear in I3 also gives 2,
-# and so does quark counting. In quark counting, a strange quark that replaces
-# the proton's d gives a Sigma+, and one that replaces a u gives a Lambda or
-# Sigma0. No replacement gives a Sigma-. Sigma+ : Sigma- is as for the
-# Sigma*(1385), and there are as many Xi0 as Xi-.
+# The papers do not measure the charged Sigma: Sigma+ + Sigma- = SIGMA_PM x
+# Sigma0. If the production makes the Sigma alike, isospin gives 2. Any
+# production linear in I3 also gives 2, and so does quark counting. In quark
+# counting, a strange quark that replaces the proton's d gives a Sigma+, and
+# one that replaces a u gives a Lambda or Sigma0. No replacement gives a
+# Sigma-. Sigma+ : Sigma- is as for the Sigma*(1385), and there are as many
+# Xi0 as Xi-.
 SIGMA_PM, XI0_OVER_XIM = 2.0, 1.0
-# Sigma+ = Sigma0, Sigma+ / Sigma- as the measured Sigma*+(1385) /
-# Sigma*-(1385), 1.9: 1 + 1/1.9
-SIGMA_PM_ALT = 1.5
-
-
-def kstar_ratio():
-    r = KSTAR_PLUS[0] / KSTAR_MINUS[0]
-    return r, r * np.hypot(
-        KSTAR_PLUS[1] / KSTAR_PLUS[0], KSTAR_MINUS[1] / KSTAR_MINUS[0]
-    )
 
 
 def s_of(e_gamma):
-    """Squared center-of-momentum energy [GeV^2] of a photon of energy
-    e_gamma [GeV] on a proton at rest (the s of kaons/README.md)."""
     return readme.numeric_s()(M_P, e_gamma)
 
 
 def hyperon_strangeness(sigma_pm=SIGMA_PM, xi0_over_xim=XI0_OVER_XIM):
-    """Strangeness [mubarn] of the hyperons less the antihyperons at 20 GeV,
-    which the kaons less the antikaons balance. The Lambda (with those from
-    decays) and the charged Sigma count once, and a Xi counts twice (once
-    through its Lambda). The antihyperons count likewise (their charged Sigma in
-    the hyperons' proportion). The Omega- (below 0.017 mubarn) is left out."""
+    """The measured Lambda include those from decays. So a Xi, which counts
+    twice, counts once through its Lambda. The sum leaves out the Omega-
+    (below 0.017 mubarn)."""
     sig_pm = sigma_pm * SIGMA0[0]
     xi = (1.0 + xi0_over_xim) * XI_MINUS[0]
     anti_xi = (1.0 + xi0_over_xim) * ANTI_XI_PLUS[0]
@@ -229,17 +201,13 @@ def hyperon_strangeness(sigma_pm=SIGMA_PM, xi0_over_xim=XI0_OVER_XIM):
     return hyperons - antihyperons
 
 
-def lambda_share():
-    return LAMBDA[0] / (LAMBDA[0] + SIGMA_PM * SIGMA0[0])
-
-
 def k0_share_with_lambda(extra_pairs=0.0, xi0_over_xim=XI0_OVER_XIM):
-    """The K0 share a of the kaons that come with a Lambda at 20 GeV, from the
-    K0_S Lambda pairs. A Lambda comes with one kaon, those from a Xi with two,
-    and those of a Lambda anti-Lambda pair with none. extra_pairs K anti-K pairs
-    per Lambda add a K0_S with probability p (from the K0 and anti-K0 shares in
-    pairs). A K0 is a K0_S half the time:
-    K0_S Lambda = n1 (a/2 + extra_pairs p) + n_xi (1 - (1 - a/2)^2)."""
+    """A Lambda comes with one kaon, a Lambda from a Xi with two, and a Lambda
+    of a Lambda anti-Lambda pair with none. A K0 is a K0_S half the time. So
+    the K0 share a of the kaons that come with a Lambda follows from
+    K0_S Lambda = n1 (a/2 + extra_pairs p) + n_xi (1 - (1 - a/2)^2).
+    p is the probability that one of extra_pairs K anti-K pairs per Lambda adds
+    a K0_S (from the K0 and anti-K0 shares in pairs)."""
     n_xi = (1.0 + xi0_over_xim) * XI_MINUS[0]
     n1 = LAMBDA[0] - LAMBDA_ANTI_LAMBDA[0] - n_xi
     b, c = K0_SHARE, ANTI_K0_SHARE
@@ -255,9 +223,6 @@ def k0_share_with_lambda(extra_pairs=0.0, xi0_over_xim=XI0_OVER_XIM):
 def k0_share_with_hyperons(
     extra_pairs=0.0, sigma_pm=SIGMA_PM, xi0_over_xim=XI0_OVER_XIM
 ):
-    """For the kaons with a Lambda (with those of Sigma0 and Xi decays), the K0
-    share follows from the K0_S Lambda pairs. For the kaons with a charged
-    Sigma, it is as in ABBHHM's events."""
     a = k0_share_with_lambda(extra_pairs, xi0_over_xim)
     n_xi = (1.0 + xi0_over_xim) * XI_MINUS[0]
     n1 = LAMBDA[0] - LAMBDA_ANTI_LAMBDA[0] - n_xi
@@ -279,12 +244,9 @@ def species(
     sigma_pm=SIGMA_PM,
     xi0_over_xim=XI0_OVER_XIM,
 ):
-    """Cross sections [mubarn] of (K+, K0, K-, anti-K0) at 20 GeV. Strangeness
-    balance: the kaons (K+, K0) equal the antikaons (K-, anti-K0) plus
-    hyperon_strangeness(). The kaons that balance the hyperons are K0 in the
-    share k0_with_hyperons. The kaons paired with the antikaons are K0 in the
-    share k0_in_pairs. The antikaons are anti-K0 in the share anti_k0_share. K0
-    and anti-K0 together are twice the measured K0_S."""
+    """Strangeness balance fixes the kaons: the kaons (K+, K0) equal the
+    antikaons (K-, anti-K0) plus hyperon_strangeness(). K0 and anti-K0 together
+    are twice the measured K0_S."""
     hyperons = hyperon_strangeness(sigma_pm, xi0_over_xim)
     a = (
         k0_share_with_hyperons(0.0, sigma_pm, xi0_over_xim)
@@ -310,9 +272,10 @@ def _sub(edges, n):
     return pts, np.repeat(np.arange(lo.size), n), np.repeat((hi - lo) / n, n)
 
 
-# chi and x of the kaons of M4 as kaons/README.md defines them, for chi_samples
-Es, W = sp.symbols("E_star W", positive=True)  # E* and sqrt(s)
-pL = sp.Symbol("p_L", real=True)  # p*_L
+# chi_samples takes chi and x of the kaons of M4 as kaons/README.md defines
+# them.
+Es, W = sp.symbols("E_star W", positive=True)
+pL = sp.Symbol("p_L", real=True)
 TOK_M4 = {r"E^\ast": Es, r"p^\ast_L": pL, "s": W**2}
 
 
@@ -345,13 +308,10 @@ def numeric_chi_M4():
 
 
 def chi_samples(e_gamma=E_GAMMA):
-    """(chi, x, weight) of the K0_S at the photon energy e_gamma [GeV]. The
-    weights add up to the cross section [mubarn] at 20 GeV. The invariant cross
-    section E* d3sigma/dp3 is taken as a function of x (Table III, which is its
-    integral over pT^2) times a function of pT^2. That function is fixed so that
-    dsigma/dpT^2 is that of Table VI at 20 GeV. With E* = (sqrt(s)/2) q and
-    q = sqrt(x^2 + 4 mT^2/s), dsigma = pi F(x) h(pT^2) dx dpT^2 / q. chi is the
-    page's (E* - p*_L)/sqrt(s) (= (q - x)/2)."""
+    """The model takes the invariant cross section E* d3sigma/dp3 as a
+    function of x times a function of pT^2. Table III is its integral over
+    pT^2. The model fixes the function of pT^2 so that dsigma/dpT^2 is that of
+    Table VI at 20 GeV. chi is the page's (E* - p*_L)/sqrt(s)."""
     x, ix, dx = _sub(X_EDGES, 40)
     pt2, ipt, dpt2 = _sub(PT2_EDGES, 8)
     mt2 = M_K0**2 + pt2
@@ -393,31 +353,12 @@ def mean_chi(e_gamma=E_GAMMA, x_below=None, x_above=None):
     )
 
 
-def mean_chi_from_z():
-    """Mean chi of the K0_S at 20 GeV from their distribution in z = E_K/E_gamma
-    (Table V) and in pT^2 (Table VI), taken as independent. A K0_S of energy E
-    in the rest frame of the proton, where it moves forward (x > -0.7), has
-    chi = (E - p_L)/m_p with p_L = sqrt(E^2 - mT^2) (the page's chi in that
-    frame).
-    Returns (mean chi, K0_S per interaction in the table)."""
-    pt2, ipt, dpt2 = _sub(PT2_EDGES, 8)
-    h = DSDPT2_K0S[ipt] * dpt2
-    mt2 = M_K0**2 + pt2
-    z, iz, dz = _sub(Z_EDGES, 200)
-    num = den = 0.0
-    for zz, j, d in zip(z, iz, dz):
-        e = E_GAMMA * zz
-        ok = e * e > mt2  # the pT^2 that a kaon of this energy can have
-        if not ok.any():
-            continue
-        chi = (e - np.sqrt(e * e - mt2[ok])) / M_P
-        w = DNDZ_K0S[j] * d * h[ok] / h[ok].sum()
-        num += np.sum(chi * w)
-        den += np.sum(w)
-    return float(num / den), float(den)
-
-
 def trend(e, e_low, low):
+    """Each kaon species of M4 is linear in ln eps_r between two points. The
+    first point is `low` at e_low: the code's kaons in the upper step of M3,
+    with its two-body kaons, at the middle of that step in ln eps_r. The
+    second point is species() at 20 GeV. A step of M4 takes the value of this
+    line at its own middle in ln eps_r."""
     high = species()
     low = np.asarray(low, float)
     return low + (high - low) * np.log(e / e_low) / np.log(E_GAMMA / e_low)
