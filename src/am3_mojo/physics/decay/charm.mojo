@@ -55,6 +55,7 @@ from am3_mojo.model.particles import (
     CLC,
     CLCB,
     N_CHARM,
+    N_CHARM_ORIGINS,
     charm_lifetime,
     charm_mass,
 )
@@ -468,7 +469,9 @@ struct CharmDecay(Copyable, Movable):
     def __init__(out self, verbose: Bool):
         self.verbose = verbose
         self.sums = DecayProducts(
-            N_CPROD, [CDM, CDP, CD0B, CD0, CDSM, CDSP, CLCB, CLC]
+            N_CPROD,
+            [CDM, CDP, CD0B, CD0, CDSM, CDSP, CLCB, CLC],
+            N_CHARM_ORIGINS,
         )
         self.nthreads = 1
         self.built_nh = -1
@@ -517,13 +520,15 @@ struct CharmDecay(Copyable, Movable):
     def Calc_CtoX(
         mut self,
         dat: AM3Arrays,
-        base0: Int,
-        base1: Int,
-        on0: Bool,
-        on1: Bool,
+        base: List[Int],
+        on: List[Bool],
         res: List[FPtr],
     ):
-        """With the table T of a product, the sum over the grid counts
+        """The origin o has the parents base[o] + s, and its products follow
+        those of the origin before in res. One call for all origins lets the
+        threads share them.
+
+        With the table T of a product, the sum over the grid counts
         dlnE sum_k T(x_k) products per decay. They carry the share
         dlnE sum_k x_k T(x_k) of the energy of the parent. The tables hold
         the exact number and energy of the products, so the source keeps
@@ -532,11 +537,10 @@ struct CharmDecay(Copyable, Movable):
             print("computing charm decay terms")
         if not self.ready(dat):
             return
-        for o in range(2):
-            var base = base0 if o == 0 else base1
+        for o in range(self.sums.n_origins):
             var n = List[FPtr](capacity=N_CHARM)
-            if on0 if o == 0 else on1:
+            if o < len(on) and on[o]:
                 for s in range(N_CHARM):
-                    n.append(pd(dat.n[base + s]))
+                    n.append(pd(dat.n[base[o] + s]))
             self.sums.set_parents(o, n)
         self.sums.calculate(res, self.nthreads)

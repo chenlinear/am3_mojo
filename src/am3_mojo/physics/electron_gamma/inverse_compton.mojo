@@ -1130,7 +1130,7 @@ def _ic_exceptions[
 
 
 def ic_emission_work(job: Pointer[ICJob, MutUntrackedOrigin], b: Int):
-    comptime assert N_LEP_IN <= 9, "the code below has a case for each input"
+    comptime assert N_LEP_IN <= 12, "the code below has a case for each input"
     ref J = job[]
     ref K = J.K[]
     var k0 = K.outmin + b * KB

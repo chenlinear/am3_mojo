@@ -13,7 +13,7 @@ The figures have no titles, because the README describes them.
 usage: python tests/plots/plot_spectra.py
 The script uses the runs that the reference tests cache in results/runs/ (it
 runs whatever is missing).
-Figures: results/plots/spectra_<scenario>.png, deviation_vs_time.png
+Figures: results/plots/spectra_<scenario>, deviation_vs_time (.png and .pdf)
 """
 
 import os, sys
@@ -27,7 +27,7 @@ from support.compare import FLOOR, RTOL, deviations, grid_of, kind, merged
 from support.paths import published_dir
 from support.runs import cached_scenario, checkpoints
 from support.scenarios import SCENARIOS
-from deviation import IDENT, plt, rel
+from deviation import IDENT, plt, rel, save
 
 # mojo-am3 and the C++ AM3 have no nu_tau.
 SPECIES = [
@@ -187,10 +187,9 @@ def plot_scenario(sc, R, O, M, outdir):
     )
     # This pad (in inches) leaves some room above the legend.
     fig.get_layout_engine().set(h_pad=0.1)
-    path = os.path.join(outdir, f"spectra_{sc}.png")
-    fig.savefig(path, dpi=130, bbox_inches="tight")
+    written = save(fig, outdir, f"spectra_{sc}")
     plt.close(fig)
-    return path
+    return written
 
 
 def main():
@@ -209,7 +208,7 @@ def main():
             cached_scenario("cpp", sc),
             cached_scenario("mojo-am3", sc),
         )
-        written.append(plot_scenario(sc, R, O, M, outdir))
+        written += plot_scenario(sc, R, O, M, outdir)
         steps = checkpoints(R)
         ax.semilogy(
             steps,
@@ -240,9 +239,7 @@ def main():
     )
     # This pad (in inches) leaves some room above the legend.
     fig.get_layout_engine().set(h_pad=0.1)
-    path = os.path.join(outdir, "deviation_vs_time.png")
-    fig.savefig(path, dpi=130, bbox_inches="tight")
-    written.append(path)
+    written += save(fig, outdir, "deviation_vs_time")
     print("\n".join(written))
 
 

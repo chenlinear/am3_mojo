@@ -50,6 +50,7 @@ from am3_mojo.model.particles import *
 from am3_mojo.model.runparams import RunParams
 from am3_mojo.physics.decay.bottom import BottomDecay
 from am3_mojo.physics.decay.charm import CharmDecay
+from am3_mojo.physics.decay.injected import InjectedDecays
 from am3_mojo.physics.decay.kaons import KaonDecay
 from am3_mojo.physics.decay.muons import MuonDecay
 from am3_mojo.physics.decay.neutrons import NeutronDecay
@@ -102,7 +103,7 @@ from am3_mojo.physics.source_region.acceleration import Acc
 from am3_mojo.physics.source_region.escape import Escape
 from am3_mojo.physics.source_region.expansion import Expansion
 from am3_mojo.physics.source_region.extra_cooling import ExtraCooling
-from am3_mojo.physics.source_region.injection import Injection
+from am3_mojo.physics.source_region.injection import Injection, injects
 from am3_mojo.physics.target_gas.target_gas import TargetGas
 from am3_mojo.simulation.coeff_ids import *
 from am3_mojo.simulation.evolve import (
@@ -665,6 +666,11 @@ comptime L_PHOTONS = 11
 comptime L_HAD_PHOTONS = 12
 comptime L_FIRST_PHOTONS = 13
 
+# The photons of these pi0 are parts of the sets DALITZ_GG and DALITZ_PP, so
+# their numbers follow those of the sets (_hadron_photons).
+comptime PI0_HGG = DALITZ_GG + 1
+comptime PI0_LPP = DALITZ_GG + 2
+
 comptime G_MAIN = 0
 comptime G_NEUTRINOS = 1
 
@@ -860,6 +866,7 @@ struct SimulationManager(Movable):
     var oKaonDec: KaonDecay
     var oCharmDec: CharmDecay
     var oBottomDec: BottomDecay
+    var oInDec: InjectedDecays
 
     var estimate_max_energies: Bool
     var process_parse_sed: Bool
@@ -1041,6 +1048,12 @@ struct SimulationManager(Movable):
     var ckaons_live: List[Bool]
     var cchain: List[Bool]
     var cchain_live: List[Bool]
+    # The step evolves kaons or charm hadrons that the user set or injects, or
+    # takes the decay products of injected hadrons that decay at once
+    # (_find_in_hadrons).
+    var kaons_in_ev: Bool
+    var charm_in_ev: Bool
+    var at_once_in_ev: Bool
     var syn_built: Bool
     var syn_field: Float64
     var syn_qsyn: Bool
@@ -1139,6 +1152,7 @@ struct SimulationManager(Movable):
         self.oKaonDec = KaonDecay(False)
         self.oCharmDec = CharmDecay(False)
         self.oBottomDec = BottomDecay(self.dat)
+        self.oInDec = InjectedDecays()
         self.nthreads = default_num_threads()
         self.lanes = default_lanes()
         self.groups = List[GroupState]()
@@ -1166,6 +1180,7 @@ struct SimulationManager(Movable):
         self.oKaonDec.nthreads = self.nthreads
         self.oCharmDec.nthreads = self.nthreads
         self.oBottomDec.nthreads = self.nthreads
+        self.oInDec.nthreads = self.nthreads
 
         self.solver_threshold_matrix = 10.0
         self.solver_threshold_cool_dom = 1e-2
@@ -1384,14 +1399,17 @@ struct SimulationManager(Movable):
         self.kaons_live = [False, False]
         self.kchain = [False, False]
         self.kchain_live = [False, False]
-        self.dchain = List[Bool](length=N_AT_ONCE, fill=False)
-        self.dchain_live = List[Bool](length=N_AT_ONCE, fill=False)
-        self.charm_ev = [False, False]
-        self.charm_live = [False, False]
-        self.ckaons_ev = [False, False]
-        self.ckaons_live = [False, False]
-        self.cchain = [False, False]
-        self.cchain_live = [False, False]
+        self.dchain = List[Bool](length=N_CHAINS, fill=False)
+        self.dchain_live = List[Bool](length=N_CHAINS, fill=False)
+        self.charm_ev = List[Bool](length=N_CHARM_ORIGINS, fill=False)
+        self.charm_live = List[Bool](length=N_CHARM_ORIGINS, fill=False)
+        self.ckaons_ev = List[Bool](length=N_CHARM_ORIGINS, fill=False)
+        self.ckaons_live = List[Bool](length=N_CHARM_ORIGINS, fill=False)
+        self.cchain = List[Bool](length=N_CHARM_ORIGINS, fill=False)
+        self.cchain_live = List[Bool](length=N_CHARM_ORIGINS, fill=False)
+        self.kaons_in_ev = False
+        self.charm_in_ev = False
+        self.at_once_in_ev = False
         self.syn_built = False
         self.syn_field = 0.0
         self.syn_qsyn = False
@@ -1853,10 +1871,10 @@ struct SimulationManager(Movable):
         self.gchain_live = False
         self.kaons_live = [False, False]
         self.kchain_live = [False, False]
-        self.dchain_live = List[Bool](length=N_AT_ONCE, fill=False)
-        self.charm_live = [False, False]
-        self.ckaons_live = [False, False]
-        self.cchain_live = [False, False]
+        self.dchain_live = List[Bool](length=N_CHAINS, fill=False)
+        self.charm_live = List[Bool](length=N_CHARM_ORIGINS, fill=False)
+        self.ckaons_live = List[Bool](length=N_CHARM_ORIGINS, fill=False)
+        self.cchain_live = List[Bool](length=N_CHARM_ORIGINS, fill=False)
         self.kc_zeroed = False
         # The clear restores the estimated maximum energies of a fresh object.
         # Otherwise, the first step (without an estimate) reports those of the
@@ -2690,6 +2708,36 @@ struct SimulationManager(Movable):
         self._reset_coeffs(C_EXT_PHO_BEGIN, C_EXT_PHO_END, self.dat.nbins_pho)
         resize_zero(self.dat.n[P_photons_on_had_grid], self.dat.nbins_pho)
 
+    def share_out(
+        mut self,
+        made: List[Int],
+        rest: Int,
+        old: Vec,
+        new: Vec,
+        parts: List[Int] = List[Int](),
+    ):
+        """The step evolves the kaons, the charm hadrons and the nu_tau of each
+        origin apart and adds them up. So a total that the user sets must be
+        shared out among them. The particles that the origins made stay as they
+        are, as AM3's components do, and the array `rest` takes the others. Only
+        where the new total holds fewer, the particles of every origin fall by
+        one factor, and so do the `parts` of these origins. A bin that keeps
+        its total keeps its shares too. So a get/set round trip changes no bit
+        of the next step."""
+        for i in range(len(new)):
+            if new[i] == old[i]:
+                continue
+            var held = 0.0
+            for id in made:
+                held += self.dat.n[id][i]
+            if new[i] < held:
+                for id in made:
+                    self.dat.n[id][i] *= new[i] / held
+                for id in parts:
+                    self.dat.n[id][i] *= new[i] / held
+                held = new[i]
+            self.dat.n[rest][i] = new[i] - held
+
     def update_verbosity(mut self, v: Bool):
         if v:
             print("updated verbosity to ", 1 if v else 0, sep="")
@@ -2715,18 +2763,20 @@ struct SimulationManager(Movable):
 
     def zero_components(mut self):
         """The kaons and charm hadrons of each origin, the kaons of the charm
-        decays and the nu_tau of the charm decay chains are not components. The
-        step evolves them without parse_sed too."""
+        decays and the nu_tau of the charm decay chains are not components. Nor
+        are those that the user set or injects. The step evolves them without
+        parse_sed too. Their parts from bottom hadrons are components, as all
+        parts are."""
         comptime assert (
-            P_muon_plus_left_gg + 4 - P_pion_plus_gg == 2 + 4
+            P_neutrons_pp + 1 - P_pion_plus_gg == 2 + 4 + 1
             and P_muon_plus_left_Kpp + 4 - P_pion_plus_Kpg == 2 * (2 + 4)
-            and P_muon_plus_left_Ypp + 4 - P_pion_plus_Epg
-            == N_AT_ONCE * (2 + 4)
-            and P_muon_plus_left_Cpp + 4 - P_pion_plus_Cpg == 2 * (2 + 4)
-            and P_neutrino_el_Cpp + 4 - P_neutrino_mu_pidec_pg
-            == 3 * 2 + 4 + 1 + 2 * 4 + N_AT_ONCE * 4 + 2 * 4
-            and P_neutrino_tau_Cpg == P_neutrino_el_Cpp + 4
-            and P_pairs_ndec + 1 - P_pairs_in_ele == 2 * N_PAIR_COMP + 3
+            and P_muon_plus_left_Lpp + 4 - P_pion_plus_Epg == N_CHAINS * (2 + 4)
+            and P_muon_plus_left_Bpp + 4 - P_kaon_plus_Bpp
+            == N_KAON + N_CHARM_ORIGINS * (2 + 4)
+            and P_neutrino_el_Bpp + 4 - P_neutrino_mu_pidec_pg
+            == 3 * 2 + 4 + 1 + 2 * 4 + (N_CHAINS + N_CHARM_ORIGINS) * 4
+            and P_neutrino_tau_Cpg == P_neutrino_el_Bpp + 4
+            and P_pairs_ndec + 1 - P_pairs_in_ele == 2 * N_PAIR_COMP + 6
             and P_photons_cic + 1 - P_photons_slow_compton
             == P_EXT_PHO_END - P_EXT_PHO_BEGIN
         )
@@ -2736,9 +2786,11 @@ struct SimulationManager(Movable):
             P_pion_plus_gg,
             P_pion_plus_Kpg,
             P_pion_plus_Epg,
-            P_pion_plus_Cpg,
+            P_charm_Bpp,
+            P_kaon_plus_Bpp,
             P_neutrino_el_pg,
             P_neutrino_mu_pidec_pg,
+            P_neutrino_tau_Bpp,
             P_pairs_in,
             P_pairs_in_ele,
             P_photons_insy,
@@ -2747,12 +2799,14 @@ struct SimulationManager(Movable):
         var last: List[Int] = [
             P_pion_0_pp,
             P_muon_minus_right_pp,
-            P_muon_plus_left_gg + 3,
+            P_neutrons_pp,
             P_muon_plus_left_Kpp + 3,
-            P_muon_plus_left_Ypp + 3,
-            P_muon_plus_left_Cpp + 3,
+            P_muon_plus_left_Lpp + 3,
+            P_charm_Bpp + N_CHARM - 1,
+            P_muon_plus_left_Bpp + 3,
             P_neutrino_mu_anti_pp,
-            P_neutrino_el_Cpp + 3,
+            P_neutrino_el_Bpp + 3,
+            P_neutrino_tau_Bpp + 1,
             P_pairs_pp,
             P_pairs_ndec,
             P_photons_inj,
@@ -2765,8 +2819,10 @@ struct SimulationManager(Movable):
         self.pchain_live = [False, False]
         self.gchain_live = False
         self.kchain_live = [False, False]
-        self.dchain_live = List[Bool](length=N_AT_ONCE, fill=False)
-        self.cchain_live = [False, False]
+        self.dchain_live = List[Bool](length=N_CHAINS, fill=False)
+        self.cchain_live = List[Bool](length=N_CHARM_ORIGINS, fill=False)
+        self.charm_live[O_BPP] = False
+        self.ckaons_live[O_BPP] = False
         self.components_stale = False
 
     # --------------------------------------------------------------------------
@@ -2938,6 +2994,8 @@ struct SimulationManager(Movable):
             "pgamma_eta_decay_",
             "pp_eta_decay_",
             "pp_hyperon_decay_",
+            "gammagamma_hadrons_",
+            "pp_low_energy_",
         ]
         var cpre: List[String] = ["pgamma_charm_decay_", "pp_charm_decay_"]
         for k in range(2):
@@ -2958,12 +3016,12 @@ struct SimulationManager(Movable):
                 S.append(
                     self._mk_hadron(kpre[o] + mu_names[k], TAU_MU, MASS_MU)
                 )
-        for d in range(N_AT_ONCE):
+        for d in range(N_CHAINS):
             for k in range(2):
                 S.append(
                     self._mk_hadron(dpre[d] + pion_names[k], TAU_PI, MASS_PI)
                 )
-        for d in range(N_AT_ONCE):
+        for d in range(N_CHAINS):
             for k in range(4):
                 S.append(
                     self._mk_hadron(dpre[d] + mu_names[k], TAU_MU, MASS_MU)
@@ -2999,7 +3057,7 @@ struct SimulationManager(Movable):
         for o in range(2):
             for k in range(4):
                 S.append(self._mk_neutrino(kpre[o] + nu_names[k]))
-        for d in range(N_AT_ONCE):
+        for d in range(N_CHAINS):
             for k in range(4):
                 S.append(self._mk_neutrino(dpre[d] + nu_names[k]))
         for o in range(2):
@@ -3010,7 +3068,10 @@ struct SimulationManager(Movable):
             for k in range(2):
                 S.append(self._mk_neutrino(cpre[o] + tau_names[k]))
         S.append(self._mk_lepton("triplet_produced_pairs"))
+        S.append(self._mk_lepton("magnetic-field_produced_pairs"))
+        S.append(self._mk_lepton("double_pairs"))
         S.append(self._mk_lepton("target-gas_produced_pairs"))
+        S.append(self._mk_lepton("pi0_dalitz_pairs"))
         S.append(self._mk_lepton("neutron_decay_electrons"))
         S.append(self._mk_lepton("gas_compton_recoil_electrons"))
         for n in [
@@ -3018,12 +3079,20 @@ struct SimulationManager(Movable):
             "photon_pair_annihilation",
             "photon_triplet-produced_syn",
             "photon_triplet-produced_IC",
+            "photon_magnetic-field-produced_syn",
+            "photon_magnetic-field-produced_IC",
+            "photon_double-pairs_syn",
+            "photon_double-pairs_IC",
             "photon_pi0_gg",
+            "photon_pi0_gg-hadrons",
             "photon_bremsstrahlung",
             "photon_gas_annihilation",
             "photon_gas_compton",
             "photon_target-gas-produced_syn",
             "photon_target-gas-produced_IC",
+            "photon_pi0_pp-low-energy",
+            "photon_dalitz-pairs_syn",
+            "photon_dalitz-pairs_IC",
             "photon_neutron-decay-electrons_syn",
             "photon_neutron-decay-electrons_IC",
             "photon_kaon_syn",
@@ -3042,50 +3111,61 @@ struct SimulationManager(Movable):
             and SA_MpL_Kpg == 79
             and SA_MpL_Kpp == 83
             and SA_Pip_Epg == 87
-            and SA_MpL_Epg == SA_Pip_Epg + 2 * N_AT_ONCE
-            and SA_Cpg == SA_MpL_Epg + 4 * N_AT_ONCE
-            and SA_Cpg == 105
-            and SA_Cpp == 113
-            and SA_K_Cpg == 121
-            and SA_K_Cpp == 125
-            and SA_Pip_Cpg == 129
-            and SA_Pip_Cpp == 131
-            and SA_MpL_Cpg == 133
-            and SA_MpL_Cpp == 137
-            and SA_num_pidec_pg == 141
-            and SA_num_pidec_pp == 143
-            and SA_num_pidec_gg == 145
-            and SA_nue_gg == 147
-            and SA_nueA_ndec == 151
-            and SA_nue_Kpg == 152
-            and SA_nue_Kpp == 156
-            and SA_nue_Epg == 160
-            and SA_nue_Cpg == SA_nue_Epg + 4 * N_AT_ONCE
-            and SA_nue_Cpg == 172
-            and SA_nue_Cpp == 176
-            and SA_nutau_Cpg == 180
-            and SA_nutau_Cpp == 182
-            and SA_eptpp == 184
-            and SA_epgas == 185
-            and SA_endec == 186
-            and SA_erecoil == 187
-            and SA_gslow_compton == 188
-            and SA_gpair_ann == 189
-            and SA_gtppsy == 190
-            and SA_gtppic == 191
-            and SA_gpi0_gg == 192
-            and SA_gbrems == 193
-            and SA_ggas_ann == 194
-            and SA_ggas_compton == 195
-            and SA_ggassy == 196
-            and SA_ggasic == 197
-            and SA_gndecsy == 198
-            and SA_gndecic == 199
-            and SA_gksy == 200
-            and SA_gkic == 201
-            and SA_gcsy == 202
-            and SA_gcic == 203
-            and N_SOLVERS == 204
+            and SA_MpL_Epg == SA_Pip_Epg + 2 * N_CHAINS
+            and SA_Cpg == SA_MpL_Epg + 4 * N_CHAINS
+            and SA_Cpg == 117
+            and SA_Cpp == 125
+            and SA_K_Cpg == 133
+            and SA_K_Cpp == 137
+            and SA_Pip_Cpg == 141
+            and SA_Pip_Cpp == 143
+            and SA_MpL_Cpg == 145
+            and SA_MpL_Cpp == 149
+            and SA_num_pidec_pg == 153
+            and SA_num_pidec_pp == 155
+            and SA_num_pidec_gg == 157
+            and SA_nue_gg == 159
+            and SA_nueA_ndec == 163
+            and SA_nue_Kpg == 164
+            and SA_nue_Kpp == 168
+            and SA_nue_Epg == 172
+            and SA_nue_Cpg == SA_nue_Epg + 4 * N_CHAINS
+            and SA_nue_Cpg == 192
+            and SA_nue_Cpp == 196
+            and SA_nutau_Cpg == 200
+            and SA_nutau_Cpp == 202
+            and SA_eptpp == 204
+            and SA_epmag == 205
+            and SA_epdbl == 206
+            and SA_epgas == 207
+            and SA_epdal == 208
+            and SA_endec == 209
+            and SA_erecoil == 210
+            and SA_gslow_compton == 211
+            and SA_gpair_ann == 212
+            and SA_gtppsy == 213
+            and SA_gtppic == 214
+            and SA_gmagsy == 215
+            and SA_gmagic == 216
+            and SA_gdblsy == 217
+            and SA_gdblic == 218
+            and SA_gpi0_gg == 219
+            and SA_gpi0_Hgg == 220
+            and SA_gbrems == 221
+            and SA_ggas_ann == 222
+            and SA_ggas_compton == 223
+            and SA_ggassy == 224
+            and SA_ggasic == 225
+            and SA_gpi0_Lpp == 226
+            and SA_gdalsy == 227
+            and SA_gdalic == 228
+            and SA_gndecsy == 229
+            and SA_gndecic == 230
+            and SA_gksy == 231
+            and SA_gkic == 232
+            and SA_gcsy == 233
+            and SA_gcic == 234
+            and N_SOLVERS == 235
         )
         # The ids above are the indices of S. A name missing from a list shifts
         # the ids after it, and the step then reads past the end of S.
@@ -3413,7 +3493,7 @@ struct SimulationManager(Movable):
         # (kc_idle), the stage only sets their products and totals to zero. The
         # step skips it after a step without any (kc_zeroed), and the sums of
         # the later stages leave them out.
-        self.kc_idle = (
+        self.kc_idle = not self.in_hadrons_on() and (
             not (
                 self.kaons_ev[0]
                 or self.kaons_ev[1]
@@ -3553,7 +3633,7 @@ struct SimulationManager(Movable):
         )
         self._update_pion_chains(had)
         self._update_gg_chain(had)
-        self._update_at_once_chains(had)
+        self._update_chains(had)
         self._update_populations(had)
         self._update_kaon_chain()
         self._update_charm_chain(had)
@@ -3691,9 +3771,9 @@ struct SimulationManager(Movable):
                 self.S[kpi + k].process_decay = pid
             for k in range(4):
                 self.S[kmu + k].process_decay = mud
-        for k in range(2 * N_AT_ONCE):
+        for k in range(2 * N_CHAINS):
             self.S[SA_Pip_Epg + k].process_decay = pid
-        for k in range(4 * N_AT_ONCE):
+        for k in range(4 * N_CHAINS):
             self.S[SA_MpL_Epg + k].process_decay = mud
         for o in range(2):
             var ck = SA_K_Cpg if o == 0 else SA_K_Cpp
@@ -3780,6 +3860,17 @@ struct SimulationManager(Movable):
                 P_photons_on_had_grid,
             )
         )
+        if self.process_parse_sed:
+            rows.append(
+                Evolution(
+                    SA_neutron,
+                    P_neutrons_pp,
+                    C_antr,
+                    C_Antr,
+                    C_qntr_pp,
+                    P_photons_on_had_grid,
+                )
+            )
         self.evolve_group(rows, skip_empty=True)
 
     def Calc_PRO(mut self) raises:
@@ -3832,6 +3923,7 @@ struct SimulationManager(Movable):
                 "photo-pion production was switched on after an init_kernels()"
                 " without it: call init_kernels() again"
             )
+        self._find_in_hadrons()
         # A posted list runs beside the stages that come before its results.
         # With the profiler, its time then goes to their slots. With verbose
         # output, its messages then come between theirs. So the step posts no
@@ -3870,13 +3962,21 @@ struct SimulationManager(Movable):
         self._add(C_antr, vp(pg.hyperons.afPG_convN), pgc)
         self._take(C_qntr, vp(pg.pions.QPG_NTRGen), pgc)
         self._add(C_qntr, vp(self.oInj.inj_neutron))
-        if self.pp_neutrons_made():
+        var made = self.pp_neutrons_made()
+        self._take(
+            C_qntr_pp,
+            vp(self.oProtonProton.neutrons.q_neutrons),
+            fbool(made),
+        )
+        if made:
             ref pp = self.oProtonProton
             self._add(C_Antr, vp(pp.APP_PRO))
             self._add(C_Antr, vp(pp.neutrons.gain))
             self._add(C_antr, vp(pp.neutrons.rate))
             self._add(C_qntr, vp(pp.neutrons.q_neutrons))
         self._add_all(C_qntr, C_qntr_C)
+        if self.at_once_in_ev:
+            self._add(C_qntr, vp(self.oInDec.out[CP_N]))
 
     def Pass_Coeff_PRO(mut self):
         if self.verbose:
@@ -3912,6 +4012,8 @@ struct SimulationManager(Movable):
         if self.neutron_decay_on():
             self._add_all(C_qpro, C_qpro_ndec)
         self._add_all(C_qpro, C_qpro_C)
+        if self.at_once_in_ev:
+            self._add(C_qpro, vp(self.oInDec.out[CP_P]))
 
     def Pass_LepG2HadG(mut self):
         if self.verbose:
@@ -3969,10 +4071,9 @@ struct SimulationManager(Movable):
         self._set_cooling(SA_Pip, SA_Pim_pp + 1 - SA_Pip, pi_sy, qsc, pi_ic)
         self._set_cooling(SA_MpL, SA_MmR_pp + 1 - SA_MpL, mu_sy, qsc, mu_ic)
         self._set_cooling(SA_e, SA_eppp + 1 - SA_e, e_sy, qsc, e_ic)
-        self._set_cooling(SA_eptpp, 2, e_sy, qsc, e_ic)
+        self._set_cooling(SA_eptpp, SA_erecoil + 1 - SA_eptpp, e_sy, qsc, e_ic)
         self._set_cooling(SA_Pip_gg, 2, pi_sy, qsc, pi_ic)
         self._set_cooling(SA_MpL_gg, 4, mu_sy, qsc, mu_ic)
-        self._set_cooling(SA_endec, 2, e_sy, qsc, e_ic)
         for o in range(2):
             var kpi = SA_Pip_Kpg if o == 0 else SA_Pip_Kpp
             var kmu = SA_MpL_Kpg if o == 0 else SA_MpL_Kpp
@@ -3987,8 +4088,8 @@ struct SimulationManager(Movable):
                 )
             self._set_cooling(kpi, 2, pi_sy, qsc, pi_ic)
             self._set_cooling(kmu, 4, mu_sy, qsc, mu_ic)
-        self._set_cooling(SA_Pip_Epg, 2 * N_AT_ONCE, pi_sy, qsc, pi_ic)
-        self._set_cooling(SA_MpL_Epg, 4 * N_AT_ONCE, mu_sy, qsc, mu_ic)
+        self._set_cooling(SA_Pip_Epg, 2 * N_CHAINS, pi_sy, qsc, pi_ic)
+        self._set_cooling(SA_MpL_Epg, 4 * N_CHAINS, mu_sy, qsc, mu_ic)
         for o in range(2):
             var ck = SA_K_Cpg if o == 0 else SA_K_Cpp
             var cpi = SA_Pip_Cpg if o == 0 else SA_Pip_Cpp
@@ -4203,7 +4304,7 @@ struct SimulationManager(Movable):
                     C_qpip_Kpg if o == 0 else C_qpip_Kpp,
                     C_qpim_Kpg if o == 0 else C_qpim_Kpp,
                 )
-        for d in range(N_AT_ONCE):
+        for d in range(N_CHAINS):
             if self.dchain[d]:
                 var q0 = C_qpi_Epg + 2 * d
                 self._pion_rows(
@@ -4213,13 +4314,13 @@ struct SimulationManager(Movable):
                     q0,
                     q0 + 1,
                 )
-        for o in range(2):
+        for o in range(N_CHARM_ORIGINS):
             if self.charm_chain_evolved(o):
-                var q0 = C_qpi_Cpg if o == 0 else C_qpi_Cpp
+                var q0 = C_qpi_Cpg + 2 * o
                 self._pion_rows(
                     rows,
                     SA_Pip_Cpg if o == 0 else SA_Pip_Cpp,
-                    P_pion_plus_Cpg if o == 0 else P_pion_plus_Cpp,
+                    P_pion_plus_Cpg + 2 * o,
                     q0,
                     q0 + 1,
                 )
@@ -4244,15 +4345,17 @@ struct SimulationManager(Movable):
             and self.process_pp_emission
             and self.process_pp_emission_pi0_into_cascade
         )
-        # The sources of the at-once chains below rely on this order: _Epg,
-        # _Epp, _Ypp.
+        # The sources of the chains below rely on this order: _Epg, _Epp, _Ypp.
         comptime assert D_EPG == 0 and D_EPP == 1 and D_YPP == 2
+        comptime q_hgg = C_qpi_Epg + 2 * D_HGG
+        comptime q_lpp = C_qpi_Epg + 2 * D_LPP
         ref pg = self.oProtonGamma
         ref pp = self.oProtonProton
         var gg = fbool(self.pions_gg_active())
         var hadrons = self.hadrons_gg_active()
         for k in range(2):
             self._take(C_qpi_gg + k, vp(self.oGG.pions.q), gg)
+            self._take(q_hgg + k, vp(self.oGG.hadrons.q), fbool(hadrons))
             if hadrons:
                 self._add(C_qpi_gg + k, vp(self.oGG.hadrons.q))
         for A in [C_Apip, C_Apim]:
@@ -4266,6 +4369,8 @@ struct SimulationManager(Movable):
         var low = fbool(self.pp_low_live) * ppe
         self._add(C_qpip_pp, vp(self.oPPLow.qpip), low)
         self._add(C_qpim_pp, vp(self.oPPLow.qpim), low)
+        self._take(q_lpp, vp(self.oPPLow.qpip), low)
+        self._take(q_lpp + 1, vp(self.oPPLow.qpim), low)
         self._take(C_qpi_Epg, vp(pg.eta.qpip_E), pge)
         self._take(C_qpi_Epg + 1, vp(pg.eta.qpim_E), pge)
         self._take(C_qpi_Epg + 2, vp(pp.eta.qpip_E), ppe)
@@ -4286,6 +4391,9 @@ struct SimulationManager(Movable):
         ]:
             self._add_all(C_qpip, q0)
             self._add_all(C_qpim, q0 + 1)
+        if self.in_hadrons_on():
+            self._add_all(C_qpip, C_qpip_Cin)
+            self._add_all(C_qpim, C_qpip_Cin + (CP_PIM - CP_PIP))
         self._take(C_qpi0_pg, vp(pg.pions.qpi0), pge)
         self._add(C_qpi0_pg, vp(pg.eta.qpi0_E), pge)
         self._add_all(
@@ -4313,6 +4421,8 @@ struct SimulationManager(Movable):
         )
         self._take(C_qpi0, vp(self.oInj.inj_pi0))
         self._add_all(C_qpi0, C_qpi0_pg, C_qpi0_pp)
+        if self.in_hadrons_on():
+            self._add_all(C_qpi0, C_qpip_Cin + (CP_PI0 - CP_PIP))
         # A collision gamma gamma -> pi0 pi0 makes two pi0, and the source of
         # the channel is that of one of them. The pi0 of two photons are the
         # third part of the total: their photons and e+- have their own
@@ -4409,6 +4519,12 @@ struct SimulationManager(Movable):
                 self._add(C_qnue_pp + k, vp(self.oSlowPions.nu[k]))
             self._add(C_qnum_pidec_pp, vp(self.oSlowPions.nu_pi[0]))
             self._add(C_qnum_pidec_pp + 1, vp(self.oSlowPions.nu_pi[1]))
+        if self.dchain[D_LPP]:
+            comptime q = C_qnu_Epg + 4 * D_LPP
+            for k in range(4):
+                self._add(q + k, vp(self.oSlowPions.nu[k]))
+            self._add(q + 2, vp(self.oSlowPions.nu_pi[0]))
+            self._add(q + 3, vp(self.oSlowPions.nu_pi[1]))
 
     def _slow_pion_pairs(mut self):
         if not self._slow_pions_on():
@@ -4424,6 +4540,15 @@ struct SimulationManager(Movable):
         """A step without the hadronic part makes no products of the pions
         below the grid."""
         return self.process_hadronic and self.pp_low_live
+
+    def pp_low_active(self) -> Bool:
+        return (
+            self.process_hadronic
+            and self.process_pp
+            and self.process_pp_emission
+            and self.process_pp_low_energy
+            and self._pp_kernels_built()
+        )
 
     # --------------------------------------------------------------------------
     # photon-photon collisions into muon pairs, pion pairs and hadrons
@@ -4520,6 +4645,57 @@ struct SimulationManager(Movable):
     # --------------------------------------------------------------------------
     # kaons: K+-, K0_S and K0_L
     # --------------------------------------------------------------------------
+    def _find_in_hadrons(mut self) raises:
+        """The step evolves the kaons and charm hadrons that the user set or
+        injects while they have a source, otherwise while any are left
+        (_update_populations). Their decay needs the tables of init_kernels,
+        which builds none for the processes that are off. Without this check,
+        these particles would not decay, although their decay is on.
+
+        The injected hadrons that decay at once need no such tables. But the
+        bottom hadrons among them make kaons and charm hadrons."""
+        var used = self.process_hadronic and self.oInj.in_used
+        self.at_once_in_ev = used and injects(self.oInj.inj_at_once)
+        var bottom = self.at_once_in_ev and injects(
+            self.oInj.inj_at_once, IN_BOTTOM, IN_ETA
+        )
+        self.charm_in_ev = used and (
+            bottom
+            or injects(self.oInj.inj_charm)
+            or self._block_nonzero(P_charm_in, N_CHARM)
+        )
+        self.kaons_in_ev = used and (
+            bottom
+            or injects(self.oInj.inj_kaons)
+            or self._block_nonzero(P_kaon_plus_in, N_KAON)
+            or (self.charm_in_ev and self.charm_decay_sink())
+        )
+        if (
+            self.charm_in_ev
+            and self.process_charm_decay
+            and not self.charm_decay_sink()
+        ):
+            raise Error(
+                "the set or injected charm hadrons cannot decay, because"
+                " set_process_charm was off at init_kernels(): switch it on,"
+                " call init_kernels() and set them again (injected bottom"
+                " hadrons make charm hadrons too)"
+            )
+        if (
+            self.kaons_in_ev
+            and self.process_kaon_decay
+            and not self.kaon_decay_sink()
+        ):
+            raise Error(
+                "the set or injected kaons cannot decay, because"
+                " set_process_kaons and set_process_charm were off at"
+                " init_kernels(): switch one on, call init_kernels() and set"
+                " them again (injected charm and bottom hadrons make kaons too)"
+            )
+        if self.at_once_in_ev and self.oInj.at_once_changed:
+            self.oInDec.calculate(self.dat, self.oInj.inj_at_once)
+            self.oInj.at_once_changed = False
+
     def _kaon_chain_nonzero(self, origin: Int) -> Bool:
         var p0 = P_pion_plus_Kpg if origin == 0 else P_pion_plus_Kpp
         var m0 = P_muon_plus_left_Kpg if origin == 0 else P_muon_plus_left_Kpp
@@ -4620,18 +4796,27 @@ struct SimulationManager(Movable):
             if k:
                 self.kaons_live[o] = True
             self.kaons_ev[o] = k
+        for o in range(N_CHARM_ORIGINS):
             var c = self.charm_pg_on() if o == 0 else self.charm_pp_on()
-            if had and not c and self.charm_live[o]:
-                c = self._block_nonzero(
-                    P_charm_pg if o == 0 else P_charm_pp, N_CHARM
-                )
+            var left = had
+            if o == O_BPP:
+                # The part from bottom hadrons is a component (parse_sed).
+                c = self.process_parse_sed and self.bottom_pp_on()
+                left = had and self.process_parse_sed
+            if left and not c and self.charm_live[o]:
+                c = self._block_nonzero(P_charm_pg + N_CHARM * o, N_CHARM)
                 self.charm_live[o] = c
             if c:
                 self.charm_live[o] = True
             self.charm_ev[o] = c
 
     def any_kaons_evolved(self) -> Bool:
-        return self.kaons_evolved() or self.ckaons_ev[0] or self.ckaons_ev[1]
+        return (
+            self.kaons_evolved()
+            or self.ckaons_ev[0]
+            or self.ckaons_ev[1]
+            or self.kaons_in_ev
+        )
 
     def Calc_Coeff_K(mut self):
         if self.verbose:
@@ -4705,8 +4890,13 @@ struct SimulationManager(Movable):
         self._kaon_products(C_qpip_Kpp, C_qe_Kpp, C_qnue_Kpp, res)
         if self.kaon_decay_on():
             self.oKaonDec.Calc_KtoX(
-                self.dat, P_kaon_plus_pg, P_kaon_plus_pp, pg, pp, res
+                self.dat, [P_kaon_plus_pg, P_kaon_plus_pp], [pg, pp], res
             )
+
+    def in_hadrons_on(self) -> Bool:
+        """If not, the products of the hadrons that the user set or injected
+        (C_qpip_Cin ...) are those of an earlier step."""
+        return self.kaons_in_ev or self.charm_in_ev or self.at_once_in_ev
 
     def kaon_chain_evolved(self, origin: Int) -> Bool:
         return self.kchain[origin]
@@ -4806,55 +4996,55 @@ struct SimulationManager(Movable):
         )
 
     # --------------------------------------------------------------------------
-    # the at-once chains: the pions of the decays of the eta (of each origin)
-    # and of the hyperons (of pp collisions), their muons and their neutrinos
+    # the chains of particles.mojo: the pions of the decays of the eta (of each
+    # origin) and of the hyperons (of pp collisions), and the parts of
+    # gamma gamma -> hadrons and of the pp collisions at low energies, with
+    # their muons and their neutrinos
     # --------------------------------------------------------------------------
-    def _at_once_chain_nonzero(self, d: Int) -> Bool:
+    def _chain_nonzero(self, d: Int) -> Bool:
         return (
             self._block_nonzero(P_pion_plus_Epg + 2 * d, 2)
             or self._block_nonzero(P_muon_plus_left_Epg + 4 * d, 4)
             or self._block_nonzero(P_neutrino_el_Epg + 4 * d, 4)
         )
 
-    def _update_at_once_chains(mut self, had: Bool):
+    def _update_chains(mut self, had: Bool):
         """AM3's components of each origin take the pions, muons and neutrinos
         of each at-once chain, so they evolve with these components
-        (parse_sed)."""
-        for d in range(N_AT_ONCE):
+        (parse_sed). The parts are components too."""
+        for d in range(N_CHAINS):
             var chain = False
             if self.process_parse_sed and had:
-                chain = self.at_once_active(d)
+                chain = self.chain_active(d)
                 if not chain and self.dchain_live[d]:
-                    chain = self._at_once_chain_nonzero(d)
+                    chain = self._chain_nonzero(d)
                 self.dchain_live[d] = chain
             self.dchain[d] = chain
 
-    def at_once_active(self, d: Int) -> Bool:
+    def chain_active(self, d: Int) -> Bool:
         if d == D_EPG:
             return self.eta_pg_active()
         if d == D_EPP:
             return self.eta_pp_active()
-        return self.hyperons_pp_active()
+        if d == D_YPP:
+            return self.hyperons_pp_active()
+        if d == D_HGG:
+            return self.hadrons_gg_active()
+        return self.pp_low_active()
 
     # --------------------------------------------------------------------------
     # charm hadrons: D+-, D0, anti-D0, Ds+-, Lambda_c+ and anti-Lambda_c-
     # --------------------------------------------------------------------------
     def _charm_chain_nonzero(self, origin: Int) -> Bool:
-        var p0 = P_pion_plus_Cpg if origin == 0 else P_pion_plus_Cpp
-        var m0 = P_muon_plus_left_Cpg if origin == 0 else P_muon_plus_left_Cpp
-        var n0 = P_neutrino_el_Cpg if origin == 0 else P_neutrino_el_Cpp
-        var t0 = P_neutrino_tau_Cpg if origin == 0 else P_neutrino_tau_Cpp
         return (
-            self._block_nonzero(p0, 2)
-            or self._block_nonzero(m0, 4)
-            or self._block_nonzero(n0, 4)
-            or self._block_nonzero(t0, 2)
+            self._block_nonzero(P_pion_plus_Cpg + 2 * origin, 2)
+            or self._block_nonzero(P_muon_plus_left_Cpg + 4 * origin, 4)
+            or self._block_nonzero(P_neutrino_el_Cpg + 4 * origin, 4)
+            or self._block_nonzero(P_neutrino_tau_Cpg + 2 * origin, 2)
         )
 
     def _charm_kaons_nonzero(self, origin: Int) -> Bool:
-        return self._block_nonzero(
-            P_kaon_plus_Cpg if origin == 0 else P_kaon_plus_Cpp, N_KAON
-        )
+        return self._block_nonzero(P_kaon_plus_Cpg + N_KAON * origin, N_KAON)
 
     def _charm_part(mut self, part: Int):
         if part == 0:
@@ -4889,21 +5079,47 @@ struct SimulationManager(Movable):
         self._empty_arrays(nu, N_CPROD_NU, self.dat.nbins_nu, res)
         self._empty_arrays(gam, 1, self.dat.nbins_pho_hadgrid, res)
 
+    def _in_kaon_products(mut self, res: List[FPtr]):
+        """The kaons that the user set or injects, and those of the decays of
+        such charm hadrons, join the kaon totals. Their products add to those of
+        the charm hadrons (res), because only the totals take the two."""
+        comptime assert (
+            CP_KP == CP_PIP + N_KPROD_HAD
+            and CP_PI0 - CP_PIP == PR_PI0 - PR_PIP
+            and CP_MUPL - CP_PIP == PR_MUPL - PR_PIP
+            and CP_MUMR - CP_PIP == PR_MUMR - PR_PIP
+            and CP_EP == CP_EM + 1
+            and CP_NUMB - CP_NUE == PR_NUMB - PR_NUE
+        )
+        for s in range(N_KAON):
+            add_scaled(
+                pd(self.dat.n[P_kaon_plus + s]),
+                pd(self.dat.n[P_kaon_plus_in + s]),
+                self.dat.nbins_had,
+            )
+        if not self.S[SA_K_Cpg].process_decay:
+            return
+        var kres = List[FPtr](capacity=ROOM)
+        for p in range(N_KPROD_HAD):
+            kres.append(res[CP_PIP + p])
+        kres.append(res[CP_EM])
+        kres.append(res[CP_EP])
+        for p in range(N_KPROD_NU):
+            kres.append(res[CP_NUE + p])
+        self.oKaonDec.Calc_KtoX(self.dat, [P_kaon_plus_in], [True], kres)
+
     def _kaons_and_charm_empty(self) -> Bool:
         """The call comes after the step evolves its nucleons, because they make
         the kaons and charm hadrons."""
         if self._nonzero(P_protons) or self._nonzero(P_neutrons):
             return False
-        for o in range(2):
-            if (
-                self._block_nonzero(
-                    P_kaon_plus_pg if o == 0 else P_kaon_plus_pp, N_KAON
-                )
-                or self._block_nonzero(
-                    P_charm_pg if o == 0 else P_charm_pp, N_CHARM
-                )
-                or self._charm_kaons_nonzero(o)
-            ):
+        for k0 in [P_kaon_plus_pg, P_kaon_plus_pp]:
+            if self._block_nonzero(k0, N_KAON):
+                return False
+        for o in range(N_CHARM_ORIGINS):
+            if self._block_nonzero(
+                P_charm_pg + N_CHARM * o, N_CHARM
+            ) or self._charm_kaons_nonzero(o):
                 return False
         return True
 
@@ -4913,11 +5129,12 @@ struct SimulationManager(Movable):
         their species. With the hadronic processes off, the step evolves no
         kaons (as in _update_populations). In that case, ckaons_live keeps
         whether any are left for when the hadronic processes are on again."""
-        for o in range(2):
+        for o in range(N_CHARM_ORIGINS):
             var on = self.charm_ev[o]
             var dec = on and self.charm_decay_on()
             var kaons = dec
-            if had and not kaons and self.ckaons_live[o]:
+            var left = had and (o != O_BPP or self.process_parse_sed)
+            if left and not kaons and self.ckaons_live[o]:
                 kaons = self._charm_kaons_nonzero(o)
                 self.ckaons_live[o] = kaons
             if kaons:
@@ -4949,6 +5166,18 @@ struct SimulationManager(Movable):
                 self._add(C_qCpp + s, vp(self.oBottomDec.out[N_CPROD + s]))
         var pg = self.charm_ev[0]
         var pp = self.charm_ev[1]
+        var part = self.bottom_part_evolved()
+        if part:
+            var made = fbool(self.bottom_pp_on())
+            for s in range(N_CHARM):
+                self._take(
+                    C_qC_Bpp + s, vp(self.oBottomDec.out[N_CPROD + s]), made
+                )
+        if self.charm_in_ev:
+            for s in range(N_CHARM):
+                self._take(C_qCin + s, vp(self.oInj.inj_charm[s]))
+                if self.at_once_in_ev:
+                    self._add(C_qCin + s, vp(self.oInDec.out[N_CPROD + s]))
         var rows = List[Evolution](capacity=ROOM)
         for s in range(N_CHARM):
             var ch = charm_charged(s)
@@ -4976,6 +5205,30 @@ struct SimulationManager(Movable):
                         P_photons_on_had_grid,
                     )
                 )
+            if self.charm_ev[O_BPP]:
+                rows.append(
+                    Evolution(
+                        charm_solver(s, True),
+                        P_charm_Bpp + s,
+                        a,
+                        A,
+                        C_qC_Bpp + s,
+                        P_photons_on_had_grid,
+                    )
+                )
+            if self.charm_in_ev:
+                # The solvers of a species have the same settings for every
+                # origin. So the hadrons without an origin take the first one.
+                rows.append(
+                    Evolution(
+                        charm_solver(s),
+                        P_charm_in + s,
+                        a,
+                        A,
+                        C_qCin + s,
+                        P_photons_on_had_grid,
+                    )
+                )
         if len(rows) > 0:
             self.evolve_group(rows, skip_empty=True)
         for s in range(N_CHARM):
@@ -4986,45 +5239,108 @@ struct SimulationManager(Movable):
                 fbool(pg),
                 fbool(pp),
             )
+            if self.charm_in_ev:
+                add_scaled(
+                    pd(self.dat.n[P_charm + s]),
+                    pd(self.dat.n[P_charm_in + s]),
+                    self.dat.nbins_had,
+                )
         comptime assert (
             C_qpip_Cpp == C_qpip_Cpg + N_CPROD_HAD
-            and C_qpip_KCpg == C_qpip_Cpp + N_CPROD_HAD
+            and C_qpip_Bpp == C_qpip_Cpg + N_CPROD_HAD * O_BPP
+            and C_qpip_KCpg == C_qpip_Bpp + N_CPROD_HAD
             and C_qpip_KCpp == C_qpip_KCpg + N_KPROD_HAD
-            and C_qpi_Cpg == C_qpip_KCpp + N_KPROD_HAD
+            and C_qpip_KBpp == C_qpip_KCpg + N_KPROD_HAD * O_BPP
+            and C_qpi_Cpg == C_qpip_KBpp + N_KPROD_HAD
+            and C_qpi_Bpp == C_qpi_Cpg + 2 * O_BPP
+            and C_qmu_Bpp == C_qmu_Cpg + 4 * O_BPP
             and C_qnue_Cpp == C_qnue_Cpg + N_CPROD_NU
-            and C_qnue_KCpg == C_qnue_Cpp + N_CPROD_NU
+            and C_qnue_Bpp == C_qnue_Cpg + N_CPROD_NU * O_BPP
+            and C_qnue_KCpg == C_qnue_Bpp + N_CPROD_NU
             and C_qnue_KCpp == C_qnue_KCpg + N_KPROD_NU
-            and C_qnu_Cpg == C_qnue_KCpp + N_KPROD_NU
+            and C_qnue_KBpp == C_qnue_KCpg + N_KPROD_NU * O_BPP
+            and C_qnu_Cpg == C_qnue_KBpp + N_KPROD_NU
+            and C_qnu_Bpp == C_qnu_Cpg + 4 * O_BPP
+            and P_charm_Bpp == P_charm_pg + N_CHARM * O_BPP
+            and P_kaon_plus_Cpp == P_kaon_plus_Cpg + N_KAON
+            and P_kaon_plus_Bpp == P_kaon_plus_Cpg + N_KAON * O_BPP
+            and P_pion_plus_Bpp == P_pion_plus_Cpg + 2 * O_BPP
+            and P_muon_plus_left_Bpp == P_muon_plus_left_Cpg + 4 * O_BPP
+            and P_neutrino_el_Bpp == P_neutrino_el_Cpg + 4 * O_BPP
+            and P_neutrino_tau_Bpp == P_neutrino_tau_Cpg + 2 * O_BPP
         )
         var res = List[FPtr](capacity=ROOM)
         self._charm_products(C_qpip_Cpg, C_qe_Cpg, C_qnue_Cpg, C_qgma_Cpg, res)
         self._charm_products(C_qpip_Cpp, C_qe_Cpp, C_qnue_Cpp, C_qgma_Cpp, res)
-        var dec = self.charm_decay_on()
-        if dec:
-            self.oCharmDec.Calc_CtoX(
-                self.dat, P_charm_pg, P_charm_pp, pg, pp, res
+        if part:
+            # No row takes the nucleons, e+- and photons of the part, because
+            # the pp origin has them.
+            self._charm_products(
+                C_qpip_Bpp, C_qe_Bpp, C_qnue_Bpp, C_qgma_Bpp, res
             )
-        if pp and dec and self.bottom_pp_on():
-            for p in range(N_CPROD):
-                ref out = self.oBottomDec.out[p]
-                add_scaled(res[N_CPROD + p], pd(out), len(out))
+        var origins = N_CHARM_ORIGINS if part else O_BPP
+        var dec = self.charm_decay_on()
+        if dec and (pg or pp or self.charm_ev[O_BPP]):
+            self.oCharmDec.Calc_CtoX(
+                self.dat,
+                [P_charm_pg, P_charm_pp, P_charm_Bpp],
+                self.charm_ev,
+                res,
+            )
+        if dec and self.bottom_pp_on():
+            for o in range(1, origins):
+                if not self.charm_ev[o]:
+                    continue
+                for p in range(N_CPROD):
+                    ref out = self.oBottomDec.out[p]
+                    add_scaled(res[o * N_CPROD + p], pd(out), len(out))
         self._take(C_qpro_C, vp(self.c[C_qpip_Cpg + CP_P]))
         self._add_all(C_qpro_C, C_qpip_Cpp + CP_P)
         self._take(C_qntr_C, vp(self.c[C_qpip_Cpg + CP_N]))
         self._add_all(C_qntr_C, C_qpip_Cpp + CP_N)
+        var inres = List[FPtr](capacity=ROOM)
+        if self.in_hadrons_on():
+            self._charm_products(
+                C_qpip_Cin, C_qe_Cin, C_qnue_Cin, C_qgma_Cin, inres
+            )
+            if dec and self.charm_in_ev:
+                self.oCharmDec.Calc_CtoX(self.dat, [P_charm_in], [True], inres)
+            self._add_all(C_qpro_C, C_qpip_Cin + CP_P)
+            self._add_all(C_qntr_C, C_qpip_Cin + CP_N)
+            if self.at_once_in_ev:
+                # The nucleons of this step took theirs already
+                # (Pass_Coeff_PRO, Pass_Coeff_NTR).
+                for p in range(N_CPROD):
+                    if p != CP_P and p != CP_N:
+                        ref out = self.oInDec.out[p]
+                        add_scaled(inres[p], pd(out), len(out))
         var krows = List[Evolution](capacity=ROOM)
-        for o in range(2):
+        for o in range(N_CHARM_ORIGINS):
             if not self.charm_kaons_evolved(o):
                 continue
-            var hb = C_qpip_Cpg if o == 0 else C_qpip_Cpp
+            var hb = C_qpip_Cpg + N_CPROD_HAD * o
             for s in range(N_KAON):
                 krows.append(
                     Evolution(
                         (SA_K_Cpg if o == 0 else SA_K_Cpp) + s,
-                        (P_kaon_plus_Cpg if o == 0 else P_kaon_plus_Cpp) + s,
+                        P_kaon_plus_Cpg + N_KAON * o + s,
                         C_aK if s <= KM else C_aK0,
                         C_AK if s <= KM else C_AK0,
                         hb + (CP_KP - CP_PIP) + s,
+                        P_photons_on_had_grid,
+                    )
+                )
+        if self.kaons_in_ev:
+            for s in range(N_KAON):
+                var q = C_qpip_Cin + (CP_KP - CP_PIP) + s
+                self._add(q, vp(self.oInj.inj_kaons[s]))
+                krows.append(
+                    Evolution(
+                        SA_K_Cpg + s,
+                        P_kaon_plus_in + s,
+                        C_aK if s <= KM else C_aK0,
+                        C_AK if s <= KM else C_AK0,
+                        q,
                         P_photons_on_had_grid,
                     )
                 )
@@ -5032,24 +5348,24 @@ struct SimulationManager(Movable):
             self._kaon_charm_escape_cooling(False)
             self.evolve_group(krows, skip_empty=True)
         var kdec = List[Bool](capacity=ROOM)
-        for o in range(2):
+        for o in range(N_CHARM_ORIGINS):
             kdec.append(
                 self.charm_kaons_evolved(o) and self.S[SA_K_Cpg].process_decay
             )
-            if not self.charm_kaons_evolved(o):
+            # The kaons of the pp origin hold those of the part.
+            if o == O_BPP or not self.charm_kaons_evolved(o):
                 continue
-            var kbase = P_kaon_plus_Cpg if o == 0 else P_kaon_plus_Cpp
             for s in range(N_KAON):
                 add_scaled(
                     pd(self.dat.n[P_kaon_plus + s]),
-                    pd(self.dat.n[kbase + s]),
+                    pd(self.dat.n[P_kaon_plus_Cpg + N_KAON * o + s]),
                     self.dat.nbins_had,
                 )
         # The e+- of the kaons add to those of the charm hadrons.
         var kres = List[FPtr](capacity=ROOM)
-        for o in range(2):
+        for o in range(origins):
             self._empty_arrays(
-                C_qpip_KCpg if o == 0 else C_qpip_KCpp,
+                C_qpip_KCpg + N_KPROD_HAD * o,
                 N_KPROD_HAD,
                 self.dat.nbins_had,
                 kres,
@@ -5057,25 +5373,25 @@ struct SimulationManager(Movable):
             kres.append(res[o * N_CPROD + CP_EM])
             kres.append(res[o * N_CPROD + CP_EP])
             self._empty_arrays(
-                C_qnue_KCpg if o == 0 else C_qnue_KCpp,
+                C_qnue_KCpg + N_KPROD_NU * o,
                 N_KPROD_NU,
                 self.dat.nbins_nu,
                 kres,
             )
-        if kdec[0] or kdec[1]:
+        if kdec[0] or kdec[1] or kdec[O_BPP]:
             self.oKaonDec.Calc_KtoX(
                 self.dat,
-                P_kaon_plus_Cpg,
-                P_kaon_plus_Cpp,
-                kdec[0],
-                kdec[1],
+                [P_kaon_plus_Cpg, P_kaon_plus_Cpp, P_kaon_plus_Bpp],
+                kdec,
                 kres,
             )
+        if self.kaons_in_ev:
+            self._in_kaon_products(inres)
         comptime assert CP_PIM == CP_PIP + 1 and PR_PIM == PR_PIP + 1
-        for o in range(2):
-            var hb = C_qpip_Cpg if o == 0 else C_qpip_Cpp
-            var kb = C_qpip_KCpg if o == 0 else C_qpip_KCpp
-            var q0 = C_qpi_Cpg if o == 0 else C_qpi_Cpp
+        for o in range(origins):
+            var hb = C_qpip_Cpg + N_CPROD_HAD * o
+            var kb = C_qpip_KCpg + N_KPROD_HAD * o
+            var q0 = C_qpi_Cpg + 2 * o
             for k in range(2):
                 self._take(q0 + k, vp(self.c[hb + k]))
                 self._add_all(q0 + k, kb + k)
@@ -5124,7 +5440,7 @@ struct SimulationManager(Movable):
         return self.charm_evolved() and self.S[SA_Cpg].process_decay
 
     def charm_evolved(self) -> Bool:
-        return self.charm_ev[0] or self.charm_ev[1]
+        return self.charm_ev[0] or self.charm_ev[1] or self.charm_in_ev
 
     def charm_kaons_evolved(self, origin: Int) -> Bool:
         return self.ckaons_ev[origin]
@@ -5162,6 +5478,12 @@ struct SimulationManager(Movable):
             and self.oProtonProton.bottom.built
             and self.oBottomDec.ready(self.dat)
             and self.charm_can_act(1)
+        )
+
+    def bottom_part_evolved(self) -> Bool:
+        """The part of the pp charm chain that comes from bottom hadrons."""
+        return (
+            self.charm_ev[O_BPP] or self.ckaons_ev[O_BPP] or self.cchain[O_BPP]
         )
 
     def bottom_pp_active(self) -> Bool:
@@ -5223,9 +5545,10 @@ struct SimulationManager(Movable):
     def _build_syn_kernels(mut self):
         """The synchrotron kernels depend on the grid and the field. The e+-
         kernel also depends on the quantum-synchrotron switch. The kernels of
-        the hadrons also depend on which hadrons the init can make. So they
-        stay while these are the ones of their build, also across
-        init_kernels, as the other kernels do. AM3 builds them at every
+        the hadrons also depend on which hadrons the init can make and on which
+        ones the user sets or injects. So they stay while they hold all of
+        these, also across init_kernels, as the other kernels do. Kernels
+        without particles change no result. AM3 builds them at every
         set_mag_field and at init_kernels, for the field then. So it builds
         them twice for an init_kernels and a set_mag_field. The build makes
         every kernel of the field, whatever the emission and SSA switches are,
@@ -5251,19 +5574,22 @@ struct SimulationManager(Movable):
         if not self.process_hadronic:
             return
         var charm = (
-            self.oProtonGamma.charm.built or self.oProtonProton.charm.built
+            self.oProtonGamma.charm.built
+            or self.oProtonProton.charm.built
+            or self.charm_in_ev
         )
         var kaons = (
             charm
             or self.oProtonGamma.kaons.built
             or self.oProtonProton.kaons.built
+            or self.kaons_in_ev
         )
         if not (
             self.synp_built
             and self.synp_field == b
             and self.synp_grid == self.grid_gen
-            and self.synp_kaons == kaons
-            and self.synp_charm == charm
+            and (self.synp_kaons or not kaons)
+            and (self.synp_charm or not charm)
         ):
             if self.verbose:
                 print("synchrotron kernels for hadrons in ", b, " G")
@@ -5276,8 +5602,7 @@ struct SimulationManager(Movable):
             self.synp_charm = charm
 
     def _charm_tau_nonzero(self, origin: Int) -> Bool:
-        var b = P_neutrino_tau_Cpg if origin == 0 else P_neutrino_tau_Cpp
-        return self._nonzero(b) or self._nonzero(b + 1)
+        return self._block_nonzero(P_neutrino_tau_Cpg + 2 * origin, 2)
 
     def _cold_compton_wanted(self) -> Bool:
         """Slow Compton scatters photons on the cold e+- while the step
@@ -5494,6 +5819,8 @@ struct SimulationManager(Movable):
                 self._add_had(q, vp(self.c[C_qgma_Cpg]), r)
             if pp:
                 self._add_had(q, vp(self.c[C_qgma_Cpp]), r)
+        if all and self.in_hadrons_on():
+            self._add_had(q, vp(self.c[C_qgma_Cin]), r)
 
     def _direct_pp_photons(self) -> Bool:
         """With these switches, the pp collisions make the photons of their
@@ -5609,7 +5936,10 @@ struct SimulationManager(Movable):
             pd(self.c[C_qgma_pgsy]),
             pd(self.c[C_qgma_ppsy]),
             pd(self.c[C_qgma_tppsy]),
+            pd(self.c[C_qgma_magsy]),
+            pd(self.c[C_qgma_dblsy]),
             pd(self.c[C_qgma_gassy]),
+            pd(self.c[C_qgma_dalsy]),
             pd(self.c[C_qgma_ndecsy]),
         ]
         self.oSyn.Calc_SY_Phot_Emit(
@@ -5872,7 +6202,14 @@ struct SimulationManager(Movable):
             parts.append(31)
         if self.process_muon_compton and self.process_muon_compton_emission:
             parts.append(33)
-        for k in [DALITZ_ALL, DALITZ_PG, DALITZ_PP, DALITZ_GG]:
+        for k in [
+            DALITZ_ALL,
+            DALITZ_PG,
+            DALITZ_PP,
+            DALITZ_GG,
+            PI0_HGG,
+            PI0_LPP,
+        ]:
             if k == DALITZ_ALL or self.process_parse_sed:
                 parts.append(34 + 100 * k)
         if self.process_pion_syn and self.process_pion_syn_emission:
@@ -5904,7 +6241,10 @@ struct SimulationManager(Movable):
             pd(self.dat.n[P_pairs_pg]),
             pd(self.dat.n[P_pairs_pp]),
             pd(self.dat.n[P_pairs_tpp]),
+            pd(self.dat.n[P_pairs_mag]),
+            pd(self.dat.n[P_pairs_dbl]),
             pd(self.dat.n[P_pairs_gas]),
+            pd(self.dat.n[P_pairs_dal]),
             pd(self.dat.n[P_pairs_ndec]),
         ]
         return _r^
@@ -5945,23 +6285,24 @@ struct SimulationManager(Movable):
     ):
         """All e+- of a bin move at the same rate. So a row that is not a total
         takes a share of the moves of the totals of its sink in a bin of K
-        (_evolve_moving). The share is that of the row in the integral of
-        their density over the step. The integral comes from the densities n0
-        at the start and self.dat.n at the end. It takes the change of the
-        inflow from the bin above (_held). It is linear in the densities, so
-        the rows add up to the totals. And the shares are exact where the
-        inflow changes linearly in the step. The integral of a row of the sink
-        can come out below 0, as at a steep front. All rows of the sink then
-        take the integral for an inflow that does not change, which is at
-        least 0. So no share is below 0, and the rows still add up. The
-        totals' chain also passes moves down through bins that no row holds
-        e+- in, as below a window of regime 4 that lost its pile-up. Such a
-        bin takes the shares of the nearest bin above that holds some, from
-        the bin above K on, so that the rows add up there too. A split of its
-        own for each row also holds the rounding of the bins above. This
-        rounding can outgrow the moves of the row in the tail of its spectrum
-        (LossSplit.run). And the splits of the rows add up to that of the
-        totals only to that rounding.
+        (_evolve_moving). The share is that of the row in the integral of their
+        density over the step. The integral comes from the densities n0 at the
+        start and self.dat.n at the end. It takes the change of the inflow from
+        the bin above (_held). It is linear in the densities, so the rows add
+        up to the totals. And the shares are exact where the inflow changes
+        linearly in the step. The integral of a row of the sink can come out
+        below 0, as at a steep front. All rows of the sink then take the
+        integral for an inflow that does not change, which is at least 0. So no
+        share is below 0, and the rows still add up. A part (is_pair_part) is
+        in no sum, so it takes that integral alone, and the other rows do not
+        depend on it. The totals' chain also passes moves down through bins
+        that no row holds e+- in, as below a window of regime 4 that lost its
+        pile-up. Such a bin takes the shares of the nearest bin above that
+        holds some, from the bin above K on, so that the rows add up there too.
+        A split of its own for each row also holds the rounding of the bins
+        above. This rounding can outgrow the moves of the row in the tail of
+        its spectrum (LossSplit.run). And the splits of the rows add up to that
+        of the totals only to that rounding.
 
         Measured, in the bins above 1e-6 of the peak. In leptohadronic_all,
         the components of the pairs and the electrons of the neutron decay
@@ -6036,19 +6377,14 @@ struct SimulationManager(Movable):
                         w[t] = self._held(
                             split, terms, j, n0[t], rows[t].target, dt, True
                         )
-                        ramp = ramp and w[t] >= 0.0
-                if not ramp:
-                    for t in range(len(rows)):
-                        if rows[t].a == a:
-                            w[t] = self._held(
-                                split,
-                                terms,
-                                j,
-                                n0[t],
-                                rows[t].target,
-                                dt,
-                                False,
-                            )
+                        ramp = ramp and (
+                            w[t] >= 0.0 or is_pair_part(rows[t].target)
+                        )
+                for t in range(len(rows)):
+                    if rows[t].a == a and (not ramp or w[t] < 0.0):
+                        w[t] = self._held(
+                            split, terms, j, n0[t], rows[t].target, dt, False
+                        )
                 var held = 0.0
                 var gone = 0.0
                 for t in range(len(rows)):
@@ -6107,6 +6443,8 @@ struct SimulationManager(Movable):
     @staticmethod
     def _pair_component(k: Int) -> Int:
         """k follows the order of P_pairs_in_ele."""
+        # A name after `case` would bind a new variable, not compare with it.
+        comptime assert PAIR_MAG == 6 and PAIR_DBL == 7 and PAIR_DAL == 9
         match k:
             case 0:
                 return P_pairs_in
@@ -6119,7 +6457,13 @@ struct SimulationManager(Movable):
             case 5:
                 return P_pairs_tpp
             case 6:
+                return P_pairs_mag
+            case 7:
+                return P_pairs_dbl
+            case 8:
                 return P_pairs_gas
+            case 9:
+                return P_pairs_dal
             case _:
                 return P_pairs_pp
 
@@ -6168,7 +6512,10 @@ struct SimulationManager(Movable):
         elif slot == 33:
             self.oHadIC.Calc_MuIC(self.dat)
         elif slot == 34:
-            self._decay_photons(part // 100)
+            if part // 100 < PI0_HGG:
+                self._decay_photons(part // 100)
+            else:
+                self._pi0_part_photons(part // 100)
         elif slot == T_TRIPLET:
             if self.process_merge_positrons_into_electrons:
                 self.oTPP.Calc_TPP_Phot_Sink(
@@ -6210,6 +6557,21 @@ struct SimulationManager(Movable):
             or self._coeff_nonzero(C_qpi0_pg)
             or self._coeff_nonzero(C_qpi0_pp)
         )
+
+    def _pi0_part_photons(mut self, k: Int):
+        """These photons have the conditions of _decay_photons, whose sets hold
+        them too. With the direct photons of the pp collisions, the protons at
+        low energies make no pi0 of their own (PPLowEnergy.sources)."""
+        var q = C_qgma_pi0_Hgg if k == PI0_HGG else C_qgma_pi0_Lpp
+        fill_zero(self.c[q])
+        if not self.pi0_decay:
+            return
+        if k == PI0_HGG:
+            if self.hadrons_gg_active():
+                self._pi0_photons(q, vp(self.oGG.hadrons.q))
+        elif self._slow_pions_on():
+            self._pi0_photons(q, vp(self.oPPLow.qpi0))
+            self._add(q, vp(self.oSlowPions.gamma), 1.0 / RATE_SSC)
 
     def _pi0_photons(mut self, q: Int, pi0: VPtr):
         var x = Vec()
@@ -6276,7 +6638,8 @@ struct SimulationManager(Movable):
         z_j dt (1 - down[j]) arrived, so the bin takes back the difference.
         The source takes the same. So the balance of each bin, and the e+-
         that cool below the grid (_cooled_below_grid), stay those of the step
-        of the solver."""
+        of the solver. A part that gives more than it holds keeps 0 in the bin,
+        so that the other e+- do not depend on it."""
         ref SC = self.oSlowCompton
         var dt = self.rp.dt / T_SSC
         var nl = self.dat.nbins_lep
@@ -6328,7 +6691,9 @@ struct SimulationManager(Movable):
                     var number = 0.0
                     for i in range(nl):
                         number += n0[r][i]
-                    if left < -MOVES_ROUNDING * number:
+                    if left < -MOVES_ROUNDING * number and not is_pair_part(
+                        rows[r].target
+                    ):
                         return False
                     d -= left
                 b[x] = d
@@ -6358,10 +6723,8 @@ struct SimulationManager(Movable):
             self.oSlowCompton.any_moves = False
         for k in range(SA_e, SA_eppp + 1):
             self._set_slow_rates(k, lo, hi)
-        for k in range(SA_eptpp, SA_eptpp + 2):
+        for k in range(SA_eptpp, SA_erecoil + 1):
             self._set_slow_rates(k, lo, hi)
-        self._set_slow_rates(SA_endec, lo, hi)
-        self._set_slow_rates(SA_erecoil, lo, hi)
 
     def _slow_compton_detail(self) -> List[String]:
         var mb = Float64(self.oSlowCompton.kernel_bytes()) * 1e-6
@@ -6781,14 +7144,14 @@ struct SimulationManager(Movable):
             if self.kaon_chain_evolved(o):
                 pions.append(P_pion_plus_Kpg if o == 0 else P_pion_plus_Kpp)
                 blocks.append(C_qmu_Kpg if o == 0 else C_qmu_Kpp)
-        for d in range(N_AT_ONCE):
+        for d in range(N_CHAINS):
             if self.dchain[d]:
                 pions.append(P_pion_plus_Epg + 2 * d)
                 blocks.append(C_qmu_Epg + 4 * d)
-        for o in range(2):
+        for o in range(N_CHARM_ORIGINS):
             if self.charm_chain_evolved(o):
-                pions.append(P_pion_plus_Cpg if o == 0 else P_pion_plus_Cpp)
-                blocks.append(C_qmu_Cpg if o == 0 else C_qmu_Cpp)
+                pions.append(P_pion_plus_Cpg + 2 * o)
+                blocks.append(C_qmu_Cpg + 4 * o)
         # Without pions, the sources are the zeros that their decays give.
         if self.process_pion_decay and self._sets_nonzero(pions, 2):
             var res = List[FPtr](capacity=ROOM)
@@ -6828,21 +7191,19 @@ struct SimulationManager(Movable):
             self._add_block(C_qmupl_tot_dec, C_qpip_Cpp + cmu)
             self._add_block(C_qmupl_tot_dec, C_qpip_KCpg + kmu)
             self._add_block(C_qmupl_tot_dec, C_qpip_KCpp + kmu)
+            if self.in_hadrons_on():
+                self._add_block(C_qmupl_tot_dec, C_qpip_Cin + cmu)
         for o in range(2):
             if self.kaon_chain_evolved(o):
                 self._add_block(
                     C_qmu_Kpg if o == 0 else C_qmu_Kpp,
                     C_qmupl_Kpg if o == 0 else C_qmupl_Kpp,
                 )
-        for o in range(2):
+        for o in range(N_CHARM_ORIGINS):
             if self.charm_chain_evolved(o):
-                var q0 = C_qmu_Cpg if o == 0 else C_qmu_Cpp
-                self._add_block(
-                    q0, (C_qpip_Cpg if o == 0 else C_qpip_Cpp) + cmu
-                )
-                self._add_block(
-                    q0, (C_qpip_KCpg if o == 0 else C_qpip_KCpp) + kmu
-                )
+                var q0 = C_qmu_Cpg + 4 * o
+                self._add_block(q0, C_qpip_Cpg + N_CPROD_HAD * o + cmu)
+                self._add_block(q0, C_qpip_KCpg + N_KPROD_HAD * o + kmu)
 
     def Calc_Coeff_NU(mut self):
         if self.verbose:
@@ -6886,19 +7247,17 @@ struct SimulationManager(Movable):
                 )
                 blocks.append(C_qnu_Kpg if o == 0 else C_qnu_Kpp)
                 pblocks.append(-1)
-        for d in range(N_AT_ONCE):
+        for d in range(N_CHAINS):
             if self.dchain[d]:
                 pions.append(P_pion_plus_Epg + 2 * d)
                 muons.append(P_muon_plus_left_Epg + 4 * d)
                 blocks.append(C_qnu_Epg + 4 * d)
                 pblocks.append(-1)
-        for o in range(2):
+        for o in range(N_CHARM_ORIGINS):
             if self.charm_chain_evolved(o):
-                pions.append(P_pion_plus_Cpg if o == 0 else P_pion_plus_Cpp)
-                muons.append(
-                    P_muon_plus_left_Cpg if o == 0 else P_muon_plus_left_Cpp
-                )
-                blocks.append(C_qnu_Cpg if o == 0 else C_qnu_Cpp)
+                pions.append(P_pion_plus_Cpg + 2 * o)
+                muons.append(P_muon_plus_left_Cpg + 4 * o)
+                blocks.append(C_qnu_Cpg + 4 * o)
                 pblocks.append(-1)
         self._decay_neutrino_sources(pions, muons, blocks, pblocks)
         self._slow_pion_neutrinos()
@@ -6920,17 +7279,19 @@ struct SimulationManager(Movable):
             self._add_block(C_qnue_tot_dec, C_qnue_Cpp)
             self._add_block(C_qnue_tot_dec, C_qnue_KCpg)
             self._add_block(C_qnue_tot_dec, C_qnue_KCpp)
+            if self.in_hadrons_on():
+                self._add_block(C_qnue_tot_dec, C_qnue_Cin)
         for o in range(2):
             if self.kaon_chain_evolved(o):
                 self._add_block(
                     C_qnu_Kpg if o == 0 else C_qnu_Kpp,
                     C_qnue_Kpg if o == 0 else C_qnue_Kpp,
                 )
-        for o in range(2):
+        for o in range(N_CHARM_ORIGINS):
             if self.charm_chain_evolved(o):
-                var q0 = C_qnu_Cpg if o == 0 else C_qnu_Cpp
-                self._add_block(q0, C_qnue_Cpg if o == 0 else C_qnue_Cpp)
-                self._add_block(q0, C_qnue_KCpg if o == 0 else C_qnue_KCpp)
+                var q0 = C_qnu_Cpg + 4 * o
+                self._add_block(q0, C_qnue_Cpg + N_CPROD_NU * o)
+                self._add_block(q0, C_qnue_KCpg + N_KPROD_NU * o)
 
     def Calc_Coeff_Phot(mut self):
         """The inverse-Compton emission of the e+- runs in parallel itself. The
@@ -6957,7 +7318,10 @@ struct SimulationManager(Movable):
                 C_qgma_pgsy,
                 C_qgma_ppsy,
                 C_qgma_tppsy,
+                C_qgma_magsy,
+                C_qgma_dblsy,
                 C_qgma_gassy,
+                C_qgma_dalsy,
                 C_qgma_ndecsy,
             ]:
                 fill_zero(self.c[id])
@@ -7022,7 +7386,10 @@ struct SimulationManager(Movable):
                 pd(self.c[C_qgma_pgic]),
                 pd(self.c[C_qgma_ppic]),
                 pd(self.c[C_qgma_tppic]),
+                pd(self.c[C_qgma_magic]),
+                pd(self.c[C_qgma_dblic]),
                 pd(self.c[C_qgma_gasic]),
+                pd(self.c[C_qgma_dalic]),
                 pd(self.c[C_qgma_ndecic]),
             ]
             self.oComp.Calc_IC_Phot_Rad(
@@ -7041,7 +7408,10 @@ struct SimulationManager(Movable):
                 C_qgma_pgic,
                 C_qgma_ppic,
                 C_qgma_tppic,
+                C_qgma_magic,
+                C_qgma_dblic,
                 C_qgma_gasic,
+                C_qgma_dalic,
                 C_qgma_ndecic,
             ]:
                 fill_zero(self.c[id])
@@ -7131,8 +7501,35 @@ struct SimulationManager(Movable):
                 tpp and self.process_triplet_pair_production_emission
             ) or self._nonzero(P_pairs_tpp):
                 comp(SA_eptpp, 5, P_pairs_tpp, C_qeptpp, C_qetpp, C_qptpp)
+            if self._live(P_pairs_mag, C_qep_mag):
+                comp(
+                    SA_epmag,
+                    PAIR_MAG,
+                    P_pairs_mag,
+                    C_qep_mag,
+                    C_qe_mag,
+                    C_qp_mag,
+                )
+            if self._live(P_pairs_dbl, C_qep_dbl):
+                comp(
+                    SA_epdbl,
+                    PAIR_DBL,
+                    P_pairs_dbl,
+                    C_qep_dbl,
+                    C_qe_dbl,
+                    C_qp_dbl,
+                )
             if self._live(P_pairs_gas, C_qepgas):
-                comp(SA_epgas, 6, P_pairs_gas, C_qepgas, C_qegas, C_qpgas)
+                comp(SA_epgas, 8, P_pairs_gas, C_qepgas, C_qegas, C_qpgas)
+            if self._live(P_pairs_dal, C_qep_dal):
+                comp(
+                    SA_epdal,
+                    PAIR_DAL,
+                    P_pairs_dal,
+                    C_qep_dal,
+                    C_qe_dal,
+                    C_qp_dal,
+                )
             # Neutron decay makes electrons only, so the step evolves them
             # whole, with the sink of the electrons.
             if self.neutron_decay_on() or self._nonzero(P_pairs_ndec):
@@ -7292,7 +7689,7 @@ struct SimulationManager(Movable):
                     C_amu,
                     C_Amu,
                 )
-        for d in range(N_AT_ONCE):
+        for d in range(N_CHAINS):
             if self.dchain[d]:
                 self._block_rows(
                     rows,
@@ -7303,14 +7700,14 @@ struct SimulationManager(Movable):
                     C_amu,
                     C_Amu,
                 )
-        for o in range(2):
+        for o in range(N_CHARM_ORIGINS):
             if self.charm_chain_evolved(o):
                 self._block_rows(
                     rows,
                     0,
                     SA_MpL_Cpg if o == 0 else SA_MpL_Cpp,
-                    P_muon_plus_left_Cpg if o == 0 else P_muon_plus_left_Cpp,
-                    C_qmu_Cpg if o == 0 else C_qmu_Cpp,
+                    P_muon_plus_left_Cpg + 4 * o,
+                    C_qmu_Cpg + 4 * o,
                     C_amu,
                     C_Amu,
                 )
@@ -7373,7 +7770,7 @@ struct SimulationManager(Movable):
                     C_anu,
                     C_Anu,
                 )
-        for d in range(N_AT_ONCE):
+        for d in range(N_CHAINS):
             if self.dchain[d]:
                 self._block_rows(
                     rows,
@@ -7384,38 +7781,51 @@ struct SimulationManager(Movable):
                     C_anu,
                     C_Anu,
                 )
-        for o in range(2):
+        for o in range(N_CHARM_ORIGINS):
             if self.charm_chain_evolved(o):
                 self._block_rows(
                     rows,
                     0,
                     SA_nue_Cpg if o == 0 else SA_nue_Cpp,
-                    P_neutrino_el_Cpg if o == 0 else P_neutrino_el_Cpp,
-                    C_qnu_Cpg if o == 0 else C_qnu_Cpp,
+                    P_neutrino_el_Cpg + 4 * o,
+                    C_qnu_Cpg + 4 * o,
                     C_anu,
                     C_Anu,
                 )
         # The step evolves the nu_tau and anti-nu_tau of the charm decay chains
-        # with or without the components, because no total holds them.
+        # with or without the components, because no total holds them. The same
+        # holds for those that the user sets or injects. The part from bottom
+        # hadrons is a component.
         comptime assert CP_NUTB == CP_NUT + 1
         comptime nut = CP_NUT - CP_NUE
-        for o in range(2):
-            if self.charm_kaons_evolved(o) or self._charm_tau_nonzero(o):
+        for o in range(N_CHARM_ORIGINS):
+            var on = self.charm_chain_evolved(o)
+            if o != O_BPP:
+                on = self.charm_kaons_evolved(o) or self._charm_tau_nonzero(o)
+            if on:
                 for k in range(2):
                     rows.append(
                         Evolution(
                             (SA_nutau_Cpg if o == 0 else SA_nutau_Cpp) + k,
-                            (
-                                P_neutrino_tau_Cpg if o
-                                == 0 else P_neutrino_tau_Cpp
-                            )
-                            + k,
+                            P_neutrino_tau_Cpg + 2 * o + k,
                             C_anu,
                             C_Anu,
-                            (C_qnue_Cpg if o == 0 else C_qnue_Cpp) + nut + k,
+                            C_qnue_Cpg + N_CPROD_NU * o + nut + k,
                             P_photons_on_had_grid,
                         )
                     )
+        if self.oInj.in_used:
+            for k in range(2):
+                rows.append(
+                    Evolution(
+                        SA_nutau_Cpg + k,
+                        P_neutrino_tau_in + k,
+                        C_anu,
+                        C_Anu,
+                        C_qnut_in + k,
+                        P_photons_on_had_grid,
+                    )
+                )
         self.evolve_group(rows, skip_empty=True, g=G_NEUTRINOS)
 
     def Calc_Phot(mut self) raises:
@@ -7468,8 +7878,18 @@ struct SimulationManager(Movable):
                 comp(SA_gtppsy, P_photons_tppsy, C_qgma_tppsy)
             if self._live(P_photons_tppic, C_qgma_tppic):
                 comp(SA_gtppic, P_photons_tppic, C_qgma_tppic)
+            if self._live(P_photons_magsy, C_qgma_magsy):
+                comp(SA_gmagsy, P_photons_magsy, C_qgma_magsy)
+            if self._live(P_photons_magic, C_qgma_magic):
+                comp(SA_gmagic, P_photons_magic, C_qgma_magic)
+            if self._live(P_photons_dblsy, C_qgma_dblsy):
+                comp(SA_gdblsy, P_photons_dblsy, C_qgma_dblsy)
+            if self._live(P_photons_dblic, C_qgma_dblic):
+                comp(SA_gdblic, P_photons_dblic, C_qgma_dblic)
             if self._live(P_photons_pi0_gg, C_qgma_pi0_gg):
                 comp(SA_gpi0_gg, P_photons_pi0_gg, C_qgma_pi0_gg)
+            if self._live(P_photons_pi0_Hgg, C_qgma_pi0_Hgg):
+                comp(SA_gpi0_Hgg, P_photons_pi0_Hgg, C_qgma_pi0_Hgg)
             if self._live(P_photons_brems, C_qgma_brems):
                 comp(SA_gbrems, P_photons_brems, C_qgma_brems)
             if self._live(P_photons_gas_ann, C_qgma_gas_ann):
@@ -7480,6 +7900,12 @@ struct SimulationManager(Movable):
                 comp(SA_ggassy, P_photons_gassy, C_qgma_gassy)
             if self._live(P_photons_gasic, C_qgma_gasic):
                 comp(SA_ggasic, P_photons_gasic, C_qgma_gasic)
+            if self._live(P_photons_pi0_Lpp, C_qgma_pi0_Lpp):
+                comp(SA_gpi0_Lpp, P_photons_pi0_Lpp, C_qgma_pi0_Lpp)
+            if self._live(P_photons_dalsy, C_qgma_dalsy):
+                comp(SA_gdalsy, P_photons_dalsy, C_qgma_dalsy)
+            if self._live(P_photons_dalic, C_qgma_dalic):
+                comp(SA_gdalic, P_photons_dalic, C_qgma_dalic)
             if self._live(P_photons_ndecsy, C_qgma_ndecsy):
                 comp(SA_gndecsy, P_photons_ndecsy, C_qgma_ndecsy)
             if self._live(P_photons_ndecic, C_qgma_ndecic):
@@ -7750,6 +8176,9 @@ struct SimulationManager(Movable):
                 self._add_decay_pairs(1, C_qe_Kpp, C_qp_Kpp)
             self._add_decay_pairs(0, C_qe_Cpg, C_qp_Cpg)
             self._add_decay_pairs(1, C_qe_Cpp, C_qp_Cpp)
+            if self.in_hadrons_on():
+                self._add_had(C_qe_tot_dec, vp(self.c[C_qe_Cin]), r)
+                self._add_had(C_qp_tot_dec, vp(self.c[C_qp_Cin]), r)
         self._slow_pion_pairs()
         var adi = fbool(self.process_adiabatic_cooling) * Expansion.AAdiLep(
             self.rp
@@ -7816,6 +8245,23 @@ struct SimulationManager(Movable):
             self._add_all(C_qeppair, C_qepair_gg, C_qppair_gg)
             self._add_all(C_qeppg, C_qepg, C_qppg)
             self._add_all(C_qeppp, C_qepp, C_qppp)
+            # The parts take the sources that the components above took.
+            var mag = fbool(self.magnetic_pairs_on())
+            var dbl = fbool(self.double_pairs_active())
+            var dal = fbool(self.pion_dalitz_on() and self.pi0_decay)
+            var d_all = vp(self.oPionDec.QPI2EGen[DALITZ_ALL])
+            for k in range(2):
+                self._take(C_qe_mag + k, vp(self.oMagneticPairs.q), mag)
+                self._take(C_qe_dbl + k, vp(self.oDoublePairs.q), dbl)
+                self._take_had(C_qe_dal + k, d_all, dal * r)
+            comptime assert (
+                C_qp_mag == C_qe_mag + 1
+                and C_qp_dbl == C_qe_dbl + 1
+                and C_qp_dal == C_qe_dal + 1
+            )
+            self._take(C_qep_mag, vp(self.c[C_qe_mag]), 2.0)
+            self._take(C_qep_dbl, vp(self.c[C_qe_dbl]), 2.0)
+            self._take(C_qep_dal, vp(self.c[C_qe_dal]), 2.0)
         var t0 = self._tic()
         self._triplet_sources(tpp)
         self._toc(T_TRIPLET, t0)
@@ -7865,6 +8311,12 @@ struct SimulationManager(Movable):
         self._add_all(C_qnuea, C_qnuea_tot_dec)
         self._add_all(C_qnum, C_qnum_tot_dec)
         self._add_all(C_qnuma, C_qnuma_tot_dec)
+        comptime nut = CP_NUT - CP_NUE
+        if self.oInj.in_used:
+            for k in range(2):
+                self._take(C_qnut_in + k, vp(self.oInj.inj_nutau[k]))
+                if self.in_hadrons_on():
+                    self._add_all(C_qnut_in + k, C_qnue_Cin + nut + k)
 
     def Pass_Coeff_Phot(mut self):
         if self.verbose:
@@ -7958,6 +8410,8 @@ struct SimulationManager(Movable):
                 C_qgma_pi0_pg,
                 C_qgma_pi0_pp,
                 C_qgma_pi0_gg,
+                C_qgma_pi0_Hgg,
+                C_qgma_pi0_Lpp,
                 C_qgma_psy,
                 C_qgma_pic,
                 C_qgma_pisy,

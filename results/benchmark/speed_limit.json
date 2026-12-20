@@ -3,163 +3,362 @@
   "threads": 4,
   "rates": {
     "1": {
-      "block": 30495365634.76285,
-      "kernel": 24097621616.769154,
-      "pair": 12709410349.888737,
-      "libm": 641200163.0656339
+      "block": 30457304816.474728,
+      "kernel": 24074928789.237667,
+      "pair": 12654886667.923817,
+      "libm": 642329411.164144
     },
     "4": {
-      "block": 30058281039.312508,
-      "kernel": 23244689213.18239,
-      "pair": 12438076662.29872,
-      "libm": 621207526.7085116
+      "block": 29532392266.894886,
+      "kernel": 23087513544.685417,
+      "pair": 12309383533.798237,
+      "libm": 609528263.2186613
     }
   },
   "scenarios": {
     "blazar_simple": {
       "am3_mojo, 1 thread": {
-        "ms_per_step": 0.1528739449259206,
-        "limit_ms": 0.06646893882647985,
+        "ms_per_step": 0.15612595373059368,
+        "limit_ms": 0.06657700433605247,
         "ops_per_step": {
           "block": 1048495.7333333334,
           "kernel": 518048.06666666665,
           "pair": 132931.96,
           "libm": 83.08666666666667
         },
-        "setup_ms": 62.44895816780627,
-        "setup_limit_ms": 27.10929099412449,
+        "setup_ms": 62.57920799907879,
+        "setup_limit_ms": 27.082692870299024,
         "setup_ops": {
           "block": 559668.0,
           "kernel": 193125.0,
           "pair": 61969.0,
-          "libm": 17362449.0
+          "libm": 17375909.0
         },
-        "process_mb": 42.205184,
-        "peak_mb": 61.0304,
-        "held_mb": 15.417344,
+        "process_mb": 42.27072,
+        "peak_mb": 62.83264,
+        "held_mb": 16.67072,
         "stages": {
           "photons -> had. grid": {
-            "ms": 0.00011333333333333334,
+            "ms": 0.00012666666666666666,
             "limit_ms": 0.0
           },
           "calc. coeff. proton/neutron": {
-            "ms": 0.008416666666666666,
-            "limit_ms": 0.004148597313091158
+            "ms": 0.008453333333333334,
+            "limit_ms": 0.004153845310211182
           },
           "pass coeff. proton": {
-            "ms": 0.0006066666666666667,
+            "ms": 0.0007133333333333333,
             "limit_ms": 0.0
           },
           "evolve proton": {
-            "ms": 0.010750000000000001,
-            "limit_ms": 0.004154116969555617
+            "ms": 0.010836666666666666,
+            "limit_ms": 0.004159416504204273
           },
           "pass coeff. neutron": {
-            "ms": 0.0005833333333333333,
+            "ms": 0.0005700000000000001,
             "limit_ms": 0.0
           },
           "evolve neutron": {
-            "ms": 0.00126,
-            "limit_ms": 0.00020349633445342384
+            "ms": 0.0013599999999999999,
+            "limit_ms": 0.00020385809739430745
           },
           "calc. coeff. pion": {
-            "ms": 0.004243333333333333,
-            "limit_ms": 0.0014825944472104313
+            "ms": 0.004169999999999999,
+            "limit_ms": 0.0014839919283986093
           },
           "pass coeff. pion": {
-            "ms": 0.00293,
+            "ms": 0.0030900000000000003,
             "limit_ms": 0.0
           },
           "evolve pion": {
-            "ms": 0.0014833333333333332,
-            "limit_ms": 0.00014663485685984293
+            "ms": 0.00148,
+            "limit_ms": 0.0001472477118174235
           },
           "calc. coeff. muon": {
-            "ms": 0.0012633333333333333,
-            "limit_ms": 0.0005766122043132782
+            "ms": 0.0012233333333333332,
+            "limit_ms": 0.0005773327648639679
           },
           "pass coeff. muon": {
-            "ms": 0.0008133333333333333,
+            "ms": 0.0008166666666666666,
             "limit_ms": 0.0
           },
           "evolve muon": {
-            "ms": 0.0017833333333333334,
-            "limit_ms": 0.0002885909875233968
+            "ms": 0.00171,
+            "limit_ms": 0.00028982492287953695
           },
           "calc. coeff. neutrino": {
-            "ms": 0.00304,
-            "limit_ms": 0.001152219630777836
+            "ms": 0.0030133333333333336,
+            "limit_ms": 0.0011536313518881796
           },
           "pass coeff. neutrino": {
-            "ms": 0.0011166666666666666,
+            "ms": 0.0011066666666666668,
             "limit_ms": 0.0
           },
           "evolve neutrino": {
-            "ms": 0.003423333333333333,
-            "limit_ms": 0.0005924381164047453
+            "ms": 0.0033966666666666663,
+            "limit_ms": 0.0005949803596072728
           },
           "calc. coeff. pairs": {
-            "ms": 0.02341666666666667,
-            "limit_ms": 0.017151481832067172
+            "ms": 0.023413333333333335,
+            "limit_ms": 0.01717882582048575
           },
           "pass coeff. pairs": {
-            "ms": 0.0027099999999999997,
+            "ms": 0.0032133333333333332,
             "limit_ms": 0.0
           },
           "evolve pairs": {
-            "ms": 0.020086666666666666,
-            "limit_ms": 0.0099176907800138
+            "ms": 0.020163333333333335,
+            "limit_ms": 0.009939558029174806
           },
           "calc. coeff. photon": {
-            "ms": 0.05189333333333333,
-            "limit_ms": 0.025298692477121947
+            "ms": 0.052956666666666666,
+            "limit_ms": 0.02533420116851727
           },
           "pass coeff. photon": {
-            "ms": 0.00354,
+            "ms": 0.0036033333333333334,
             "limit_ms": 0.0
           },
           "evolve photon": {
-            "ms": 0.008239999999999999,
-            "limit_ms": 0.001355772877087196
+            "ms": 0.009213333333333332,
+            "limit_ms": 0.0013602903666098914
           },
           "photon coeff: injection": {
-            "ms": 0.00017666666666666666,
+            "ms": 0.00019666666666666666,
             "limit_ms": 0.0
           },
           "photon coeff: pair syn. em.": {
-            "ms": 0.004676666666666667,
-            "limit_ms": 0.002157757881904642
+            "ms": 0.004926666666666667,
+            "limit_ms": 0.0021604077359040578
           },
           "photon coeff: pair syn. abs.": {
-            "ms": 0.00216,
-            "limit_ms": 0.0008463075868785382
+            "ms": 0.00219,
+            "limit_ms": 0.0008471053093671799
           },
           "photon coeff: pair compton em.": {
-            "ms": 0.03533,
-            "limit_ms": 0.01869899183511734
+            "ms": 0.03592333333333333,
+            "limit_ms": 0.018727412387728692
           },
           "photon coeff: pair compton abs.": {
-            "ms": 0.0018433333333333335,
-            "limit_ms": 0.0013124760389328
+            "ms": 0.0018533333333333336,
+            "limit_ms": 0.0013139414489269255
           },
           "photon coeff: photo-pion loss": {
-            "ms": 0.0009166666666666668,
-            "limit_ms": 0.0004555641412734986
+            "ms": 0.0009566666666666665,
+            "limit_ms": 0.00045599806308746336
           },
           "photon coeff: proton syn. em.": {
-            "ms": 0.00125,
-            "limit_ms": 0.0005361524969339372
+            "ms": 0.0011400000000000002,
+            "limit_ms": 0.0005366578698158264
           },
           "photon coeff: proton compton em.": {
-            "ms": 0.002646666666666667,
-            "limit_ms": 0.0011699079871177673
+            "ms": 0.00279,
+            "limit_ms": 0.0011710107326507568
           },
           "photon coeff: pi0 decay": {
-            "ms": 0.0018166666666666667,
-            "limit_ms": 0.00012153450896342596
+            "ms": 0.00196,
+            "limit_ms": 0.00012166762103637059
           },
           "Compton scattering of slow e+-": {
+            "ms": 3.6666666666666666e-05,
+            "limit_ms": 0.0
+          },
+          "e+e- annihilation": {
+            "ms": 0.00014666666666666666,
+            "limit_ms": 0.0
+          },
+          "triplet pair production": {
+            "ms": 0.00026333333333333336,
+            "limit_ms": 0.0
+          },
+          "magnetic pair production": {
+            "ms": 0.00011666666666666668,
+            "limit_ms": 0.0
+          },
+          "photon-photon double pairs": {
+            "ms": 0.00018666666666666666,
+            "limit_ms": 0.0
+          },
+          "photon-photon muon pairs and hadrons": {
+            "ms": 0.0004633333333333334,
+            "limit_ms": 0.0
+          },
+          "bremsstrahlung and Coulomb losses": {
+            "ms": 0.00055,
+            "limit_ms": 0.0
+          },
+          "positron annihilation in the gas": {
+            "ms": 0.00025,
+            "limit_ms": 0.0
+          },
+          "target gas: photon scattering and pairs": {
+            "ms": 0.00012666666666666666,
+            "limit_ms": 0.0
+          },
+          "neutron decay": {
+            "ms": 0.0005,
+            "limit_ms": 0.0
+          },
+          "calc. coeff. kaon": {
+            "ms": 1e-05,
+            "limit_ms": 0.0
+          },
+          "evolve kaon": {
+            "ms": 2e-05,
+            "limit_ms": 0.0
+          },
+          "calc. coeff. charm": {
             "ms": 2.3333333333333332e-05,
+            "limit_ms": 0.0
+          },
+          "evolve charm": {
+            "ms": 1.3333333333333333e-05,
+            "limit_ms": 0.0
+          }
+        }
+      },
+      "am3_mojo, 4 threads": {
+        "ms_per_step": 0.08707665453604274,
+        "limit_ms": 0.017219311781791858,
+        "ops_per_step": {
+          "block": 1048495.7333333334,
+          "kernel": 518048.06666666665,
+          "pair": 132931.96,
+          "libm": 83.08666666666667
+        },
+        "setup_ms": 22.20974999909231,
+        "setup_limit_ms": 7.134873148542493,
+        "setup_ops": {
+          "block": 559668.0,
+          "kernel": 193125.0,
+          "pair": 61969.0,
+          "libm": 17375909.0
+        },
+        "process_mb": 42.1888,
+        "peak_mb": 63.995904,
+        "held_mb": 17.907712,
+        "stages": {
+          "photons -> had. grid": {
+            "ms": 0.00021333333333333333,
+            "limit_ms": 0.0
+          },
+          "calc. coeff. proton/neutron": {
+            "ms": 0.008646666666666665,
+            "limit_ms": 0.0010791270435712029
+          },
+          "pass coeff. proton": {
+            "ms": 0.00062,
+            "limit_ms": 0.0
+          },
+          "evolve proton": {
+            "ms": 0.007436666666666666,
+            "limit_ms": 0.0010809749378311508
+          },
+          "pass coeff. neutron": {
+            "ms": 0.0005466666666666667,
+            "limit_ms": 0.0
+          },
+          "evolve neutron": {
+            "ms": 0.0014266666666666666,
+            "limit_ms": 5.25394941266849e-05
+          },
+          "calc. coeff. pion": {
+            "ms": 0.004246666666666667,
+            "limit_ms": 0.00038686495982829757
+          },
+          "pass coeff. pion": {
+            "ms": 0.0032566666666666664,
+            "limit_ms": 0.0
+          },
+          "evolve pion": {
+            "ms": 0.0014666666666666667,
+            "limit_ms": 3.78652160865474e-05
+          },
+          "calc. coeff. muon": {
+            "ms": 0.00128,
+            "limit_ms": 0.00014885350161516757
+          },
+          "pass coeff. muon": {
+            "ms": 0.00081,
+            "limit_ms": 0.0
+          },
+          "evolve muon": {
+            "ms": 0.0020066666666666666,
+            "limit_ms": 7.449997241387122e-05
+          },
+          "calc. coeff. neutrino": {
+            "ms": 0.0033066666666666665,
+            "limit_ms": 0.0002974928939435961
+          },
+          "pass coeff. neutrino": {
+            "ms": 0.0011933333333333334,
+            "limit_ms": 0.0
+          },
+          "evolve neutrino": {
+            "ms": 0.0032333333333333333,
+            "limit_ms": 0.00015293099654028772
+          },
+          "calc. coeff. pairs": {
+            "ms": 0.010673333333333333,
+            "limit_ms": 0.00442927669518555
+          },
+          "pass coeff. pairs": {
+            "ms": 0.0033666666666666667,
+            "limit_ms": 0.0
+          },
+          "evolve pairs": {
+            "ms": 0.01728333333333333,
+            "limit_ms": 0.00256076960618821
+          },
+          "calc. coeff. photon": {
+            "ms": 0.02605,
+            "limit_ms": 0.00656813899789424
+          },
+          "pass coeff. photon": {
+            "ms": 0.0037999999999999996,
+            "limit_ms": 0.0
+          },
+          "evolve photon": {
+            "ms": 0.008069999999999999,
+            "limit_ms": 0.00034997746656705296
+          },
+          "photon coeff: injection": {
+            "ms": 0.00016333333333333334,
+            "limit_ms": 0.0
+          },
+          "photon coeff: pair syn. em.": {
+            "ms": 0.0051600000000000005,
+            "limit_ms": 0.0005574517765098929
+          },
+          "photon coeff: pair syn. abs.": {
+            "ms": 0.0022600000000000003,
+            "limit_ms": 0.00022083365495950685
+          },
+          "photon coeff: pair compton em.": {
+            "ms": 0.014979999999999999,
+            "limit_ms": 0.0048540369623152006
+          },
+          "photon coeff: pair compton abs.": {
+            "ms": 0.0018966666666666665,
+            "limit_ms": 0.0003404033783521506
+          },
+          "photon coeff: photo-pion loss": {
+            "ms": 0.00105,
+            "limit_ms": 0.00011883298479921896
+          },
+          "photon coeff: proton syn. em.": {
+            "ms": 0.0011833333333333333,
+            "limit_ms": 0.00013990246259080262
+          },
+          "photon coeff: proton compton em.": {
+            "ms": 0.0027766666666666664,
+            "limit_ms": 0.00030527323725695877
+          },
+          "photon coeff: pi0 decay": {
+            "ms": 0.0031866666666666666,
+            "limit_ms": 3.140454111050836e-05
+          },
+          "Compton scattering of slow e+-": {
+            "ms": 2.6666666666666667e-05,
             "limit_ms": 0.0
           },
           "e+e- annihilation": {
@@ -167,15 +366,15 @@
             "limit_ms": 0.0
           },
           "triplet pair production": {
-            "ms": 0.00029,
+            "ms": 0.00028333333333333335,
             "limit_ms": 0.0
           },
           "magnetic pair production": {
-            "ms": 0.00014000000000000001,
+            "ms": 0.00016333333333333334,
             "limit_ms": 0.0
           },
           "photon-photon double pairs": {
-            "ms": 0.00011999999999999999,
+            "ms": 0.00012666666666666666,
             "limit_ms": 0.0
           },
           "photon-photon muon pairs and hadrons": {
@@ -183,877 +382,27 @@
             "limit_ms": 0.0
           },
           "bremsstrahlung and Coulomb losses": {
-            "ms": 0.00066,
+            "ms": 0.00058,
             "limit_ms": 0.0
           },
           "positron annihilation in the gas": {
-            "ms": 0.00027,
+            "ms": 0.0002666666666666667,
             "limit_ms": 0.0
           },
           "target gas: photon scattering and pairs": {
-            "ms": 0.00011,
-            "limit_ms": 0.0
-          },
-          "neutron decay": {
-            "ms": 0.0005833333333333333,
-            "limit_ms": 0.0
-          },
-          "calc. coeff. kaon": {
-            "ms": 1.6666666666666667e-05,
-            "limit_ms": 0.0
-          },
-          "evolve kaon": {
-            "ms": 1.3333333333333333e-05,
-            "limit_ms": 0.0
-          },
-          "calc. coeff. charm": {
-            "ms": 1e-05,
-            "limit_ms": 0.0
-          },
-          "evolve charm": {
-            "ms": 1e-05,
-            "limit_ms": 0.0
-          }
-        }
-      },
-      "am3_mojo, 4 threads": {
-        "ms_per_step": 0.08466511394231765,
-        "limit_ms": 0.01699751796004487,
-        "ops_per_step": {
-          "block": 1048495.7333333334,
-          "kernel": 518048.06666666665,
-          "pair": 132931.96,
-          "libm": 83.08666666666667
-        },
-        "setup_ms": 22.14041689876467,
-        "setup_limit_ms": 6.9953562100965385,
-        "setup_ops": {
-          "block": 559668.0,
-          "kernel": 193125.0,
-          "pair": 61969.0,
-          "libm": 17362449.0
-        },
-        "process_mb": 42.287104,
-        "peak_mb": 62.570496,
-        "held_mb": 16.367616,
-        "stages": {
-          "photons -> had. grid": {
-            "ms": 0.00021333333333333333,
-            "limit_ms": 0.0
-          },
-          "calc. coeff. proton/neutron": {
-            "ms": 0.008483333333333332,
-            "limit_ms": 0.0010690398275489427
-          },
-          "pass coeff. proton": {
-            "ms": 0.0006266666666666666,
-            "limit_ms": 0.0
-          },
-          "evolve proton": {
-            "ms": 0.00727,
-            "limit_ms": 0.0010712847591482267
-          },
-          "pass coeff. neutron": {
-            "ms": 0.00054,
-            "limit_ms": 0.0
-          },
-          "evolve neutron": {
-            "ms": 0.0013633333333333332,
-            "limit_ms": 5.1687406649715984e-05
-          },
-          "calc. coeff. pion": {
-            "ms": 0.00428,
-            "limit_ms": 0.00038424906085363704
-          },
-          "pass coeff. pion": {
-            "ms": 0.0029866666666666665,
-            "limit_ms": 0.0
-          },
-          "evolve pion": {
-            "ms": 0.00145,
-            "limit_ms": 3.746650077582104e-05
-          },
-          "calc. coeff. muon": {
-            "ms": 0.0013833333333333332,
-            "limit_ms": 0.00014624921479210924
-          },
-          "pass coeff. muon": {
-            "ms": 0.0008066666666666667,
-            "limit_ms": 0.0
-          },
-          "evolve muon": {
-            "ms": 0.0019333333333333331,
-            "limit_ms": 7.372567554905177e-05
-          },
-          "calc. coeff. neutrino": {
-            "ms": 0.0033166666666666665,
-            "limit_ms": 0.00029228485411702046
-          },
-          "pass coeff. neutrino": {
-            "ms": 0.0011266666666666667,
-            "limit_ms": 0.0
-          },
-          "evolve neutrino": {
-            "ms": 0.0031899999999999997,
-            "limit_ms": 0.0001513448963711461
-          },
-          "calc. coeff. pairs": {
-            "ms": 0.010566666666666667,
-            "limit_ms": 0.004357100749568613
-          },
-          "pass coeff. pairs": {
-            "ms": 0.0027933333333333334,
-            "limit_ms": 0.0
-          },
-          "evolve pairs": {
-            "ms": 0.017079999999999998,
-            "limit_ms": 0.0025222403598546025
-          },
-          "calc. coeff. photon": {
-            "ms": 0.025356666666666666,
-            "limit_ms": 0.006495284793901655
-          },
-          "pass coeff. photon": {
-            "ms": 0.003753333333333333,
-            "limit_ms": 0.0
-          },
-          "evolve photon": {
-            "ms": 0.006693333333333333,
-            "limit_ms": 0.00034555986091432914
-          },
-          "photon coeff: injection": {
-            "ms": 0.0001433333333333333,
-            "limit_ms": 0.0
-          },
-          "photon coeff: pair syn. em.": {
-            "ms": 0.00492,
-            "limit_ms": 0.000548123669824464
-          },
-          "photon coeff: pair syn. abs.": {
-            "ms": 0.00232,
-            "limit_ms": 0.00021934042452624274
-          },
-          "photon coeff: pair compton em.": {
-            "ms": 0.01458,
-            "limit_ms": 0.0048007719221134235
-          },
-          "photon coeff: pair compton abs.": {
-            "ms": 0.0019199999999999998,
-            "limit_ms": 0.00033604155045697577
-          },
-          "photon coeff: photo-pion loss": {
-            "ms": 0.0011066666666666668,
-            "limit_ms": 0.00011798875376799006
-          },
-          "photon coeff: proton syn. em.": {
-            "ms": 0.00117,
-            "limit_ms": 0.00013895647175046858
-          },
-          "photon coeff: proton compton em.": {
-            "ms": 0.0027066666666666667,
-            "limit_ms": 0.0003032090442406509
-          },
-          "photon coeff: pi0 decay": {
-            "ms": 0.0027366666666666663,
-            "limit_ms": 3.085295722143919e-05
-          },
-          "Compton scattering of slow e+-": {
-            "ms": 5.333333333333333e-05,
-            "limit_ms": 0.0
-          },
-          "e+e- annihilation": {
-            "ms": 0.00019666666666666666,
-            "limit_ms": 0.0
-          },
-          "triplet pair production": {
-            "ms": 0.00030333333333333335,
-            "limit_ms": 0.0
-          },
-          "magnetic pair production": {
-            "ms": 0.00014666666666666666,
-            "limit_ms": 0.0
-          },
-          "photon-photon double pairs": {
             "ms": 0.00013,
             "limit_ms": 0.0
           },
-          "photon-photon muon pairs and hadrons": {
-            "ms": 0.00045000000000000004,
-            "limit_ms": 0.0
-          },
-          "bremsstrahlung and Coulomb losses": {
-            "ms": 0.0005733333333333332,
-            "limit_ms": 0.0
-          },
-          "positron annihilation in the gas": {
-            "ms": 0.00023999999999999998,
-            "limit_ms": 0.0
-          },
-          "target gas: photon scattering and pairs": {
-            "ms": 0.00015666666666666666,
-            "limit_ms": 0.0
-          },
           "neutron decay": {
-            "ms": 0.00052,
-            "limit_ms": 0.0
-          },
-          "calc. coeff. kaon": {
-            "ms": 2.3333333333333332e-05,
-            "limit_ms": 0.0
-          },
-          "evolve kaon": {
-            "ms": 1.3333333333333333e-05,
-            "limit_ms": 0.0
-          },
-          "calc. coeff. charm": {
-            "ms": 1.3333333333333333e-05,
-            "limit_ms": 0.0
-          },
-          "evolve charm": {
-            "ms": 2.3333333333333332e-05,
-            "limit_ms": 0.0
-          }
-        }
-      },
-      "am3_mojo + added processes, 1 thread": {
-        "ms_per_step": 0.7462635490919775,
-        "limit_ms": 0.35184977449729626,
-        "ops_per_step": {
-          "block": 4547775.319999999,
-          "kernel": 2966027.06,
-          "pair": 1006415.3133333334,
-          "libm": 288.08666666666664
-        },
-        "setup_ms": 541.3819149835035,
-        "setup_limit_ms": 113.43605116844427,
-        "setup_ops": {
-          "block": 1050550843.0,
-          "kernel": 500221.0,
-          "pair": 2714797.0,
-          "libm": 50495900.0
-        },
-        "process_mb": 42.02496,
-        "peak_mb": 108.773376,
-        "held_mb": 46.260224,
-        "stages": {
-          "photons -> had. grid": {
-            "ms": 0.00011666666666666668,
-            "limit_ms": 0.0
-          },
-          "calc. coeff. proton/neutron": {
-            "ms": 0.01169,
-            "limit_ms": 0.005474915975704789
-          },
-          "pass coeff. proton": {
-            "ms": 0.00066,
-            "limit_ms": 0.0
-          },
-          "evolve proton": {
-            "ms": 0.026273333333333333,
-            "limit_ms": 0.010775278862565756
-          },
-          "pass coeff. neutron": {
-            "ms": 0.00058,
-            "limit_ms": 0.0
-          },
-          "evolve neutron": {
-            "ms": 0.0013666666666666666,
-            "limit_ms": 0.00020349633445342384
-          },
-          "calc. coeff. pion": {
-            "ms": 0.010236666666666666,
-            "limit_ms": 0.003916563374623656
-          },
-          "pass coeff. pion": {
-            "ms": 0.003426666666666667,
-            "limit_ms": 0.0
-          },
-          "evolve pion": {
-            "ms": 0.003,
-            "limit_ms": 0.0004544382790724437
-          },
-          "calc. coeff. muon": {
-            "ms": 0.005043333333333333,
-            "limit_ms": 0.0017298366129398345
-          },
-          "pass coeff. muon": {
-            "ms": 0.0009133333333333334,
-            "limit_ms": 0.0
-          },
-          "evolve muon": {
-            "ms": 0.004546666666666667,
-            "limit_ms": 0.0009041978319485984
-          },
-          "calc. coeff. neutrino": {
-            "ms": 0.010790000000000001,
-            "limit_ms": 0.0035499767015377682
-          },
-          "pass coeff. neutrino": {
-            "ms": 0.0011799999999999998,
-            "limit_ms": 0.0
-          },
-          "evolve neutrino": {
-            "ms": 0.007773333333333333,
-            "limit_ms": 0.0018768407401773667
-          },
-          "calc. coeff. pairs": {
-            "ms": 0.15534333333333333,
-            "limit_ms": 0.09919040826700627
-          },
-          "pass coeff. pairs": {
-            "ms": 0.008633333333333333,
-            "limit_ms": 0.0019250689049561819
-          },
-          "evolve pairs": {
-            "ms": 0.13200666666666666,
-            "limit_ms": 0.03857425848270456
-          },
-          "calc. coeff. photon": {
-            "ms": 0.16291,
-            "limit_ms": 0.08945961289302756
-          },
-          "pass coeff. photon": {
-            "ms": 0.005543333333333333,
-            "limit_ms": 0.0
-          },
-          "evolve photon": {
-            "ms": 0.010483333333333334,
-            "limit_ms": 0.0029247829872618117
-          },
-          "photon coeff: injection": {
-            "ms": 0.00021666666666666668,
-            "limit_ms": 0.0
-          },
-          "photon coeff: pair syn. em.": {
-            "ms": 0.009143333333333333,
-            "limit_ms": 0.004332569971680641
-          },
-          "photon coeff: pair syn. abs.": {
-            "ms": 0.0021666666666666666,
-            "limit_ms": 0.0008463075868785382
-          },
-          "photon coeff: pair compton em.": {
-            "ms": 0.050320000000000004,
-            "limit_ms": 0.025999057492862142
-          },
-          "photon coeff: pair compton abs.": {
-            "ms": 0.0019966666666666666,
-            "limit_ms": 0.0012963875234127044
-          },
-          "photon coeff: photo-pion loss": {
-            "ms": 0.0009333333333333334,
-            "limit_ms": 0.0004555641412734986
-          },
-          "photon coeff: proton syn. em.": {
-            "ms": 0.0011899999999999999,
-            "limit_ms": 0.0005361524969339372
-          },
-          "photon coeff: proton compton em.": {
-            "ms": 0.0028866666666666667,
-            "limit_ms": 0.0011699079871177673
-          },
-          "photon coeff: pi0 decay": {
-            "ms": 0.0069633333333333335,
-            "limit_ms": 0.0015736443102359772
-          },
-          "Compton scattering of slow e+-": {
-            "ms": 0.11828333333333334,
-            "limit_ms": 0.05998011263211568
-          },
-          "e+e- annihilation": {
-            "ms": 0.032400000000000005,
-            "limit_ms": 0.014514642089605331
-          },
-          "triplet pair production": {
-            "ms": 0.09014333333333333,
-            "limit_ms": 0.06392048203192652
-          },
-          "magnetic pair production": {
-            "ms": 0.00014000000000000001,
-            "limit_ms": 0.0
-          },
-          "photon-photon double pairs": {
-            "ms": 0.002843333333333333,
-            "limit_ms": 0.0010381616353988647
-          },
-          "photon-photon muon pairs and hadrons": {
-            "ms": 0.08210666666666668,
-            "limit_ms": 0.05538590196085473
-          },
-          "bremsstrahlung and Coulomb losses": {
-            "ms": 0.0005533333333333334,
-            "limit_ms": 0.0
-          },
-          "positron annihilation in the gas": {
-            "ms": 0.0018533333333333336,
-            "limit_ms": 0.0
-          },
-          "target gas: photon scattering and pairs": {
-            "ms": 0.006593333333333333,
-            "limit_ms": 0.0026597472180922826
-          },
-          "neutron decay": {
-            "ms": 0.0037433333333333333,
-            "limit_ms": 0.0010991956144571302
-          },
-          "calc. coeff. kaon": {
-            "ms": 0.004233333333333334,
-            "limit_ms": 0.0010182747654616832
-          },
-          "evolve kaon": {
-            "ms": 0.02017333333333333,
-            "limit_ms": 0.007316771982510885
-          },
-          "photon coeff: kaon syn. em.": {
-            "ms": 0.0012366666666666667,
-            "limit_ms": 0.0004788439366966486
-          },
-          "photon coeff: kaon compton em.": {
-            "ms": 0.0023266666666666666,
-            "limit_ms": 0.0007695365250110626
-          },
-          "calc. coeff. charm": {
-            "ms": 0.005216666666666666,
-            "limit_ms": 0.0008658945821225644
-          },
-          "evolve charm": {
-            "ms": 0.059,
-            "limit_ms": 0.025204059343909225
-          },
-          "photon coeff: charm syn. em.": {
-            "ms": 0.0035066666666666666,
-            "limit_ms": 0.0011916099536791447
-          },
-          "photon coeff: charm compton em.": {
-            "ms": 0.006253333333333333,
-            "limit_ms": 0.0020191425571839013
-          }
-        }
-      },
-      "am3_mojo + added processes, 4 threads": {
-        "ms_per_step": 0.28661147543276955,
-        "limit_ms": 0.09006915022113618,
-        "ops_per_step": {
-          "block": 4547775.319999999,
-          "kernel": 2966027.06,
-          "pair": 1006415.3133333334,
-          "libm": 288.08666666666664
-        },
-        "setup_ms": 180.8547080727294,
-        "setup_limit_ms": 29.119233015395128,
-        "setup_ops": {
-          "block": 1050550843.0,
-          "kernel": 500221.0,
-          "pair": 2714797.0,
-          "libm": 50495900.0
-        },
-        "process_mb": 42.418176,
-        "peak_mb": 113.901568,
-        "held_mb": 48.013312,
-        "stages": {
-          "photons -> had. grid": {
-            "ms": 0.00015,
-            "limit_ms": 0.0
-          },
-          "calc. coeff. proton/neutron": {
-            "ms": 0.011916666666666667,
-            "limit_ms": 0.0014112635744788142
-          },
-          "pass coeff. proton": {
-            "ms": 0.00062,
-            "limit_ms": 0.0
-          },
-          "evolve proton": {
-            "ms": 0.014873333333333332,
-            "limit_ms": 0.002785397582518208
-          },
-          "pass coeff. neutron": {
-            "ms": 0.0006133333333333334,
-            "limit_ms": 0.0
-          },
-          "evolve neutron": {
-            "ms": 0.0013233333333333335,
-            "limit_ms": 5.1687406649715984e-05
-          },
-          "calc. coeff. pion": {
-            "ms": 0.00653,
-            "limit_ms": 0.0010144825227102546
-          },
-          "pass coeff. pion": {
-            "ms": 0.0035066666666666666,
-            "limit_ms": 0.0
-          },
-          "evolve pion": {
-            "ms": 0.0027666666666666664,
-            "limit_ms": 0.00011609602096236515
-          },
-          "calc. coeff. muon": {
-            "ms": 0.005606666666666666,
-            "limit_ms": 0.00043874764437632776
-          },
-          "pass coeff. muon": {
-            "ms": 0.0008900000000000001,
-            "limit_ms": 0.0
-          },
-          "evolve muon": {
-            "ms": 0.0039900000000000005,
-            "limit_ms": 0.00023098471592213998
-          },
-          "calc. coeff. neutrino": {
-            "ms": 0.011899999999999999,
-            "limit_ms": 0.0009004957393037522
-          },
-          "pass coeff. neutrino": {
-            "ms": 0.00115,
-            "limit_ms": 0.0
-          },
-          "evolve neutrino": {
-            "ms": 0.00535,
-            "limit_ms": 0.00047945028684280924
-          },
-          "calc. coeff. pairs": {
-            "ms": 0.07300999999999999,
-            "limit_ms": 0.025368924512579986
-          },
-          "pass coeff. pairs": {
-            "ms": 0.0074733333333333336,
-            "limit_ms": 0.0004989249171229779
-          },
-          "evolve pairs": {
-            "ms": 0.06971333333333334,
-            "limit_ms": 0.009833276709619143
-          },
-          "calc. coeff. photon": {
-            "ms": 0.06773,
-            "limit_ms": 0.022925503085003997
-          },
-          "pass coeff. photon": {
-            "ms": 0.0056233333333333335,
-            "limit_ms": 0.0
-          },
-          "evolve photon": {
-            "ms": 0.0072499999999999995,
-            "limit_ms": 0.0007463692841625682
-          },
-          "photon coeff: injection": {
-            "ms": 0.00023666666666666665,
-            "limit_ms": 0.0
-          },
-          "photon coeff: pair syn. em.": {
-            "ms": 0.00968,
-            "limit_ms": 0.0011007515046175455
-          },
-          "photon coeff: pair syn. abs.": {
-            "ms": 0.0025166666666666666,
-            "limit_ms": 0.00021934042452624274
-          },
-          "photon coeff: pair compton em.": {
-            "ms": 0.02104666666666667,
-            "limit_ms": 0.006675895127613296
-          },
-          "photon coeff: pair compton abs.": {
-            "ms": 0.00217,
-            "limit_ms": 0.00033174398528153237
-          },
-          "photon coeff: photo-pion loss": {
-            "ms": 0.0009233333333333334,
-            "limit_ms": 0.00011798875376799006
-          },
-          "photon coeff: proton syn. em.": {
-            "ms": 0.00127,
-            "limit_ms": 0.00013895647175046858
-          },
-          "photon coeff: proton compton em.": {
-            "ms": 0.0031000000000000003,
-            "limit_ms": 0.0003032090442406509
-          },
-          "photon coeff: pi0 decay": {
-            "ms": 0.007736666666666667,
-            "limit_ms": 0.0004043871768287184
-          },
-          "Compton scattering of slow e+-": {
-            "ms": 0.11016333333333334,
-            "limit_ms": 0.015340006074957014
-          },
-          "e+e- annihilation": {
-            "ms": 0.016016666666666665,
-            "limit_ms": 0.0037599467700535007
-          },
-          "triplet pair production": {
-            "ms": 0.03705666666666667,
-            "limit_ms": 0.016326879701409537
-          },
-          "magnetic pair production": {
-            "ms": 0.00011999999999999999,
-            "limit_ms": 0.0
-          },
-          "photon-photon double pairs": {
-            "ms": 0.0028566666666666666,
-            "limit_ms": 0.00026614950029924737
-          },
-          "photon-photon muon pairs and hadrons": {
-            "ms": 0.03189,
-            "limit_ms": 0.014236671607848401
-          },
-          "bremsstrahlung and Coulomb losses": {
             "ms": 0.00054,
             "limit_ms": 0.0
           },
-          "positron annihilation in the gas": {
-            "ms": 0.0019466666666666666,
-            "limit_ms": 0.0
-          },
-          "target gas: photon scattering and pairs": {
-            "ms": 0.0067466666666666664,
-            "limit_ms": 0.0006893340019426602
-          },
-          "neutron decay": {
-            "ms": 0.0038966666666666668,
-            "limit_ms": 0.0002848822773782052
-          },
           "calc. coeff. kaon": {
-            "ms": 0.00439,
-            "limit_ms": 0.000263909744877167
-          },
-          "evolve kaon": {
-            "ms": 0.01518,
-            "limit_ms": 0.0018581606883863444
-          },
-          "photon coeff: kaon syn. em.": {
-            "ms": 0.00135,
-            "limit_ms": 0.0001241036166817846
-          },
-          "photon coeff: kaon compton em.": {
-            "ms": 0.0025366666666666667,
-            "limit_ms": 0.00019944340651243723
-          },
-          "calc. coeff. charm": {
-            "ms": 0.0052966666666666665,
-            "limit_ms": 0.0002244168529059812
-          },
-          "evolve charm": {
-            "ms": 0.04125666666666667,
-            "limit_ms": 0.0063995050474870245
-          },
-          "photon coeff: charm syn. em.": {
-            "ms": 0.00391,
-            "limit_ms": 0.00030882220264461684
-          },
-          "photon coeff: charm compton em.": {
-            "ms": 0.006466666666666667,
-            "limit_ms": 0.0005233080649852216
-          }
-        }
-      }
-    },
-    "leptohadronic_all": {
-      "am3_mojo, 1 thread": {
-        "ms_per_step": 0.23140991184499152,
-        "limit_ms": 0.10376699444577513,
-        "ops_per_step": {
-          "block": 1573625.04,
-          "kernel": 839494.8133333334,
-          "pair": 197978.03,
-          "libm": 1122.3333333333335
-        },
-        "setup_ms": 73.36591696366668,
-        "setup_limit_ms": 30.479892364893733,
-        "setup_ops": {
-          "block": 1143010.0,
-          "kernel": 458443.0,
-          "pair": 102147.0,
-          "libm": 19502327.0
-        },
-        "process_mb": 42.090496,
-        "peak_mb": 65.45408,
-        "held_mb": 19.6608,
-        "stages": {
-          "photons -> had. grid": {
-            "ms": 9.999999999999999e-05,
-            "limit_ms": 0.0
-          },
-          "calc. coeff. proton/neutron": {
-            "ms": 0.009133333333333334,
-            "limit_ms": 0.004242047354578973
-          },
-          "pass coeff. proton": {
-            "ms": 0.0007433333333333334,
-            "limit_ms": 0.0
-          },
-          "evolve proton": {
-            "ms": 0.020313333333333336,
-            "limit_ms": 0.0085302786808254
-          },
-          "pass coeff. neutron": {
-            "ms": 0.00051,
-            "limit_ms": 0.0
-          },
-          "evolve neutron": {
-            "ms": 0.0012766666666666666,
-            "limit_ms": 0.00022318896489838757
-          },
-          "calc. coeff. pion": {
-            "ms": 0.01282,
-            "limit_ms": 0.00462446393383046
-          },
-          "pass coeff. pion": {
-            "ms": 0.003443333333333333,
-            "limit_ms": 0.0
-          },
-          "evolve pion": {
-            "ms": 0.012223333333333333,
-            "limit_ms": 0.00505552198578914
-          },
-          "calc. coeff. muon": {
-            "ms": 0.0017866666666666669,
-            "limit_ms": 0.0008649183064699173
-          },
-          "pass coeff. muon": {
-            "ms": 0.0008233333333333334,
-            "limit_ms": 0.0
-          },
-          "evolve muon": {
-            "ms": 0.014150000000000001,
-            "limit_ms": 0.008266248631700874
-          },
-          "calc. coeff. neutrino": {
-            "ms": 0.0046500000000000005,
-            "limit_ms": 0.0018448205950359507
-          },
-          "pass coeff. neutrino": {
-            "ms": 0.0011233333333333334,
-            "limit_ms": 0.0
-          },
-          "evolve neutrino": {
-            "ms": 0.0044800000000000005,
-            "limit_ms": 0.0010091268306970597
-          },
-          "calc. coeff. pairs": {
-            "ms": 0.02611,
-            "limit_ms": 0.019226760141551495
-          },
-          "pass coeff. pairs": {
-            "ms": 0.00294,
-            "limit_ms": 0.0
-          },
-          "evolve pairs": {
-            "ms": 0.01976,
-            "limit_ms": 0.008455886569644014
-          },
-          "calc. coeff. photon": {
-            "ms": 0.07839666666666666,
-            "limit_ms": 0.03815286420633395
-          },
-          "pass coeff. photon": {
-            "ms": 0.003926666666666667,
-            "limit_ms": 0.0
-          },
-          "evolve photon": {
-            "ms": 0.008393333333333333,
-            "limit_ms": 0.0022509059336284797
-          },
-          "photon coeff: injection": {
-            "ms": 0.00019,
-            "limit_ms": 0.0
-          },
-          "photon coeff: pair syn. em.": {
-            "ms": 0.009936666666666667,
-            "limit_ms": 0.0048645240649580965
-          },
-          "photon coeff: pair syn. abs.": {
-            "ms": 0.003193333333333333,
-            "limit_ms": 0.0012311588451266288
-          },
-          "photon coeff: pair compton em.": {
-            "ms": 0.044623333333333334,
-            "limit_ms": 0.02381201158563296
-          },
-          "photon coeff: pair compton abs.": {
-            "ms": 0.0018966666666666665,
-            "limit_ms": 0.0013464849432309467
-          },
-          "photon coeff: pair annihil.": {
-            "ms": 0.0012933333333333334,
-            "limit_ms": 0.0008806384205818176
-          },
-          "photon coeff: photo-pion loss": {
-            "ms": 0.00106,
-            "limit_ms": 0.0005626946985721589
-          },
-          "photon coeff: proton syn. em.": {
-            "ms": 0.0014,
-            "limit_ms": 0.0006457483749836684
-          },
-          "photon coeff: proton compton em.": {
-            "ms": 0.0028766666666666667,
-            "limit_ms": 0.0012548956274986266
-          },
-          "photon coeff: pion syn. em.": {
-            "ms": 0.0016133333333333334,
-            "limit_ms": 0.0006840094123035669
-          },
-          "photon coeff: pion compton em.": {
-            "ms": 0.0027633333333333334,
-            "limit_ms": 0.001047738254070282
-          },
-          "photon coeff: muon syn. em.": {
-            "ms": 0.0016933333333333334,
-            "limit_ms": 0.0006825569868087769
-          },
-          "photon coeff: muon compton em.": {
-            "ms": 0.0027099999999999997,
-            "limit_ms": 0.0010145399570465087
-          },
-          "photon coeff: pi0 decay": {
-            "ms": 0.00205,
-            "limit_ms": 0.0001258630355199178
-          },
-          "Compton scattering of slow e+-": {
-            "ms": 2.6666666666666667e-05,
-            "limit_ms": 0.0
-          },
-          "e+e- annihilation": {
-            "ms": 0.00018,
-            "limit_ms": 0.0
-          },
-          "triplet pair production": {
-            "ms": 0.00027,
-            "limit_ms": 0.0
-          },
-          "magnetic pair production": {
-            "ms": 0.00014666666666666666,
-            "limit_ms": 0.0
-          },
-          "photon-photon double pairs": {
-            "ms": 0.00015666666666666666,
-            "limit_ms": 0.0
-          },
-          "photon-photon muon pairs and hadrons": {
-            "ms": 0.00048666666666666666,
-            "limit_ms": 0.0
-          },
-          "bremsstrahlung and Coulomb losses": {
-            "ms": 0.002343333333333333,
-            "limit_ms": 0.0010199623107910157
-          },
-          "positron annihilation in the gas": {
-            "ms": 0.00024333333333333333,
-            "limit_ms": 0.0
-          },
-          "target gas: photon scattering and pairs": {
-            "ms": 0.00015666666666666666,
-            "limit_ms": 0.0
-          },
-          "neutron decay": {
-            "ms": 0.00058,
-            "limit_ms": 0.0
-          },
-          "calc. coeff. kaon": {
-            "ms": 6.666666666666667e-06,
+            "ms": 1e-05,
             "limit_ms": 0.0
           },
           "evolve kaon": {
-            "ms": 1.3333333333333333e-05,
+            "ms": 2e-05,
             "limit_ms": 0.0
           },
           "calc. coeff. charm": {
@@ -1066,201 +415,852 @@
           }
         }
       },
-      "am3_mojo, 4 threads": {
-        "ms_per_step": 0.11324615569716712,
-        "limit_ms": 0.02654795150094827,
+      "am3_mojo + added processes, 1 thread": {
+        "ms_per_step": 0.7780832615565706,
+        "limit_ms": 0.36257823158572944,
+        "ops_per_step": {
+          "block": 4700641.319999999,
+          "kernel": 3022149.06,
+          "pair": 1040954.3133333332,
+          "libm": 292.08666666666664
+        },
+        "setup_ms": 545.3791669988277,
+        "setup_limit_ms": 113.3626167708058,
+        "setup_ops": {
+          "block": 1050551911.0,
+          "kernel": 501021.0,
+          "pair": 2714797.0,
+          "libm": 50509362.0
+        },
+        "process_mb": 42.369024,
+        "peak_mb": 110.870528,
+        "held_mb": 48.398336,
+        "stages": {
+          "photons -> had. grid": {
+            "ms": 9e-05,
+            "limit_ms": 0.0
+          },
+          "calc. coeff. proton/neutron": {
+            "ms": 0.011803333333333332,
+            "limit_ms": 0.0054827920943498615
+          },
+          "pass coeff. proton": {
+            "ms": 0.0006733333333333334,
+            "limit_ms": 0.0
+          },
+          "evolve proton": {
+            "ms": 0.026263333333333333,
+            "limit_ms": 0.010786925695836542
+          },
+          "pass coeff. neutron": {
+            "ms": 0.0006033333333333333,
+            "limit_ms": 0.0
+          },
+          "evolve neutron": {
+            "ms": 0.0014166666666666666,
+            "limit_ms": 0.00020385809739430745
+          },
+          "calc. coeff. pion": {
+            "ms": 0.009966666666666667,
+            "limit_ms": 0.003920287616252899
+          },
+          "pass coeff. pion": {
+            "ms": 0.003643333333333333,
+            "limit_ms": 0.0
+          },
+          "evolve pion": {
+            "ms": 0.0033266666666666666,
+            "limit_ms": 0.0005391911665598551
+          },
+          "calc. coeff. muon": {
+            "ms": 0.005516666666666667,
+            "limit_ms": 0.0020206646770238876
+          },
+          "pass coeff. muon": {
+            "ms": 0.00086,
+            "limit_ms": 0.0
+          },
+          "evolve muon": {
+            "ms": 0.00531,
+            "limit_ms": 0.0010737118323644003
+          },
+          "calc. coeff. neutrino": {
+            "ms": 0.01218,
+            "limit_ms": 0.004180956655492385
+          },
+          "pass coeff. neutrino": {
+            "ms": 0.0011533333333333333,
+            "limit_ms": 0.0
+          },
+          "evolve neutrino": {
+            "ms": 0.008743333333333334,
+            "limit_ms": 0.002144737422996097
+          },
+          "calc. coeff. pairs": {
+            "ms": 0.15530333333333335,
+            "limit_ms": 0.09930928650684653
+          },
+          "pass coeff. pairs": {
+            "ms": 0.00932,
+            "limit_ms": 0.0019268792470296223
+          },
+          "evolve pairs": {
+            "ms": 0.14284999999999998,
+            "limit_ms": 0.04133128386239211
+          },
+          "calc. coeff. photon": {
+            "ms": 0.1737466666666667,
+            "limit_ms": 0.09523196430876851
+          },
+          "pass coeff. photon": {
+            "ms": 0.005523333333333333,
+            "limit_ms": 0.0
+          },
+          "evolve photon": {
+            "ms": 0.012186666666666667,
+            "limit_ms": 0.0034236192622780796
+          },
+          "photon coeff: injection": {
+            "ms": 0.00023,
+            "limit_ms": 0.0
+          },
+          "photon coeff: pair syn. em.": {
+            "ms": 0.011306666666666666,
+            "limit_ms": 0.0054223513603210444
+          },
+          "photon coeff: pair syn. abs.": {
+            "ms": 0.00219,
+            "limit_ms": 0.0008471053093671799
+          },
+          "photon coeff: pair compton em.": {
+            "ms": 0.05871333333333333,
+            "limit_ms": 0.029928044031063715
+          },
+          "photon coeff: pair compton abs.": {
+            "ms": 0.00203,
+            "limit_ms": 0.0012978448569774626
+          },
+          "photon coeff: photo-pion loss": {
+            "ms": 0.0009266666666666668,
+            "limit_ms": 0.00045599806308746336
+          },
+          "photon coeff: proton syn. em.": {
+            "ms": 0.0011933333333333334,
+            "limit_ms": 0.0005366578698158264
+          },
+          "photon coeff: proton compton em.": {
+            "ms": 0.0028566666666666666,
+            "limit_ms": 0.0011710107326507568
+          },
+          "photon coeff: pi0 decay": {
+            "ms": 0.009026666666666667,
+            "limit_ms": 0.0021222938622037567
+          },
+          "Compton scattering of slow e+-": {
+            "ms": 0.11682333333333332,
+            "limit_ms": 0.060220508923133215
+          },
+          "e+e- annihilation": {
+            "ms": 0.032516666666666666,
+            "limit_ms": 0.014528426736593247
+          },
+          "triplet pair production": {
+            "ms": 0.09008000000000001,
+            "limit_ms": 0.06399435227550566
+          },
+          "magnetic pair production": {
+            "ms": 0.00012333333333333334,
+            "limit_ms": 0.0
+          },
+          "photon-photon double pairs": {
+            "ms": 0.0028933333333333333,
+            "limit_ms": 0.001039301782846451
+          },
+          "photon-photon muon pairs and hadrons": {
+            "ms": 0.08212,
+            "limit_ms": 0.055453206986933956
+          },
+          "bremsstrahlung and Coulomb losses": {
+            "ms": 0.0005733333333333332,
+            "limit_ms": 0.0
+          },
+          "positron annihilation in the gas": {
+            "ms": 0.0018899999999999998,
+            "limit_ms": 0.0
+          },
+          "target gas: photon scattering and pairs": {
+            "ms": 0.006626666666666667,
+            "limit_ms": 0.002662250061829885
+          },
+          "neutron decay": {
+            "ms": 0.003776666666666667,
+            "limit_ms": 0.0011002317070960997
+          },
+          "calc. coeff. kaon": {
+            "ms": 0.004263333333333333,
+            "limit_ms": 0.0010192345827817917
+          },
+          "evolve kaon": {
+            "ms": 0.020323333333333336,
+            "limit_ms": 0.007326223987887303
+          },
+          "photon coeff: kaon syn. em.": {
+            "ms": 0.0012566666666666666,
+            "limit_ms": 0.0004792952910065651
+          },
+          "photon coeff: kaon compton em.": {
+            "ms": 0.002293333333333333,
+            "limit_ms": 0.0007702618837356568
+          },
+          "calc. coeff. charm": {
+            "ms": 0.005136666666666666,
+            "limit_ms": 0.0008667107671499252
+          },
+          "evolve charm": {
+            "ms": 0.05915666666666666,
+            "limit_ms": 0.025236465108295282
+          },
+          "photon coeff: charm syn. em.": {
+            "ms": 0.0035766666666666664,
+            "limit_ms": 0.0011927434839308264
+          },
+          "photon coeff: charm compton em.": {
+            "ms": 0.0061600000000000005,
+            "limit_ms": 0.0020210457841555274
+          }
+        }
+      },
+      "am3_mojo + added processes, 4 threads": {
+        "ms_per_step": 0.2977194318454268,
+        "limit_ms": 0.0937784594975192,
+        "ops_per_step": {
+          "block": 4700641.319999999,
+          "kernel": 3022149.06,
+          "pair": 1040954.3133333332,
+          "libm": 292.08666666666664
+        },
+        "setup_ms": 181.7998330006958,
+        "setup_limit_ms": 29.670358272615296,
+        "setup_ops": {
+          "block": 1050551911.0,
+          "kernel": 501021.0,
+          "pair": 2714797.0,
+          "libm": 50509362.0
+        },
+        "process_mb": 42.401792,
+        "peak_mb": 115.785728,
+        "held_mb": 50.266112,
+        "stages": {
+          "photons -> had. grid": {
+            "ms": 0.00012666666666666666,
+            "limit_ms": 0.0
+          },
+          "calc. coeff. proton/neutron": {
+            "ms": 0.012033333333333333,
+            "limit_ms": 0.001424061990987067
+          },
+          "pass coeff. proton": {
+            "ms": 0.00071,
+            "limit_ms": 0.0
+          },
+          "evolve proton": {
+            "ms": 0.014676666666666666,
+            "limit_ms": 0.002807722470489124
+          },
+          "pass coeff. neutron": {
+            "ms": 0.00067,
+            "limit_ms": 0.0
+          },
+          "evolve neutron": {
+            "ms": 0.0013733333333333332,
+            "limit_ms": 5.25394941266849e-05
+          },
+          "calc. coeff. pion": {
+            "ms": 0.006456666666666667,
+            "limit_ms": 0.0010216844233578133
+          },
+          "pass coeff. pion": {
+            "ms": 0.0037599999999999995,
+            "limit_ms": 0.0
+          },
+          "evolve pion": {
+            "ms": 0.0029833333333333335,
+            "limit_ms": 0.0001386013737174552
+          },
+          "calc. coeff. muon": {
+            "ms": 0.0062766666666666665,
+            "limit_ms": 0.0005209872556530865
+          },
+          "pass coeff. muon": {
+            "ms": 0.0008966666666666667,
+            "limit_ms": 0.0
+          },
+          "evolve muon": {
+            "ms": 0.004166666666666667,
+            "limit_ms": 0.0002759722876756868
+          },
+          "calc. coeff. neutrino": {
+            "ms": 0.013323333333333333,
+            "limit_ms": 0.001078114655270936
+          },
+          "pass coeff. neutrino": {
+            "ms": 0.0011899999999999999,
+            "limit_ms": 0.0
+          },
+          "evolve neutrino": {
+            "ms": 0.00568,
+            "limit_ms": 0.0005512450133663691
+          },
+          "calc. coeff. pairs": {
+            "ms": 0.07383333333333333,
+            "limit_ms": 0.025710249434333293
+          },
+          "pass coeff. pairs": {
+            "ms": 0.00823,
+            "limit_ms": 0.0005023264803435453
+          },
+          "evolve pairs": {
+            "ms": 0.07431,
+            "limit_ms": 0.01065158657532109
+          },
+          "calc. coeff. photon": {
+            "ms": 0.07195,
+            "limit_ms": 0.02459459178808235
+          },
+          "pass coeff. photon": {
+            "ms": 0.0057666666666666665,
+            "limit_ms": 0.0
+          },
+          "evolve photon": {
+            "ms": 0.00855,
+            "limit_ms": 0.0008802882100262819
+          },
+          "photon coeff: injection": {
+            "ms": 0.00022666666666666668,
+            "limit_ms": 0.0
+          },
+          "photon coeff: pair syn. em.": {
+            "ms": 0.012246666666666666,
+            "limit_ms": 0.001399244977402812
+          },
+          "photon coeff: pair syn. abs.": {
+            "ms": 0.00243,
+            "limit_ms": 0.00022083365495950685
+          },
+          "photon coeff: pair compton em.": {
+            "ms": 0.02406,
+            "limit_ms": 0.007754984771740972
+          },
+          "photon coeff: pair compton abs.": {
+            "ms": 0.0021233333333333334,
+            "limit_ms": 0.00033614096060174617
+          },
+          "photon coeff: photo-pion loss": {
+            "ms": 0.0009733333333333333,
+            "limit_ms": 0.00011883298479921896
+          },
+          "photon coeff: proton syn. em.": {
+            "ms": 0.0013666666666666666,
+            "limit_ms": 0.00013990246259080262
+          },
+          "photon coeff: proton compton em.": {
+            "ms": 0.00304,
+            "limit_ms": 0.00030527323725695877
+          },
+          "photon coeff: pi0 decay": {
+            "ms": 0.0101,
+            "limit_ms": 0.0005509128444312316
+          },
+          "Compton scattering of slow e+-": {
+            "ms": 0.10954666666666665,
+            "limit_ms": 0.015496461399482821
+          },
+          "e+e- annihilation": {
+            "ms": 0.01639,
+            "limit_ms": 0.0037864820722824377
+          },
+          "triplet pair production": {
+            "ms": 0.03723666666666667,
+            "limit_ms": 0.01655863978233489
+          },
+          "magnetic pair production": {
+            "ms": 0.00017666666666666666,
+            "limit_ms": 0.0
+          },
+          "photon-photon double pairs": {
+            "ms": 0.0029733333333333335,
+            "limit_ms": 0.0002694295279823907
+          },
+          "photon-photon muon pairs and hadrons": {
+            "ms": 0.032396666666666664,
+            "limit_ms": 0.014390545245291717
+          },
+          "bremsstrahlung and Coulomb losses": {
+            "ms": 0.00051,
+            "limit_ms": 0.0
+          },
+          "positron annihilation in the gas": {
+            "ms": 0.00196,
+            "limit_ms": 0.0
+          },
+          "target gas: photon scattering and pairs": {
+            "ms": 0.006763333333333333,
+            "limit_ms": 0.0006940318362032642
+          },
+          "neutron decay": {
+            "ms": 0.0039366666666666664,
+            "limit_ms": 0.00028682170503910054
+          },
+          "calc. coeff. kaon": {
+            "ms": 0.004266666666666667,
+            "limit_ms": 0.00026570639528274875
+          },
+          "evolve kaon": {
+            "ms": 0.0154,
+            "limit_ms": 0.0018899070809387318
+          },
+          "photon coeff: kaon syn. em.": {
+            "ms": 0.0012966666666666667,
+            "limit_ms": 0.0001249484919377145
+          },
+          "photon coeff: kaon compton em.": {
+            "ms": 0.0025666666666666667,
+            "limit_ms": 0.00020080118160091667
+          },
+          "calc. coeff. charm": {
+            "ms": 0.00521,
+            "limit_ms": 0.00022594464275694172
+          },
+          "evolve charm": {
+            "ms": 0.04180333333333333,
+            "limit_ms": 0.006509562975459168
+          },
+          "photon coeff: charm syn. em.": {
+            "ms": 0.00396,
+            "limit_ms": 0.0003109274679089795
+          },
+          "photon coeff: charm compton em.": {
+            "ms": 0.0066,
+            "limit_ms": 0.0005268706528223534
+          }
+        }
+      }
+    },
+    "leptohadronic_all": {
+      "am3_mojo, 1 thread": {
+        "ms_per_step": 0.23391318400080913,
+        "limit_ms": 0.10392835366047092,
         "ops_per_step": {
           "block": 1573625.04,
           "kernel": 839494.8133333334,
           "pair": 197978.03,
           "libm": 1122.3333333333335
         },
-        "setup_ms": 29.134250013157725,
-        "setup_limit_ms": 7.865045845912048,
+        "setup_ms": 73.67424899894104,
+        "setup_limit_ms": 30.447474997097007,
         "setup_ops": {
           "block": 1143010.0,
           "kernel": 458443.0,
           "pair": 102147.0,
-          "libm": 19502327.0
+          "libm": 19515787.0
         },
-        "process_mb": 42.319872,
-        "peak_mb": 66.994176,
-        "held_mb": 20.815872,
+        "process_mb": 42.336256,
+        "peak_mb": 67.354624,
+        "held_mb": 21.13536,
         "stages": {
           "photons -> had. grid": {
-            "ms": 0.00018666666666666666,
+            "ms": 8.666666666666667e-05,
             "limit_ms": 0.0
           },
           "calc. coeff. proton/neutron": {
-            "ms": 0.008953333333333334,
-            "limit_ms": 0.0010932915560426689
+            "ms": 0.00898,
+            "limit_ms": 0.004247381664812564
           },
           "pass coeff. proton": {
-            "ms": 0.0007,
+            "ms": 0.0007366666666666667,
             "limit_ms": 0.0
           },
           "evolve proton": {
-            "ms": 0.010636666666666666,
-            "limit_ms": 0.002197691734747558
+            "ms": 0.020433333333333335,
+            "limit_ms": 0.008540078217552769
           },
           "pass coeff. neutron": {
-            "ms": 0.0005333333333333334,
+            "ms": 0.0006066666666666667,
             "limit_ms": 0.0
           },
           "evolve neutron": {
-            "ms": 0.00125,
-            "limit_ms": 5.668871060447648e-05
+            "ms": 0.0013233333333333335,
+            "limit_ms": 0.00022358636766672135
           },
           "calc. coeff. pion": {
-            "ms": 0.005173333333333334,
-            "limit_ms": 0.0011985363359229956
+            "ms": 0.012746666666666667,
+            "limit_ms": 0.004628818703194459
           },
           "pass coeff. pion": {
-            "ms": 0.00369,
+            "ms": 0.0036933333333333336,
             "limit_ms": 0.0
           },
           "evolve pion": {
-            "ms": 0.01001,
-            "limit_ms": 0.0012881879993498864
+            "ms": 0.012209999999999999,
+            "limit_ms": 0.005065237815330426
           },
           "calc. coeff. muon": {
-            "ms": 0.0019433333333333332,
-            "limit_ms": 0.00021937382218816388
+            "ms": 0.0018266666666666668,
+            "limit_ms": 0.0008659991472959518
           },
           "pass coeff. muon": {
-            "ms": 0.0008366666666666667,
+            "ms": 0.00086,
             "limit_ms": 0.0
           },
           "evolve muon": {
-            "ms": 0.00933,
-            "limit_ms": 0.0021020291985962966
+            "ms": 0.014046666666666667,
+            "limit_ms": 0.008284101753061015
           },
           "calc. coeff. neutrino": {
-            "ms": 0.005229999999999999,
-            "limit_ms": 0.000467966671138475
+            "ms": 0.0046233333333333335,
+            "limit_ms": 0.0018470884400109452
           },
           "pass coeff. neutrino": {
-            "ms": 0.0011866666666666666,
+            "ms": 0.00117,
             "limit_ms": 0.0
           },
           "evolve neutrino": {
-            "ms": 0.00363,
-            "limit_ms": 0.00025778953932118566
+            "ms": 0.00451,
+            "limit_ms": 0.0010134644436836245
           },
           "calc. coeff. pairs": {
-            "ms": 0.012313333333333332,
-            "limit_ms": 0.004885396072735768
+            "ms": 0.026153333333333334,
+            "limit_ms": 0.019257158890366555
           },
           "pass coeff. pairs": {
-            "ms": 0.0029933333333333335,
+            "ms": 0.0034766666666666665,
             "limit_ms": 0.0
           },
           "evolve pairs": {
-            "ms": 0.016083333333333335,
-            "limit_ms": 0.0021495834675065535
+            "ms": 0.01984,
+            "limit_ms": 0.008471901683683196
           },
           "calc. coeff. photon": {
-            "ms": 0.03564,
-            "limit_ms": 0.009793994420434897
+            "ms": 0.07954666666666667,
+            "limit_ms": 0.03820608725796144
           },
           "pass coeff. photon": {
-            "ms": 0.004216666666666666,
+            "ms": 0.0038933333333333333,
             "limit_ms": 0.0
           },
           "evolve photon": {
-            "ms": 0.00608,
-            "limit_ms": 0.0005742249037946563
+            "ms": 0.009403333333333335,
+            "limit_ms": 0.0022592801111936574
           },
           "photon coeff: injection": {
-            "ms": 0.00016333333333333334,
+            "ms": 0.00021333333333333333,
             "limit_ms": 0.0
           },
           "photon coeff: pair syn. em.": {
-            "ms": 0.009926666666666667,
-            "limit_ms": 0.001233815065854752
+            "ms": 0.010579999999999999,
+            "limit_ms": 0.00487060299307108
           },
           "photon coeff: pair syn. abs.": {
-            "ms": 0.003666666666666667,
-            "limit_ms": 0.0003190836380722059
+            "ms": 0.0032666666666666664,
+            "limit_ms": 0.0012323193252086638
           },
           "photon coeff: pair compton em.": {
-            "ms": 0.017246666666666667,
-            "limit_ms": 0.00611315318341126
+            "ms": 0.044789999999999996,
+            "limit_ms": 0.023849742407600086
           },
           "photon coeff: pair compton abs.": {
-            "ms": 0.002003333333333333,
-            "limit_ms": 0.00034468947208552884
+            "ms": 0.00199,
+            "limit_ms": 0.0013479916290442147
           },
           "photon coeff: pair annihil.": {
-            "ms": 0.0013766666666666667,
-            "limit_ms": 0.00022442000624032067
+            "ms": 0.00134,
+            "limit_ms": 0.0008816801905632019
           },
           "photon coeff: photo-pion loss": {
-            "ms": 0.0011966666666666666,
-            "limit_ms": 0.0001456204847141342
+            "ms": 0.0010866666666666668,
+            "limit_ms": 0.0005632370114326476
           },
           "photon coeff: proton syn. em.": {
-            "ms": 0.0013833333333333332,
-            "limit_ms": 0.00016736080935828495
+            "ms": 0.0013366666666666668,
+            "limit_ms": 0.0006463570520281793
           },
           "photon coeff: proton compton em.": {
-            "ms": 0.0029333333333333334,
-            "limit_ms": 0.0003252355809391772
+            "ms": 0.00283,
+            "limit_ms": 0.0012560784816741943
           },
           "photon coeff: pion syn. em.": {
-            "ms": 0.0017166666666666667,
-            "limit_ms": 0.00017727705293057064
+            "ms": 0.00162,
+            "limit_ms": 0.0006846541538834571
           },
           "photon coeff: pion compton em.": {
-            "ms": 0.002803333333333333,
-            "limit_ms": 0.0002715458977365194
+            "ms": 0.0027366666666666663,
+            "limit_ms": 0.0010487258434295655
           },
           "photon coeff: muon syn. em.": {
-            "ms": 0.0018300000000000002,
-            "limit_ms": 0.00017690062286003925
+            "ms": 0.0016866666666666666,
+            "limit_ms": 0.0006832003593444825
           },
           "photon coeff: muon compton em.": {
-            "ms": 0.0028466666666666666,
-            "limit_ms": 0.00026294178183865755
+            "ms": 0.00273,
+            "limit_ms": 0.001015496253967285
           },
           "photon coeff: pi0 decay": {
-            "ms": 0.002863333333333333,
-            "limit_ms": 3.1950824393445474e-05
+            "ms": 0.0022133333333333336,
+            "limit_ms": 0.00012600155671437584
           },
           "Compton scattering of slow e+-": {
             "ms": 3.3333333333333335e-05,
             "limit_ms": 0.0
           },
           "e+e- annihilation": {
-            "ms": 0.00019999999999999998,
+            "ms": 0.00016,
             "limit_ms": 0.0
           },
           "triplet pair production": {
-            "ms": 0.0003266666666666667,
+            "ms": 0.0003366666666666667,
             "limit_ms": 0.0
           },
           "magnetic pair production": {
-            "ms": 0.00011333333333333334,
+            "ms": 0.00010333333333333333,
             "limit_ms": 0.0
           },
           "photon-photon double pairs": {
-            "ms": 0.00013,
+            "ms": 0.0001433333333333333,
             "limit_ms": 0.0
           },
           "photon-photon muon pairs and hadrons": {
-            "ms": 0.00048666666666666666,
+            "ms": 0.0004633333333333334,
             "limit_ms": 0.0
           },
           "bremsstrahlung and Coulomb losses": {
-            "ms": 0.0023966666666666667,
-            "limit_ms": 0.00026319706856468746
+            "ms": 0.0023699999999999997,
+            "limit_ms": 0.0010181691646575929
           },
           "positron annihilation in the gas": {
-            "ms": 0.00024333333333333333,
+            "ms": 0.00020333333333333333,
             "limit_ms": 0.0
           },
           "target gas: photon scattering and pairs": {
-            "ms": 0.0001666666666666667,
+            "ms": 0.00014666666666666666,
+            "limit_ms": 0.0
+          },
+          "neutron decay": {
+            "ms": 0.0005366666666666666,
+            "limit_ms": 0.0
+          },
+          "calc. coeff. kaon": {
+            "ms": 1e-05,
+            "limit_ms": 0.0
+          },
+          "evolve kaon": {
+            "ms": 1e-05,
+            "limit_ms": 0.0
+          },
+          "calc. coeff. charm": {
+            "ms": 2.3333333333333332e-05,
+            "limit_ms": 0.0
+          },
+          "evolve charm": {
+            "ms": 3.3333333333333333e-06,
+            "limit_ms": 0.0
+          }
+        }
+      },
+      "am3_mojo, 4 threads": {
+        "ms_per_step": 0.11616621063801227,
+        "limit_ms": 0.026892738479021894,
+        "ops_per_step": {
+          "block": 1573625.04,
+          "kernel": 839494.8133333334,
+          "pair": 197978.03,
+          "libm": 1122.3333333333335
+        },
+        "setup_ms": 29.214625998065458,
+        "setup_limit_ms": 8.021178188761207,
+        "setup_ops": {
+          "block": 1143010.0,
+          "kernel": 458443.0,
+          "pair": 102147.0,
+          "libm": 19515787.0
+        },
+        "process_mb": 42.287104,
+        "peak_mb": 68.747264,
+        "held_mb": 22.208512,
+        "stages": {
+          "photons -> had. grid": {
+            "ms": 0.00019666666666666666,
+            "limit_ms": 0.0
+          },
+          "calc. coeff. proton/neutron": {
+            "ms": 0.009049999999999999,
+            "limit_ms": 0.0011035277723805673
+          },
+          "pass coeff. proton": {
+            "ms": 0.0007333333333333333,
+            "limit_ms": 0.0
+          },
+          "evolve proton": {
+            "ms": 0.010843333333333333,
+            "limit_ms": 0.002218987833464323
+          },
+          "pass coeff. neutron": {
+            "ms": 0.0005766666666666666,
+            "limit_ms": 0.0
+          },
+          "evolve neutron": {
+            "ms": 0.00133,
+            "limit_ms": 5.762308405996208e-05
+          },
+          "calc. coeff. pion": {
+            "ms": 0.005176666666666666,
+            "limit_ms": 0.001206700728723508
+          },
+          "pass coeff. pion": {
+            "ms": 0.0038633333333333336,
+            "limit_ms": 0.0
+          },
+          "evolve pion": {
+            "ms": 0.010163333333333333,
+            "limit_ms": 0.0013079971283235358
+          },
+          "calc. coeff. muon": {
+            "ms": 0.00195,
+            "limit_ms": 0.00022328025242275134
+          },
+          "pass coeff. muon": {
+            "ms": 0.0008633333333333334,
+            "limit_ms": 0.0
+          },
+          "evolve muon": {
+            "ms": 0.009276666666666666,
+            "limit_ms": 0.002134378548876508
+          },
+          "calc. coeff. neutrino": {
+            "ms": 0.0052699999999999995,
+            "limit_ms": 0.0004763041993669719
+          },
+          "pass coeff. neutrino": {
+            "ms": 0.0011266666666666667,
+            "limit_ms": 0.0
+          },
+          "evolve neutrino": {
+            "ms": 0.00368,
+            "limit_ms": 0.00026048848210730104
+          },
+          "calc. coeff. pairs": {
+            "ms": 0.012203333333333333,
+            "limit_ms": 0.004965818534629913
+          },
+          "pass coeff. pairs": {
+            "ms": 0.0034933333333333335,
+            "limit_ms": 0.0
+          },
+          "evolve pairs": {
+            "ms": 0.016283333333333334,
+            "limit_ms": 0.002183682873395231
+          },
+          "calc. coeff. photon": {
+            "ms": 0.03775333333333333,
+            "limit_ms": 0.009904675638715188
+          },
+          "pass coeff. photon": {
+            "ms": 0.004203333333333333,
+            "limit_ms": 0.0
+          },
+          "evolve photon": {
+            "ms": 0.0074,
+            "limit_ms": 0.0005810331750453905
+          },
+          "photon coeff: injection": {
+            "ms": 0.00025666666666666665,
+            "limit_ms": 0.0
+          },
+          "photon coeff: pair syn. em.": {
+            "ms": 0.011246666666666667,
+            "limit_ms": 0.001255785838981048
+          },
+          "photon coeff: pair syn. abs.": {
+            "ms": 0.0035566666666666663,
+            "limit_ms": 0.0003212559024879204
+          },
+          "photon coeff: pair compton em.": {
+            "ms": 0.01770666666666667,
+            "limit_ms": 0.006180661542621651
+          },
+          "photon coeff: pair compton abs.": {
+            "ms": 0.00201,
+            "limit_ms": 0.00034919393834504574
+          },
+          "photon coeff: pair annihil.": {
+            "ms": 0.0013466666666666668,
+            "limit_ms": 0.0002278711695640244
+          },
+          "photon coeff: photo-pion loss": {
+            "ms": 0.0011933333333333334,
+            "limit_ms": 0.00014672015959184712
+          },
+          "photon coeff: proton syn. em.": {
+            "ms": 0.0014033333333333333,
+            "limit_ms": 0.0001685001718556873
+          },
+          "photon coeff: proton compton em.": {
+            "ms": 0.0029233333333333333,
+            "limit_ms": 0.0003274497266831169
+          },
+          "photon coeff: pion syn. em.": {
+            "ms": 0.0016666666666666668,
+            "limit_ms": 0.00017848392344304944
+          },
+          "photon coeff: pion compton em.": {
+            "ms": 0.0028266666666666666,
+            "limit_ms": 0.00027339453370685637
+          },
+          "photon coeff: muon syn. em.": {
+            "ms": 0.0017833333333333334,
+            "limit_ms": 0.00017810493070383293
+          },
+          "photon coeff: muon compton em.": {
+            "ms": 0.00292,
+            "limit_ms": 0.0002647318425247633
+          },
+          "photon coeff: pi0 decay": {
+            "ms": 0.003203333333333333,
+            "limit_ms": 3.252195820634561e-05
+          },
+          "Compton scattering of slow e+-": {
+            "ms": 4.3333333333333334e-05,
+            "limit_ms": 0.0
+          },
+          "e+e- annihilation": {
+            "ms": 0.00013666666666666666,
+            "limit_ms": 0.0
+          },
+          "triplet pair production": {
+            "ms": 0.0003333333333333334,
+            "limit_ms": 0.0
+          },
+          "magnetic pair production": {
+            "ms": 0.00015,
+            "limit_ms": 0.0
+          },
+          "photon-photon double pairs": {
+            "ms": 0.00011999999999999999,
+            "limit_ms": 0.0
+          },
+          "photon-photon muon pairs and hadrons": {
+            "ms": 0.0004633333333333334,
+            "limit_ms": 0.0
+          },
+          "bremsstrahlung and Coulomb losses": {
+            "ms": 0.002416666666666667,
+            "limit_ms": 0.00026824022751074017
+          },
+          "positron annihilation in the gas": {
+            "ms": 0.00025666666666666665,
+            "limit_ms": 0.0
+          },
+          "target gas: photon scattering and pairs": {
+            "ms": 0.00011666666666666668,
             "limit_ms": 0.0
           },
           "neutron decay": {
@@ -1268,800 +1268,800 @@
             "limit_ms": 0.0
           },
           "calc. coeff. kaon": {
-            "ms": 2.6666666666666667e-05,
+            "ms": 2e-05,
             "limit_ms": 0.0
           },
           "evolve kaon": {
-            "ms": 1.3333333333333333e-05,
+            "ms": 1.6666666666666667e-05,
             "limit_ms": 0.0
           },
           "calc. coeff. charm": {
-            "ms": 1.3333333333333333e-05,
+            "ms": 6.666666666666667e-06,
             "limit_ms": 0.0
           },
           "evolve charm": {
-            "ms": 2.6666666666666667e-05,
+            "ms": 1.6666666666666667e-05,
             "limit_ms": 0.0
           }
         }
       },
       "am3_mojo + added processes, 1 thread": {
-        "ms_per_step": 1.004988585760736,
-        "limit_ms": 0.46051342603356477,
+        "ms_per_step": 1.1079830701753866,
+        "limit_ms": 0.5048160679813557,
         "ops_per_step": {
-          "block": 6545005.333333334,
-          "kernel": 3724937.2133333334,
-          "pair": 1127913.1333333333,
-          "libm": 1646.0966666666668
+          "block": 7547034.720000001,
+          "kernel": 3814403.893333333,
+          "pair": 1214974.5066666666,
+          "libm": 1656.0966666666668
         },
-        "setup_ms": 623.6107079312205,
-        "setup_limit_ms": 133.2135360628267,
+        "setup_ms": 623.5134580001613,
+        "setup_limit_ms": 133.1356159133644,
         "setup_ops": {
-          "block": 1054761975.0,
-          "kernel": 9712381.0,
-          "pair": 2891849.0,
-          "libm": 62834629.0
+          "block": 1055527369.0,
+          "kernel": 9740205.0,
+          "pair": 2923763.0,
+          "libm": 62848099.0
         },
-        "process_mb": 42.008576,
-        "peak_mb": 125.648896,
-        "held_mb": 64.618496,
+        "process_mb": 42.418176,
+        "peak_mb": 127.860736,
+        "held_mb": 66.920448,
         "stages": {
           "photons -> had. grid": {
-            "ms": 0.00013,
+            "ms": 9e-05,
             "limit_ms": 0.0
           },
           "calc. coeff. proton/neutron": {
-            "ms": 0.01522,
-            "limit_ms": 0.0060818356499075885
+            "ms": 0.01564,
+            "limit_ms": 0.00609093328565359
           },
           "pass coeff. proton": {
-            "ms": 0.00093,
+            "ms": 0.0009699999999999999,
             "limit_ms": 0.0
           },
           "evolve proton": {
-            "ms": 0.036653333333333336,
-            "limit_ms": 0.01515482740725908
+            "ms": 0.037263333333333336,
+            "limit_ms": 0.015171002803651823
           },
           "pass coeff. neutron": {
-            "ms": 0.0007,
+            "ms": 0.0008166666666666666,
             "limit_ms": 0.0
           },
           "evolve neutron": {
-            "ms": 0.0015333333333333334,
-            "limit_ms": 0.00022395752867062886
+            "ms": 0.0017633333333333333,
+            "limit_ms": 0.00026513165732224784
           },
           "calc. coeff. pion": {
-            "ms": 0.03518333333333333,
-            "limit_ms": 0.011018732999761902
+            "ms": 0.035423333333333334,
+            "limit_ms": 0.011029232074817024
           },
           "pass coeff. pion": {
-            "ms": 0.00406,
+            "ms": 0.0044933333333333336,
             "limit_ms": 0.0
           },
           "evolve pion": {
-            "ms": 0.021573333333333333,
-            "limit_ms": 0.010510414729764063
+            "ms": 0.024836666666666667,
+            "limit_ms": 0.012429296805759271
           },
           "calc. coeff. muon": {
-            "ms": 0.00841,
-            "limit_ms": 0.00317136712372303
+            "ms": 0.01012,
+            "limit_ms": 0.004041329354047775
           },
           "pass coeff. muon": {
             "ms": 0.00092,
             "limit_ms": 0.0
           },
           "evolve muon": {
-            "ms": 0.03531333333333333,
-            "limit_ms": 0.022835451735307773
+            "ms": 0.043429999999999996,
+            "limit_ms": 0.028192974749008812
           },
           "calc. coeff. neutrino": {
-            "ms": 0.019373333333333333,
-            "limit_ms": 0.00672519943471998
+            "ms": 0.024193333333333334,
+            "limit_ms": 0.008226679614670574
           },
           "pass coeff. neutrino": {
-            "ms": 0.0011933333333333334,
+            "ms": 0.00122,
             "limit_ms": 0.0
           },
           "evolve neutrino": {
-            "ms": 0.01254,
-            "limit_ms": 0.003454667508378625
+            "ms": 0.016256666666666666,
+            "limit_ms": 0.004214475594262281
           },
           "calc. coeff. pairs": {
-            "ms": 0.1706433333333333,
-            "limit_ms": 0.10088022144299001
+            "ms": 0.17161666666666667,
+            "limit_ms": 0.10100143776882439
           },
           "pass coeff. pairs": {
-            "ms": 0.012653333333333332,
-            "limit_ms": 0.004011966973145804
+            "ms": 0.01373,
+            "limit_ms": 0.004015744407971701
           },
           "evolve pairs": {
-            "ms": 0.13071333333333332,
-            "limit_ms": 0.030756108499268693
+            "ms": 0.14615999999999998,
+            "limit_ms": 0.03511254696180423
           },
           "calc. coeff. photon": {
-            "ms": 0.20017333333333334,
-            "limit_ms": 0.10619415400651595
+            "ms": 0.21890333333333337,
+            "limit_ms": 0.11518555880198876
           },
           "pass coeff. photon": {
-            "ms": 0.0062566666666666665,
+            "ms": 0.006346666666666666,
             "limit_ms": 0.0
           },
           "evolve photon": {
-            "ms": 0.011093333333333334,
-            "limit_ms": 0.003806487673645218
+            "ms": 0.01307,
+            "limit_ms": 0.004496992762684822
           },
           "photon coeff: injection": {
-            "ms": 0.00023999999999999998,
+            "ms": 0.00018666666666666666,
             "limit_ms": 0.0
           },
           "photon coeff: pair syn. em.": {
-            "ms": 0.014236666666666667,
-            "limit_ms": 0.00730379831045866
+            "ms": 0.019933333333333334,
+            "limit_ms": 0.009750567287206647
           },
           "photon coeff: pair syn. abs.": {
-            "ms": 0.0034733333333333335,
-            "limit_ms": 0.0012311588451266288
+            "ms": 0.0034966666666666666,
+            "limit_ms": 0.0012323193252086638
           },
           "photon coeff: pair compton em.": {
-            "ms": 0.055253333333333335,
-            "limit_ms": 0.02790673523272077
+            "ms": 0.06736666666666667,
+            "limit_ms": 0.03362846265236537
           },
           "photon coeff: pair compton abs.": {
-            "ms": 0.001983333333333333,
-            "limit_ms": 0.0012921901643276215
+            "ms": 0.00201,
+            "limit_ms": 0.0012936422526836396
           },
           "photon coeff: pair annihil.": {
-            "ms": 0.0013366666666666668,
-            "limit_ms": 0.0008806384205818176
+            "ms": 0.0013433333333333333,
+            "limit_ms": 0.0008816801905632019
           },
           "photon coeff: photo-pion loss": {
-            "ms": 0.0010866666666666668,
-            "limit_ms": 0.0005626946985721589
+            "ms": 0.0010966666666666668,
+            "limit_ms": 0.0005632370114326476
           },
           "photon coeff: proton syn. em.": {
-            "ms": 0.0013599999999999999,
-            "limit_ms": 0.0006457483749836684
+            "ms": 0.0013666666666666666,
+            "limit_ms": 0.0006463570520281793
           },
           "photon coeff: proton compton em.": {
-            "ms": 0.0031033333333333334,
-            "limit_ms": 0.0012548956274986266
+            "ms": 0.0030700000000000002,
+            "limit_ms": 0.0012560784816741943
           },
           "photon coeff: pion syn. em.": {
-            "ms": 0.0016133333333333334,
-            "limit_ms": 0.0006840094123035669
+            "ms": 0.0016033333333333333,
+            "limit_ms": 0.0006846541538834571
           },
           "photon coeff: pion compton em.": {
-            "ms": 0.0028966666666666667,
-            "limit_ms": 0.001047738254070282
+            "ms": 0.0029066666666666668,
+            "limit_ms": 0.0010487258434295655
           },
           "photon coeff: muon syn. em.": {
-            "ms": 0.0016533333333333333,
-            "limit_ms": 0.0006825569868087769
+            "ms": 0.0016366666666666667,
+            "limit_ms": 0.0006832003593444825
           },
           "photon coeff: muon compton em.": {
-            "ms": 0.0028366666666666666,
-            "limit_ms": 0.0010145399570465087
+            "ms": 0.002803333333333333,
+            "limit_ms": 0.001015496253967285
           },
           "photon coeff: pi0 decay": {
-            "ms": 0.00954,
-            "limit_ms": 0.0021310590509573623
+            "ms": 0.012486666666666667,
+            "limit_ms": 0.00273817642390728
           },
           "Compton scattering of slow e+-": {
-            "ms": 0.11878,
-            "limit_ms": 0.05998011263211568
+            "ms": 0.11792,
+            "limit_ms": 0.060220508923133215
           },
           "e+e- annihilation": {
-            "ms": 0.03284666666666666,
-            "limit_ms": 0.014456213086843491
+            "ms": 0.03292,
+            "limit_ms": 0.014469942659139633
           },
           "triplet pair production": {
-            "ms": 0.08421333333333333,
-            "limit_ms": 0.05804882827642063
+            "ms": 0.08538666666666667,
+            "limit_ms": 0.0581169770701478
           },
           "magnetic pair production": {
-            "ms": 0.00166,
-            "limit_ms": 0.000579985241095225
+            "ms": 0.0016433333333333332,
+            "limit_ms": 0.0005800307194391886
           },
           "photon-photon double pairs": {
-            "ms": 0.00284,
-            "limit_ms": 0.0010355382859706878
+            "ms": 0.00294,
+            "limit_ms": 0.0010366751551628113
           },
           "photon-photon muon pairs and hadrons": {
-            "ms": 0.08194,
-            "limit_ms": 0.055214228583499794
+            "ms": 0.08251333333333334,
+            "limit_ms": 0.05528124940817555
           },
           "bremsstrahlung and Coulomb losses": {
-            "ms": 0.00284,
-            "limit_ms": 0.0010199623107910157
+            "ms": 0.0027733333333333334,
+            "limit_ms": 0.0010181691646575929
           },
           "photon coeff: bremsstrahlung em.": {
-            "ms": 0.006496666666666667,
-            "limit_ms": 0.0031518463194370266
+            "ms": 0.00654,
+            "limit_ms": 0.0031548172235488885
           },
           "positron annihilation in the gas": {
-            "ms": 0.007476666666666666,
+            "ms": 0.007486666666666667,
             "limit_ms": 0.0
           },
           "target gas: photon scattering and pairs": {
-            "ms": 0.015066666666666666,
-            "limit_ms": 0.006417794441183409
+            "ms": 0.015306666666666665,
+            "limit_ms": 0.006423839588960012
           },
           "pp of protons below 11 GeV": {
-            "ms": 0.007273333333333333,
+            "ms": 0.007616666666666667,
             "limit_ms": 0.0
           },
           "neutron decay": {
             "ms": 0.004506666666666667,
-            "limit_ms": 0.0014667007625102997
+            "limit_ms": 0.0014680832624435424
           },
           "calc. coeff. kaon": {
-            "ms": 0.010963333333333334,
-            "limit_ms": 0.0032975868433713917
+            "ms": 0.011203333333333334,
+            "limit_ms": 0.0033006951212882995
           },
           "evolve kaon": {
-            "ms": 0.043076666666666666,
-            "limit_ms": 0.01913470979660749
+            "ms": 0.04351,
+            "limit_ms": 0.019163410573800405
           },
           "photon coeff: kaon syn. em.": {
-            "ms": 0.0015766666666666665,
-            "limit_ms": 0.0006773697528988122
+            "ms": 0.0015999999999999999,
+            "limit_ms": 0.0006780082359910011
           },
           "photon coeff: kaon compton em.": {
-            "ms": 0.0030900000000000003,
-            "limit_ms": 0.0011755516976118088
+            "ms": 0.003106666666666667,
+            "limit_ms": 0.0011766597628593445
           },
           "calc. coeff. charm": {
-            "ms": 0.029876666666666662,
-            "limit_ms": 0.009130062046895425
+            "ms": 0.03047333333333333,
+            "limit_ms": 0.00914009034787615
           },
           "evolve charm": {
-            "ms": 0.10120333333333334,
-            "limit_ms": 0.046424782976831
+            "ms": 0.14282666666666666,
+            "limit_ms": 0.06597103346064688
           },
           "photon coeff: charm syn. em.": {
-            "ms": 0.004726666666666666,
-            "limit_ms": 0.0018325459957122803
+            "ms": 0.00459,
+            "limit_ms": 0.001834273338317871
           },
           "photon coeff: charm compton em.": {
-            "ms": 0.009873333333333335,
-            "limit_ms": 0.003983463659882545
+            "ms": 0.00974,
+            "limit_ms": 0.00398721843957901
           }
         }
       },
       "am3_mojo + added processes, 4 threads": {
-        "ms_per_step": 0.40223339555417514,
-        "limit_ms": 0.11783122576336345,
+        "ms_per_step": 0.44570833113746106,
+        "limit_ms": 0.13054655590638406,
         "ops_per_step": {
-          "block": 6545005.333333334,
-          "kernel": 3724937.2133333334,
-          "pair": 1127913.1333333333,
-          "libm": 1646.0966666666668
+          "block": 7547034.720000001,
+          "kernel": 3814403.893333333,
+          "pair": 1214974.5066666666,
+          "libm": 1656.0966666666668
         },
-        "setup_ms": 220.32416600268334,
-        "setup_limit_ms": 34.22251731091701,
+        "setup_ms": 221.02904099847365,
+        "setup_limit_ms": 34.87753932811547,
         "setup_ops": {
-          "block": 1054761975.0,
-          "kernel": 9712381.0,
-          "pair": 2891849.0,
-          "libm": 62834629.0
+          "block": 1055527369.0,
+          "kernel": 9740205.0,
+          "pair": 2923763.0,
+          "libm": 62848099.0
         },
-        "process_mb": 42.35264,
-        "peak_mb": 131.121152,
-        "held_mb": 66.158592,
+        "process_mb": 42.27072,
+        "peak_mb": 133.20192,
+        "held_mb": 68.165632,
         "stages": {
           "photons -> had. grid": {
-            "ms": 0.00011666666666666668,
+            "ms": 0.00010333333333333333,
             "limit_ms": 0.0
           },
           "calc. coeff. proton/neutron": {
-            "ms": 0.015636666666666667,
-            "limit_ms": 0.0015660935312471144
+            "ms": 0.015893333333333332,
+            "limit_ms": 0.001581036144001078
           },
           "pass coeff. proton": {
-            "ms": 0.0009433333333333332,
+            "ms": 0.0009499999999999999,
             "limit_ms": 0.0
           },
           "evolve proton": {
-            "ms": 0.023766666666666665,
-            "limit_ms": 0.003912678853097841
+            "ms": 0.02393333333333333,
+            "limit_ms": 0.003946610093792097
           },
           "pass coeff. neutron": {
-            "ms": 0.0007166666666666667,
+            "ms": 0.00081,
             "limit_ms": 0.0
           },
           "evolve neutron": {
-            "ms": 0.00152,
-            "limit_ms": 5.688424165464067e-05
+            "ms": 0.0017000000000000001,
+            "limit_ms": 6.830129117241156e-05
           },
           "calc. coeff. pion": {
-            "ms": 0.015363333333333333,
-            "limit_ms": 0.002853648438144139
+            "ms": 0.01582,
+            "limit_ms": 0.0028741446761903653
           },
           "pass coeff. pion": {
-            "ms": 0.00436,
+            "ms": 0.004746666666666666,
             "limit_ms": 0.0
           },
           "evolve pion": {
-            "ms": 0.013706666666666667,
-            "limit_ms": 0.0026762289184152593
+            "ms": 0.015166666666666667,
+            "limit_ms": 0.0032059582854029383
           },
           "calc. coeff. muon": {
-            "ms": 0.008756666666666666,
-            "limit_ms": 0.0008043706813566009
+            "ms": 0.01097,
+            "limit_ms": 0.001041974511306173
           },
           "pass coeff. muon": {
-            "ms": 0.0008733333333333334,
+            "ms": 0.0008900000000000001,
             "limit_ms": 0.0
           },
           "evolve muon": {
-            "ms": 0.017463333333333334,
-            "limit_ms": 0.0058054147723175485
+            "ms": 0.02107,
+            "limit_ms": 0.007265737250213687
           },
           "calc. coeff. neutrino": {
-            "ms": 0.021266666666666666,
-            "limit_ms": 0.0017059131254801869
+            "ms": 0.02665,
+            "limit_ms": 0.0021213445438691245
           },
           "pass coeff. neutrino": {
-            "ms": 0.0012833333333333334,
+            "ms": 0.0012133333333333334,
             "limit_ms": 0.0
           },
           "evolve neutrino": {
-            "ms": 0.00805,
-            "limit_ms": 0.0008825119309714024
+            "ms": 0.009953333333333335,
+            "limit_ms": 0.0010832029832459678
           },
           "calc. coeff. pairs": {
-            "ms": 0.09199333333333333,
-            "limit_ms": 0.025794130288948818
+            "ms": 0.09276,
+            "limit_ms": 0.026145108021726593
           },
           "pass coeff. pairs": {
-            "ms": 0.009666666666666667,
-            "limit_ms": 0.0010397934090480092
+            "ms": 0.01068,
+            "limit_ms": 0.0010468771083558053
           },
           "evolve pairs": {
-            "ms": 0.07143,
-            "limit_ms": 0.00784409658689886
+            "ms": 0.07913,
+            "limit_ms": 0.009051257035745996
           },
           "calc. coeff. photon": {
-            "ms": 0.08718,
-            "limit_ms": 0.027237466707185732
+            "ms": 0.09427333333333333,
+            "limit_ms": 0.029773294128494072
           },
           "pass coeff. photon": {
-            "ms": 0.0064466666666666665,
+            "ms": 0.006576666666666667,
             "limit_ms": 0.0
           },
           "evolve photon": {
-            "ms": 0.00686,
-            "limit_ms": 0.0009716040003271907
+            "ms": 0.007896666666666668,
+            "limit_ms": 0.0011561635201647548
           },
           "photon coeff: injection": {
-            "ms": 0.00021666666666666668,
+            "ms": 0.00023333333333333336,
             "limit_ms": 0.0
           },
           "photon coeff: pair syn. em.": {
-            "ms": 0.01715,
-            "limit_ms": 0.0018525011436007779
+            "ms": 0.02205333333333333,
+            "limit_ms": 0.0025139852988891034
           },
           "photon coeff: pair syn. abs.": {
-            "ms": 0.004906666666666667,
-            "limit_ms": 0.0003190836380722059
+            "ms": 0.004986666666666667,
+            "limit_ms": 0.0003212559024879204
           },
           "photon coeff: pair compton em.": {
-            "ms": 0.023903333333333335,
-            "limit_ms": 0.007168534017149217
+            "ms": 0.028416666666666666,
+            "limit_ms": 0.008712905981114492
           },
           "photon coeff: pair compton abs.": {
-            "ms": 0.0020266666666666666,
-            "limit_ms": 0.00033067938681170805
+            "ms": 0.0022366666666666668,
+            "limit_ms": 0.0003350574046300252
           },
           "photon coeff: pair annihil.": {
             "ms": 0.0016099999999999999,
-            "limit_ms": 0.00022442000624032067
+            "limit_ms": 0.0002278711695640244
           },
           "photon coeff: photo-pion loss": {
-            "ms": 0.00121,
-            "limit_ms": 0.0001456204847141342
+            "ms": 0.00128,
+            "limit_ms": 0.00014672015959184712
           },
           "photon coeff: proton syn. em.": {
-            "ms": 0.0015,
-            "limit_ms": 0.00016736080935828495
+            "ms": 0.0015366666666666666,
+            "limit_ms": 0.0001685001718556873
           },
           "photon coeff: proton compton em.": {
-            "ms": 0.0033866666666666667,
-            "limit_ms": 0.0003252355809391772
+            "ms": 0.0034566666666666665,
+            "limit_ms": 0.0003274497266831169
           },
           "photon coeff: pion syn. em.": {
-            "ms": 0.0016666666666666668,
-            "limit_ms": 0.00017727705293057064
+            "ms": 0.0017666666666666668,
+            "limit_ms": 0.00017848392344304944
           },
           "photon coeff: pion compton em.": {
-            "ms": 0.00296,
-            "limit_ms": 0.0002715458977365194
+            "ms": 0.00299,
+            "limit_ms": 0.00027339453370685637
           },
           "photon coeff: muon syn. em.": {
-            "ms": 0.0017733333333333334,
-            "limit_ms": 0.00017690062286003925
+            "ms": 0.0017666666666666668,
+            "limit_ms": 0.00017810493070383293
           },
           "photon coeff: muon compton em.": {
-            "ms": 0.002956666666666667,
-            "limit_ms": 0.00026294178183865755
+            "ms": 0.0030166666666666666,
+            "limit_ms": 0.0002647318425247633
           },
           "photon coeff: pi0 decay": {
-            "ms": 0.0109,
-            "limit_ms": 0.0005476810311668659
+            "ms": 0.014006666666666667,
+            "limit_ms": 0.000710788315105063
           },
           "Compton scattering of slow e+-": {
-            "ms": 0.13135,
-            "limit_ms": 0.015340006074957014
+            "ms": 0.13041333333333335,
+            "limit_ms": 0.015496461399482821
           },
           "e+e- annihilation": {
-            "ms": 0.017003333333333332,
-            "limit_ms": 0.0037448035260732636
+            "ms": 0.017116666666666665,
+            "limit_ms": 0.003771235735801954
           },
           "triplet pair production": {
-            "ms": 0.03874333333333333,
-            "limit_ms": 0.014808473749610656
+            "ms": 0.03950666666666667,
+            "limit_ms": 0.015028198857700868
           },
           "magnetic pair production": {
-            "ms": 0.0016966666666666666,
-            "limit_ms": 0.00015010749496934748
+            "ms": 0.00168,
+            "limit_ms": 0.00015172100835913395
           },
           "photon-photon double pairs": {
-            "ms": 0.0028666666666666667,
-            "limit_ms": 0.0002654841262556073
+            "ms": 0.0029633333333333334,
+            "limit_ms": 0.00026875230550006506
           },
           "photon-photon muon pairs and hadrons": {
-            "ms": 0.031920000000000004,
-            "limit_ms": 0.014192287268029376
+            "ms": 0.032240000000000005,
+            "limit_ms": 0.014345838612261136
           },
           "bremsstrahlung and Coulomb losses": {
-            "ms": 0.0028466666666666666,
-            "limit_ms": 0.00026319706856468746
+            "ms": 0.002863333333333333,
+            "limit_ms": 0.00026824022751074017
           },
           "photon coeff: bremsstrahlung em.": {
-            "ms": 0.012209999999999999,
-            "limit_ms": 0.0008168747633430021
+            "ms": 0.012480000000000002,
+            "limit_ms": 0.0008224359008279132
           },
           "positron annihilation in the gas": {
-            "ms": 0.007916666666666667,
+            "ms": 0.007443333333333334,
             "limit_ms": 0.0
           },
           "target gas: photon scattering and pairs": {
-            "ms": 0.025116666666666666,
-            "limit_ms": 0.0016633199215806195
+            "ms": 0.025426666666666667,
+            "limit_ms": 0.0016746484780161964
           },
           "pp of protons below 11 GeV": {
-            "ms": 0.008283333333333334,
+            "ms": 0.008313333333333334,
             "limit_ms": 0.0
           },
           "neutron decay": {
-            "ms": 0.004563333333333333,
-            "limit_ms": 0.0003801298403675357
+            "ms": 0.00464,
+            "limit_ms": 0.00038271769642487055
           },
           "calc. coeff. kaon": {
-            "ms": 0.00809,
-            "limit_ms": 0.0008546468321346157
+            "ms": 0.007706666666666666,
+            "limit_ms": 0.0008604651151173017
           },
           "evolve kaon": {
-            "ms": 0.02642,
-            "limit_ms": 0.004861365326879454
+            "ms": 0.026930000000000003,
+            "limit_ms": 0.004942360261385356
           },
           "photon coeff: kaon syn. em.": {
-            "ms": 0.0017633333333333333,
-            "limit_ms": 0.00017555622975099828
+            "ms": 0.0017333333333333335,
+            "limit_ms": 0.00017675138520663084
           },
           "photon coeff: kaon compton em.": {
             "ms": 0.003406666666666667,
-            "limit_ms": 0.00030467174394328746
+            "limit_ms": 0.00030674589475791455
           },
           "calc. coeff. charm": {
-            "ms": 0.0184,
-            "limit_ms": 0.00234061486304357
+            "ms": 0.018886666666666666,
+            "limit_ms": 0.0023694728249043693
           },
           "evolve charm": {
-            "ms": 0.05640666666666667,
-            "limit_ms": 0.011788149079250866
+            "ms": 0.07213333333333334,
+            "limit_ms": 0.017016451575099244
           },
           "photon coeff: charm syn. em.": {
-            "ms": 0.005146666666666667,
-            "limit_ms": 0.00047494719756197305
+            "ms": 0.005246666666666667,
+            "limit_ms": 0.00047818055325153587
           },
           "photon coeff: charm compton em.": {
-            "ms": 0.009896666666666666,
-            "limit_ms": 0.001032407866584441
+            "ms": 0.010353333333333332,
+            "limit_ms": 0.0010394363149393438
           }
         }
       }
     },
     "ssc_external": {
       "am3_mojo, 1 thread": {
-        "ms_per_step": 0.04253250559591187,
-        "limit_ms": 0.017967568388231513,
+        "ms_per_step": 0.04330807769064789,
+        "limit_ms": 0.017998369862404134,
         "ops_per_step": {
           "block": 162015.26666666666,
           "kernel": 213239.35666666666,
           "pair": 47162.96,
           "libm": 60.873333333333335
         },
-        "setup_ms": 29.38887500204146,
-        "setup_limit_ms": 13.56179901791488,
+        "setup_ms": 29.410000001007575,
+        "setup_limit_ms": 13.553545199190577,
         "setup_ops": {
           "block": 56016.0,
           "kernel": 62268.0,
           "pair": 29139.0,
-          "libm": 8691523.0
+          "libm": 8701519.0
         },
-        "process_mb": 42.27072,
-        "peak_mb": 57.83552,
-        "held_mb": 9.478144,
+        "process_mb": 42.254336,
+        "peak_mb": 59.359232,
+        "held_mb": 10.36288,
         "stages": {
           "calc. coeff. pairs": {
-            "ms": 0.0014833333333333332,
-            "limit_ms": 0.00016184169799089433
+            "ms": 0.0013133333333333335,
+            "limit_ms": 0.00016199424862861633
           },
           "pass coeff. pairs": {
-            "ms": 0.0016066666666666666,
+            "ms": 0.00172,
             "limit_ms": 0.0
           },
           "evolve pairs": {
-            "ms": 0.010203333333333333,
-            "limit_ms": 0.005758736944562859
+            "ms": 0.010176666666666667,
+            "limit_ms": 0.005773243038149344
           },
           "calc. coeff. photon": {
-            "ms": 0.024476666666666667,
-            "limit_ms": 0.011574496530226122
+            "ms": 0.025036666666666665,
+            "limit_ms": 0.01158960512133936
           },
           "pass coeff. photon": {
-            "ms": 0.0017033333333333334,
+            "ms": 0.0017333333333333335,
             "limit_ms": 0.0
           },
           "evolve photon": {
-            "ms": 0.0017266666666666667,
-            "limit_ms": 0.0004724932154516379
+            "ms": 0.0017000000000000001,
+            "limit_ms": 0.0004735274542868137
           },
           "photon coeff: injection": {
-            "ms": 0.00018,
+            "ms": 0.00015,
             "limit_ms": 0.0
           },
           "photon coeff: pair syn. em.": {
-            "ms": 0.0014633333333333334,
-            "limit_ms": 0.00045499773827070993
+            "ms": 0.0016666666666666668,
+            "limit_ms": 0.0004554266153524319
           },
           "photon coeff: pair syn. abs.": {
-            "ms": 0.0016566666666666667,
-            "limit_ms": 0.0006164093799889088
+            "ms": 0.00169,
+            "limit_ms": 0.000616990402340889
           },
           "photon coeff: pair compton em.": {
-            "ms": 0.01983,
-            "limit_ms": 0.009880097240122657
+            "ms": 0.02021,
+            "limit_ms": 0.009893466321875651
           },
           "photon coeff: pair annihil.": {
-            "ms": 0.0009766666666666667,
-            "limit_ms": 0.0006229921718438466
+            "ms": 0.0009833333333333332,
+            "limit_ms": 0.0006237217817703883
           },
           "Compton scattering of slow e+-": {
-            "ms": 3.3333333333333335e-05,
+            "ms": 4.3333333333333334e-05,
             "limit_ms": 0.0
           },
           "e+e- annihilation": {
-            "ms": 0.00011666666666666668,
+            "ms": 0.00012333333333333334,
             "limit_ms": 0.0
           },
           "triplet pair production": {
-            "ms": 0.00023,
+            "ms": 0.00026,
             "limit_ms": 0.0
           },
           "magnetic pair production": {
-            "ms": 8.666666666666667e-05,
+            "ms": 5.9999999999999995e-05,
             "limit_ms": 0.0
           },
           "photon-photon double pairs": {
-            "ms": 9e-05,
+            "ms": 0.00010333333333333333,
             "limit_ms": 0.0
           },
           "bremsstrahlung and Coulomb losses": {
-            "ms": 0.0004566666666666667,
+            "ms": 0.0004633333333333334,
             "limit_ms": 0.0
           },
           "positron annihilation in the gas": {
-            "ms": 0.00023666666666666665,
+            "ms": 0.0001433333333333333,
             "limit_ms": 0.0
           },
           "target gas: photon scattering and pairs": {
-            "ms": 0.00010666666666666667,
+            "ms": 0.00011333333333333334,
             "limit_ms": 0.0
           }
         }
       },
       "am3_mojo, 4 threads": {
-        "ms_per_step": 0.02920036705999745,
-        "limit_ms": 0.004613382817632836,
+        "ms_per_step": 0.0290876164821074,
+        "limit_ms": 0.004663371529965468,
         "ops_per_step": {
           "block": 162015.26666666666,
           "kernel": 213239.35666666666,
           "pair": 47162.96,
           "libm": 60.873333333333335
         },
-        "setup_ms": 10.070499032735825,
-        "setup_limit_ms": 3.4995551843245525,
+        "setup_ms": 10.128541998710716,
+        "setup_limit_ms": 3.570696580906453,
         "setup_ops": {
           "block": 56016.0,
           "kernel": 62268.0,
           "pair": 29139.0,
-          "libm": 8691523.0
+          "libm": 8701519.0
         },
-        "process_mb": 42.074112,
-        "peak_mb": 57.704448,
-        "held_mb": 9.478144,
+        "process_mb": 42.156032,
+        "peak_mb": 59.342848,
+        "held_mb": 10.313728,
         "stages": {
           "calc. coeff. pairs": {
-            "ms": 0.0014,
-            "limit_ms": 4.194506500207643e-05
+            "ms": 0.00138,
+            "limit_ms": 4.2230619512703575e-05
           },
           "pass coeff. pairs": {
-            "ms": 0.00169,
+            "ms": 0.0016966666666666666,
             "limit_ms": 0.0
           },
           "evolve pairs": {
-            "ms": 0.010276666666666667,
-            "limit_ms": 0.0014732232623016362
+            "ms": 0.010273333333333332,
+            "limit_ms": 0.0014906256332100612
           },
           "calc. coeff. photon": {
-            "ms": 0.011613333333333333,
-            "limit_ms": 0.002978100043585154
+            "ms": 0.01147,
+            "limit_ms": 0.0030085367572481687
           },
           "pass coeff. photon": {
-            "ms": 0.0018066666666666667,
+            "ms": 0.0018866666666666665,
             "limit_ms": 0.0
           },
           "evolve photon": {
-            "ms": 0.0017566666666666668,
-            "limit_ms": 0.00012011444674396891
+            "ms": 0.0018633333333333336,
+            "limit_ms": 0.0001219785199945342
           },
           "photon coeff: injection": {
-            "ms": 0.0001666666666666667,
+            "ms": 0.00015666666666666666,
             "limit_ms": 0.0
           },
           "photon coeff: pair syn. em.": {
-            "ms": 0.00148,
-            "limit_ms": 0.00011792331608283333
+            "ms": 0.00167,
+            "limit_ms": 0.00011872611695616365
           },
           "photon coeff: pair syn. abs.": {
-            "ms": 0.0017900000000000001,
-            "limit_ms": 0.00015975692193354954
+            "ms": 0.0017933333333333334,
+            "limit_ms": 0.00016084451852351253
           },
           "photon coeff: pair compton em.": {
-            "ms": 0.008896666666666667,
-            "limit_ms": 0.0025415248543716024
+            "ms": 0.008746666666666666,
+            "limit_ms": 0.002567695780537627
           },
           "photon coeff: pair annihil.": {
-            "ms": 0.0010366666666666666,
-            "limit_ms": 0.00015889495119716894
+            "ms": 0.0010233333333333333,
+            "limit_ms": 0.0001612703412308658
           },
           "Compton scattering of slow e+-": {
-            "ms": 4e-05,
+            "ms": 4.6666666666666665e-05,
             "limit_ms": 0.0
           },
           "e+e- annihilation": {
-            "ms": 7.666666666666667e-05,
+            "ms": 0.00015,
             "limit_ms": 0.0
           },
           "triplet pair production": {
-            "ms": 0.0002766666666666667,
+            "ms": 0.00021666666666666668,
             "limit_ms": 0.0
           },
           "magnetic pair production": {
-            "ms": 0.00011999999999999999,
+            "ms": 9.999999999999999e-05,
             "limit_ms": 0.0
           },
           "photon-photon double pairs": {
-            "ms": 9.666666666666667e-05,
+            "ms": 8e-05,
             "limit_ms": 0.0
           },
           "bremsstrahlung and Coulomb losses": {
-            "ms": 0.0004666666666666667,
+            "ms": 0.0004933333333333334,
             "limit_ms": 0.0
           },
           "positron annihilation in the gas": {
-            "ms": 0.00016999999999999999,
+            "ms": 0.00018666666666666666,
             "limit_ms": 0.0
           },
           "target gas: photon scattering and pairs": {
-            "ms": 6.666666666666667e-05,
+            "ms": 9.666666666666667e-05,
             "limit_ms": 0.0
           }
         }
       },
       "am3_mojo + added processes, 1 thread": {
-        "ms_per_step": 0.17437068856365623,
-        "limit_ms": 0.08865024431223464,
+        "ms_per_step": 0.17405324058444122,
+        "limit_ms": 0.08891774689847397,
         "ops_per_step": {
           "block": 537748.5066666667,
           "kernel": 427381.3433333333,
           "pair": 675468.6133333334,
           "libm": 85.87333333333333
         },
-        "setup_ms": 333.2023340044543,
-        "setup_limit_ms": 71.59062549271931,
+        "setup_ms": 333.77483199910785,
+        "setup_limit_ms": 71.56688617737343,
         "setup_ops": {
           "block": 871445620.0,
           "kernel": 180448.0,
           "pair": 1234848.0,
-          "libm": 27513673.0
+          "libm": 27523669.0
         },
-        "process_mb": 42.369024,
-        "peak_mb": 89.21088,
-        "held_mb": 24.20736,
+        "process_mb": 42.27072,
+        "peak_mb": 90.472448,
+        "held_mb": 25.042944,
         "stages": {
           "calc. coeff. pairs": {
-            "ms": 0.030963333333333332,
-            "limit_ms": 0.017761341182937224
+            "ms": 0.03109666666666667,
+            "limit_ms": 0.01778196598763267
           },
           "pass coeff. pairs": {
-            "ms": 0.0018866666666666665,
+            "ms": 0.0019099999999999998,
             "limit_ms": 0.0
           },
           "evolve pairs": {
-            "ms": 0.04928333333333333,
-            "limit_ms": 0.015731364911463527
+            "ms": 0.04980333333333334,
+            "limit_ms": 0.01578256350896425
           },
           "calc. coeff. photon": {
-            "ms": 0.08717666666666667,
-            "limit_ms": 0.054684347191434356
+            "ms": 0.08562666666666666,
+            "limit_ms": 0.05487899126462639
           },
           "pass coeff. photon": {
-            "ms": 0.0021133333333333334,
+            "ms": 0.0022133333333333336,
             "limit_ms": 0.0
           },
           "evolve photon": {
-            "ms": 0.0018233333333333335,
-            "limit_ms": 0.00047319102639953287
+            "ms": 0.00176,
+            "limit_ms": 0.00047422613725066175
           },
           "photon coeff: injection": {
-            "ms": 0.00020333333333333333,
+            "ms": 0.00018,
             "limit_ms": 0.0
           },
           "photon coeff: pair syn. em.": {
-            "ms": 0.00149,
-            "limit_ms": 0.00045499773827070993
+            "ms": 0.00176,
+            "limit_ms": 0.0004554266153524319
           },
           "photon coeff: pair syn. abs.": {
-            "ms": 0.0016666666666666668,
-            "limit_ms": 0.0006164093799889088
+            "ms": 0.0015933333333333333,
+            "limit_ms": 0.000616990402340889
           },
           "photon coeff: pair compton em.": {
-            "ms": 0.018846666666666668,
-            "limit_ms": 0.00866715960195909
+            "ms": 0.019066666666666666,
+            "limit_ms": 0.008677929787089426
           },
           "photon coeff: pair annihil.": {
-            "ms": 0.0009699999999999999,
-            "limit_ms": 0.0006229921718438466
+            "ms": 0.00098,
+            "limit_ms": 0.0006237217817703883
           },
           "Compton scattering of slow e+-": {
-            "ms": 0.09809666666666667,
-            "limit_ms": 0.05387822293241819
+            "ms": 0.09667666666666666,
+            "limit_ms": 0.054096660320957494
           },
           "e+e- annihilation": {
-            "ms": 7.333333333333333e-05,
+            "ms": 0.00011999999999999999,
             "limit_ms": 0.0
           },
           "triplet pair production": {
-            "ms": 0.028846666666666666,
-            "limit_ms": 0.017284772373214363
+            "ms": 0.028953333333333334,
+            "limit_ms": 0.017304839364811773
           },
           "magnetic pair production": {
-            "ms": 0.00016333333333333334,
+            "ms": 0.00016,
             "limit_ms": 0.0
           },
           "photon-photon double pairs": {
-            "ms": 0.0021,
-            "limit_ms": 0.0007301484684894482
+            "ms": 0.0021433333333333335,
+            "limit_ms": 0.0007309453036636113
           },
           "bremsstrahlung and Coulomb losses": {
-            "ms": 0.00039000000000000005,
+            "ms": 0.00037,
             "limit_ms": 0.0
           },
           "positron annihilation in the gas": {
-            "ms": 0.00022,
+            "ms": 0.00020333333333333333,
             "limit_ms": 0.0
           },
           "target gas: photon scattering and pairs": {
@@ -2071,100 +2071,100 @@
         }
       },
       "am3_mojo + added processes, 4 threads": {
-        "ms_per_step": 0.08575181053125096,
-        "limit_ms": 0.02268028511030979,
+        "ms_per_step": 0.08552722306433368,
+        "limit_ms": 0.022933825312149533,
         "ops_per_step": {
           "block": 537748.5066666667,
           "kernel": 427381.3433333333,
           "pair": 675468.6133333334,
           "libm": 85.87333333333333
         },
-        "setup_ms": 97.41783305071294,
-        "setup_limit_ms": 18.347384472059222,
+        "setup_ms": 98.26270899975498,
+        "setup_limit_ms": 18.692987812157632,
         "setup_ops": {
           "block": 871445620.0,
           "kernel": 180448.0,
           "pair": 1234848.0,
-          "libm": 27513673.0
+          "libm": 27523669.0
         },
-        "process_mb": 42.254336,
-        "peak_mb": 90.947584,
-        "held_mb": 26.13248,
+        "process_mb": 42.205184,
+        "peak_mb": 92.127232,
+        "held_mb": 27.025408,
         "stages": {
           "calc. coeff. pairs": {
-            "ms": 0.01554,
-            "limit_ms": 0.004534958280247171
+            "ms": 0.015506666666666667,
+            "limit_ms": 0.004600219314191959
           },
           "pass coeff. pairs": {
-            "ms": 0.0019333333333333331,
+            "ms": 0.0018866666666666665,
             "limit_ms": 0.0
           },
           "evolve pairs": {
-            "ms": 0.027106666666666664,
-            "limit_ms": 0.004027245929722427
+            "ms": 0.027823333333333332,
+            "limit_ms": 0.00406989165443859
           },
           "calc. coeff. photon": {
-            "ms": 0.03487,
-            "limit_ms": 0.013997789464100617
+            "ms": 0.034633333333333335,
+            "limit_ms": 0.01414155568234415
           },
           "pass coeff. photon": {
-            "ms": 0.0022433333333333333,
+            "ms": 0.0021933333333333336,
             "limit_ms": 0.0
           },
           "evolve photon": {
-            "ms": 0.0019199999999999998,
-            "limit_ms": 0.00012029143623957718
+            "ms": 0.0019633333333333334,
+            "limit_ms": 0.00012215866117483277
           },
           "photon coeff: injection": {
-            "ms": 0.00013333333333333334,
-            "limit_ms": 0.0
-          },
-          "photon coeff: pair syn. em.": {
-            "ms": 0.0014533333333333334,
-            "limit_ms": 0.00011792331608283333
-          },
-          "photon coeff: pair syn. abs.": {
-            "ms": 0.0019066666666666665,
-            "limit_ms": 0.00015975692193354954
-          },
-          "photon coeff: pair compton em.": {
-            "ms": 0.008526666666666667,
-            "limit_ms": 0.0022298851403053832
-          },
-          "photon coeff: pair annihil.": {
-            "ms": 0.0010266666666666666,
-            "limit_ms": 0.00015889495119716894
-          },
-          "Compton scattering of slow e+-": {
-            "ms": 0.09072000000000001,
-            "limit_ms": 0.013777229077550012
-          },
-          "e+e- annihilation": {
-            "ms": 0.00011666666666666668,
-            "limit_ms": 0.0
-          },
-          "triplet pair production": {
-            "ms": 0.013476666666666666,
-            "limit_ms": 0.004413403116573849
-          },
-          "magnetic pair production": {
-            "ms": 0.00015333333333333334,
-            "limit_ms": 0.0
-          },
-          "photon-photon double pairs": {
-            "ms": 0.0021133333333333334,
-            "limit_ms": 0.00018727626893982305
-          },
-          "bremsstrahlung and Coulomb losses": {
-            "ms": 0.00043333333333333337,
-            "limit_ms": 0.0
-          },
-          "positron annihilation in the gas": {
             "ms": 0.00020333333333333333,
             "limit_ms": 0.0
           },
+          "photon coeff: pair syn. em.": {
+            "ms": 0.0017833333333333334,
+            "limit_ms": 0.00011872611695616365
+          },
+          "photon coeff: pair syn. abs.": {
+            "ms": 0.0018266666666666668,
+            "limit_ms": 0.00016084451852351253
+          },
+          "photon coeff: pair compton em.": {
+            "ms": 0.008836666666666666,
+            "limit_ms": 0.002252952572735471
+          },
+          "photon coeff: pair annihil.": {
+            "ms": 0.0010299999999999999,
+            "limit_ms": 0.0001612703412308658
+          },
+          "Compton scattering of slow e+-": {
+            "ms": 0.08921333333333333,
+            "limit_ms": 0.01391816402868357
+          },
+          "e+e- annihilation": {
+            "ms": 0.00015,
+            "limit_ms": 0.0
+          },
+          "triplet pair production": {
+            "ms": 0.013373333333333333,
+            "limit_ms": 0.004476849876057177
+          },
+          "magnetic pair production": {
+            "ms": 9.999999999999999e-05,
+            "limit_ms": 0.0
+          },
+          "photon-photon double pairs": {
+            "ms": 0.00216,
+            "limit_ms": 0.0001895379609473348
+          },
+          "bremsstrahlung and Coulomb losses": {
+            "ms": 0.00038666666666666667,
+            "limit_ms": 0.0
+          },
+          "positron annihilation in the gas": {
+            "ms": 0.00019666666666666666,
+            "limit_ms": 0.0
+          },
           "target gas: photon scattering and pairs": {
-            "ms": 0.00013,
+            "ms": 0.00016333333333333334,
             "limit_ms": 0.0
           }
         }
@@ -2172,196 +2172,196 @@
     },
     "exotic": {
       "am3_mojo, 1 thread": {
-        "ms_per_step": 0.1328096247685315,
-        "limit_ms": 0.05891204802967608,
+        "ms_per_step": 0.13475515577135122,
+        "limit_ms": 0.059002032737731934,
         "ops_per_step": {
           "block": 685707.1466666667,
           "kernel": 647691.0933333333,
           "pair": 111742.52666666667,
           "libm": 485.08
         },
-        "setup_ms": 282.05237502697855,
-        "setup_limit_ms": 52.998696532707044,
+        "setup_ms": 282.43741699952807,
+        "setup_limit_ms": 52.91700726314137,
         "setup_ops": {
           "block": 619640.0,
           "kernel": 644553.0,
           "pair": 70458.0,
-          "libm": 33949039.0
+          "libm": 33956309.0
         },
-        "process_mb": 42.287104,
-        "peak_mb": 64.077824,
-        "held_mb": 12.73856,
+        "process_mb": 42.1888,
+        "peak_mb": 65.028096,
+        "held_mb": 13.221888,
         "stages": {
           "photons -> had. grid": {
-            "ms": 6.333333333333333e-05,
+            "ms": 2.3333333333333332e-05,
             "limit_ms": 0.0
           },
           "calc. coeff. proton/neutron": {
-            "ms": 0.0032166666666666667,
-            "limit_ms": 0.0011607064362615346
+            "ms": 0.003183333333333333,
+            "limit_ms": 0.0011621715053915977
           },
           "pass coeff. proton": {
-            "ms": 0.00025333333333333333,
+            "ms": 0.0003266666666666667,
             "limit_ms": 0.0
           },
           "evolve proton": {
-            "ms": 0.009366666666666667,
-            "limit_ms": 0.0037168058119714255
+            "ms": 0.009396666666666666,
+            "limit_ms": 0.003720451146364211
           },
           "pass coeff. neutron": {
-            "ms": 0.00021666666666666668,
-            "limit_ms": 0.0
-          },
-          "evolve neutron": {
-            "ms": 0.0008633333333333334,
-            "limit_ms": 0.00010905985285838445
-          },
-          "calc. coeff. pion": {
-            "ms": 0.003996666666666667,
-            "limit_ms": 0.000983606699233254
-          },
-          "pass coeff. pion": {
-            "ms": 0.0014033333333333333,
-            "limit_ms": 0.0
-          },
-          "evolve pion": {
-            "ms": 0.00135,
-            "limit_ms": 0.00020503765592972436
-          },
-          "calc. coeff. muon": {
-            "ms": 0.0009233333333333334,
-            "limit_ms": 0.0003470691293478012
-          },
-          "pass coeff. muon": {
-            "ms": 0.00034666666666666667,
-            "limit_ms": 0.0
-          },
-          "evolve muon": {
-            "ms": 0.0015333333333333334,
-            "limit_ms": 0.00031740940858920413
-          },
-          "calc. coeff. neutrino": {
-            "ms": 0.0027033333333333336,
-            "limit_ms": 0.0011867533909777801
-          },
-          "pass coeff. neutrino": {
-            "ms": 0.00063,
-            "limit_ms": 0.0
-          },
-          "evolve neutrino": {
-            "ms": 0.00273,
-            "limit_ms": 0.0006448298355937003
-          },
-          "calc. coeff. pairs": {
-            "ms": 0.03403,
-            "limit_ms": 0.01904901088712116
-          },
-          "pass coeff. pairs": {
-            "ms": 0.00176,
-            "limit_ms": 0.0
-          },
-          "evolve pairs": {
-            "ms": 0.014493333333333332,
-            "limit_ms": 0.011056553169439235
-          },
-          "calc. coeff. photon": {
-            "ms": 0.04219333333333333,
-            "limit_ms": 0.01835191679808001
-          },
-          "pass coeff. photon": {
-            "ms": 0.002323333333333333,
-            "limit_ms": 0.0
-          },
-          "evolve photon": {
-            "ms": 0.005583333333333333,
-            "limit_ms": 0.0012717482234785955
-          },
-          "photon coeff: injection": {
-            "ms": 0.0001666666666666667,
-            "limit_ms": 0.0
-          },
-          "photon coeff: pair syn. em.": {
-            "ms": 0.003523333333333333,
-            "limit_ms": 0.0014794705398380756
-          },
-          "photon coeff: pair syn. abs.": {
-            "ms": 0.0011766666666666666,
-            "limit_ms": 0.0003874241262674332
-          },
-          "photon coeff: pair compton em.": {
-            "ms": 0.02707,
-            "limit_ms": 0.013284637591491143
-          },
-          "photon coeff: pair compton abs.": {
-            "ms": 0.0011833333333333333,
-            "limit_ms": 0.0008139365911483766
-          },
-          "photon coeff: pair annihil.": {
-            "ms": 0.00083,
-            "limit_ms": 0.0005335759520530701
-          },
-          "photon coeff: proton syn. em.": {
-            "ms": 0.00042333333333333334,
-            "limit_ms": 8.967689983546734e-05
-          },
-          "photon coeff: proton compton em.": {
-            "ms": 0.0013966666666666667,
-            "limit_ms": 0.0005062740296125413
-          },
-          "photon coeff: pion syn. em.": {
-            "ms": 0.0005899999999999999,
-            "limit_ms": 0.00016138522140681744
-          },
-          "photon coeff: pion compton em.": {
-            "ms": 0.0013666666666666666,
-            "limit_ms": 0.00040966698527336115
-          },
-          "photon coeff: muon syn. em.": {
-            "ms": 0.0006833333333333333,
-            "limit_ms": 0.00017200867645442486
-          },
-          "photon coeff: muon compton em.": {
-            "ms": 0.0012766666666666666,
-            "limit_ms": 0.00039373180270195013
-          },
-          "photon coeff: pi0 decay": {
-            "ms": 0.0016166666666666666,
-            "limit_ms": 0.0001201283819973469
-          },
-          "Compton scattering of slow e+-": {
-            "ms": 2e-05,
-            "limit_ms": 0.0
-          },
-          "e+e- annihilation": {
-            "ms": 0.00011,
-            "limit_ms": 0.0
-          },
-          "triplet pair production": {
             "ms": 0.00023,
             "limit_ms": 0.0
           },
+          "evolve neutron": {
+            "ms": 0.0008866666666666667,
+            "limit_ms": 0.00010925065477689107
+          },
+          "calc. coeff. pion": {
+            "ms": 0.00383,
+            "limit_ms": 0.0009845296268661818
+          },
+          "pass coeff. pion": {
+            "ms": 0.0014566666666666667,
+            "limit_ms": 0.0
+          },
+          "evolve pion": {
+            "ms": 0.0013333333333333335,
+            "limit_ms": 0.00020563251773516336
+          },
+          "calc. coeff. muon": {
+            "ms": 0.0009433333333333332,
+            "limit_ms": 0.00034750284254550935
+          },
+          "pass coeff. muon": {
+            "ms": 0.0003,
+            "limit_ms": 0.0
+          },
+          "evolve muon": {
+            "ms": 0.0015600000000000002,
+            "limit_ms": 0.0003184978862603506
+          },
+          "calc. coeff. neutrino": {
+            "ms": 0.00269,
+            "limit_ms": 0.0011881988855699697
+          },
+          "pass coeff. neutrino": {
+            "ms": 0.0006166666666666666,
+            "limit_ms": 0.0
+          },
+          "evolve neutrino": {
+            "ms": 0.00284,
+            "limit_ms": 0.0006475978720188139
+          },
+          "calc. coeff. pairs": {
+            "ms": 0.03452333333333333,
+            "limit_ms": 0.01907093791415294
+          },
+          "pass coeff. pairs": {
+            "ms": 0.0020666666666666667,
+            "limit_ms": 0.0
+          },
+          "evolve pairs": {
+            "ms": 0.0146,
+            "limit_ms": 0.011080334810515246
+          },
+          "calc. coeff. photon": {
+            "ms": 0.042916666666666665,
+            "limit_ms": 0.018379876426110664
+          },
+          "pass coeff. photon": {
+            "ms": 0.0023266666666666666,
+            "limit_ms": 0.0
+          },
+          "evolve photon": {
+            "ms": 0.006206666666666667,
+            "limit_ms": 0.0012764092335104944
+          },
+          "photon coeff: injection": {
+            "ms": 0.00011,
+            "limit_ms": 0.0
+          },
+          "photon coeff: pair syn. em.": {
+            "ms": 0.0037233333333333333,
+            "limit_ms": 0.0014812737107276915
+          },
+          "photon coeff: pair syn. abs.": {
+            "ms": 0.00116,
+            "limit_ms": 0.0003877893090248108
+          },
+          "photon coeff: pair compton em.": {
+            "ms": 0.027466666666666667,
+            "limit_ms": 0.013307145061592262
+          },
+          "photon coeff: pair compton abs.": {
+            "ms": 0.0012066666666666667,
+            "limit_ms": 0.0008148375153541566
+          },
+          "photon coeff: pair annihil.": {
+            "ms": 0.0008166666666666666,
+            "limit_ms": 0.0005342035889625549
+          },
+          "photon coeff: proton syn. em.": {
+            "ms": 0.00043333333333333337,
+            "limit_ms": 8.97614285349846e-05
+          },
+          "photon coeff: proton compton em.": {
+            "ms": 0.00138,
+            "limit_ms": 0.0005067512392997742
+          },
+          "photon coeff: pion syn. em.": {
+            "ms": 0.0005666666666666667,
+            "limit_ms": 0.00016153734177350997
+          },
+          "photon coeff: pion compton em.": {
+            "ms": 0.00133,
+            "limit_ms": 0.00041005313396453853
+          },
+          "photon coeff: muon syn. em.": {
+            "ms": 0.00069,
+            "limit_ms": 0.0001721708104014397
+          },
+          "photon coeff: muon compton em.": {
+            "ms": 0.0013,
+            "limit_ms": 0.00039410293102264403
+          },
+          "photon coeff: pi0 decay": {
+            "ms": 0.0016933333333333334,
+            "limit_ms": 0.00012025035545229913
+          },
+          "Compton scattering of slow e+-": {
+            "ms": 2.9999999999999997e-05,
+            "limit_ms": 0.0
+          },
+          "e+e- annihilation": {
+            "ms": 8.666666666666667e-05,
+            "limit_ms": 0.0
+          },
+          "triplet pair production": {
+            "ms": 0.00022333333333333336,
+            "limit_ms": 0.0
+          },
           "magnetic pair production": {
-            "ms": 5.666666666666667e-05,
+            "ms": 9.333333333333333e-05,
             "limit_ms": 0.0
           },
           "photon-photon double pairs": {
-            "ms": 9.999999999999999e-05,
+            "ms": 0.00011,
             "limit_ms": 0.0
           },
           "photon-photon muon pairs and hadrons": {
-            "ms": 0.00023333333333333336,
+            "ms": 0.00028333333333333335,
             "limit_ms": 0.0
           },
           "bremsstrahlung and Coulomb losses": {
-            "ms": 0.0012566666666666666,
-            "limit_ms": 0.0005115407307942709
+            "ms": 0.0011866666666666666,
+            "limit_ms": 0.0005106414159138997
           },
           "positron annihilation in the gas": {
-            "ms": 0.00014000000000000001,
+            "ms": 0.00016,
             "limit_ms": 0.0
           },
           "target gas: photon scattering and pairs": {
-            "ms": 9.333333333333333e-05,
+            "ms": 7.666666666666667e-05,
             "limit_ms": 0.0
           },
           "neutron decay": {
@@ -2369,713 +2369,709 @@
             "limit_ms": 0.0
           },
           "calc. coeff. kaon": {
-            "ms": 1.6666666666666667e-05,
+            "ms": 2.3333333333333332e-05,
             "limit_ms": 0.0
           },
           "evolve kaon": {
-            "ms": 1.6666666666666667e-05,
+            "ms": 1e-05,
             "limit_ms": 0.0
           },
           "calc. coeff. charm": {
-            "ms": 1.3333333333333333e-05,
+            "ms": 1.6666666666666667e-05,
             "limit_ms": 0.0
           },
           "evolve charm": {
-            "ms": 2e-05,
+            "ms": 1e-05,
             "limit_ms": 0.0
           }
         }
       },
       "am3_mojo, 4 threads": {
-        "ms_per_step": 0.060534682686454684,
-        "limit_ms": 0.01511035162246724,
+        "ms_per_step": 0.062004095415793006,
+        "limit_ms": 0.015286553965698694,
         "ops_per_step": {
           "block": 685707.1466666667,
           "kernel": 647691.0933333333,
           "pair": 111742.52666666667,
           "libm": 485.08
         },
-        "setup_ms": 78.15583294723183,
-        "setup_limit_ms": 13.676021273644066,
+        "setup_ms": 78.24487400284852,
+        "setup_limit_ms": 13.940946461468327,
         "setup_ops": {
           "block": 619640.0,
           "kernel": 644553.0,
           "pair": 70458.0,
-          "libm": 33949039.0
+          "libm": 33956309.0
         },
-        "process_mb": 42.057728,
-        "peak_mb": 64.946176,
-        "held_mb": 13.131776,
+        "process_mb": 42.27072,
+        "peak_mb": 66.19136,
+        "held_mb": 13.737984,
         "stages": {
           "photons -> had. grid": {
-            "ms": 0.00020333333333333333,
+            "ms": 0.00019333333333333333,
             "limit_ms": 0.0
           },
           "calc. coeff. proton/neutron": {
-            "ms": 0.0031999999999999997,
-            "limit_ms": 0.0002981639502231798
+            "ms": 0.0032866666666666665,
+            "limit_ms": 0.0003014672817398807
           },
           "pass coeff. proton": {
-            "ms": 0.00023999999999999998,
+            "ms": 0.00025666666666666665,
             "limit_ms": 0.0
           },
           "evolve proton": {
-            "ms": 0.004443333333333333,
-            "limit_ms": 0.0009608230007333067
+            "ms": 0.004406666666666667,
+            "limit_ms": 0.0009686259108045228
           },
           "pass coeff. neutron": {
-            "ms": 0.00019666666666666666,
+            "ms": 0.00021,
             "limit_ms": 0.0
           },
           "evolve neutron": {
-            "ms": 0.0008966666666666667,
-            "limit_ms": 2.7703504234731882e-05
+            "ms": 0.0009499999999999999,
+            "limit_ms": 2.816101712236062e-05
           },
           "calc. coeff. pion": {
-            "ms": 0.0024366666666666664,
-            "limit_ms": 0.0002549229454044887
+            "ms": 0.00248,
+            "limit_ms": 0.00025666338678336425
           },
           "pass coeff. pion": {
-            "ms": 0.0015533333333333334,
+            "ms": 0.0016333333333333332,
             "limit_ms": 0.0
           },
           "evolve pion": {
-            "ms": 0.0018333333333333335,
-            "limit_ms": 5.222543095539412e-05
+            "ms": 0.0018233333333333335,
+            "limit_ms": 5.2942821415170903e-05
           },
           "calc. coeff. muon": {
-            "ms": 0.0010533333333333334,
-            "limit_ms": 8.802898597359443e-05
+            "ms": 0.0010566666666666667,
+            "limit_ms": 8.959653441167729e-05
           },
           "pass coeff. muon": {
-            "ms": 0.0003366666666666667,
+            "ms": 0.0003066666666666667,
             "limit_ms": 0.0
           },
           "evolve muon": {
-            "ms": 0.00173,
-            "limit_ms": 8.09271671830879e-05
+            "ms": 0.0018033333333333334,
+            "limit_ms": 8.194112708337752e-05
           },
           "calc. coeff. neutrino": {
-            "ms": 0.0029533333333333334,
-            "limit_ms": 0.0003010575922913384
+            "ms": 0.00297,
+            "limit_ms": 0.0003064229396755943
           },
           "pass coeff. neutrino": {
-            "ms": 0.0006233333333333334,
+            "ms": 0.0006433333333333333,
             "limit_ms": 0.0
           },
           "evolve neutrino": {
-            "ms": 0.0023266666666666666,
-            "limit_ms": 0.00016472852744396196
+            "ms": 0.0023933333333333333,
+            "limit_ms": 0.00016645452851232054
           },
           "calc. coeff. pairs": {
-            "ms": 0.01809,
-            "limit_ms": 0.004901248189267375
+            "ms": 0.018026666666666667,
+            "limit_ms": 0.004952226402237603
           },
           "pass coeff. pairs": {
-            "ms": 0.0017433333333333335,
+            "ms": 0.0021,
             "limit_ms": 0.0
           },
           "evolve pairs": {
-            "ms": 0.01026,
-            "limit_ms": 0.0028105614742128197
+            "ms": 0.010513333333333333,
+            "limit_ms": 0.0028543736622653007
           },
           "calc. coeff. photon": {
-            "ms": 0.02001,
-            "limit_ms": 0.004713563899491506
+            "ms": 0.02060666666666667,
+            "limit_ms": 0.004764863966136906
           },
           "pass coeff. photon": {
-            "ms": 0.0025066666666666666,
+            "ms": 0.0025666666666666667,
             "limit_ms": 0.0
           },
           "evolve photon": {
-            "ms": 0.004496666666666666,
-            "limit_ms": 0.00032439597876924794
+            "ms": 0.004993333333333333,
+            "limit_ms": 0.00032828412050217126
           },
           "photon coeff: injection": {
-            "ms": 0.00017333333333333334,
+            "ms": 0.00016,
             "limit_ms": 0.0
           },
           "photon coeff: pair syn. em.": {
-            "ms": 0.00375,
-            "limit_ms": 0.0003760691812713343
+            "ms": 0.003933333333333333,
+            "limit_ms": 0.0003823421650516001
           },
           "photon coeff: pair syn. abs.": {
-            "ms": 0.0012666666666666666,
-            "limit_ms": 0.00010041003252804757
+            "ms": 0.0013366666666666668,
+            "limit_ms": 0.00010109360609502579
           },
           "photon coeff: pair compton em.": {
-            "ms": 0.011,
-            "limit_ms": 0.0034129148210670307
+            "ms": 0.011286666666666667,
+            "limit_ms": 0.003448960832325114
           },
           "photon coeff: pair compton abs.": {
-            "ms": 0.00122,
-            "limit_ms": 0.00020853901247989303
+            "ms": 0.0012900000000000001,
+            "limit_ms": 0.0002111736115419108
           },
           "photon coeff: pair annihil.": {
-            "ms": 0.0008966666666666667,
-            "limit_ms": 0.00013603970700328766
+            "ms": 0.0008766666666666667,
+            "limit_ms": 0.0001380987744032406
           },
           "photon coeff: proton syn. em.": {
-            "ms": 0.0004833333333333333,
-            "limit_ms": 2.3241868069099272e-05
+            "ms": 0.00044,
+            "limit_ms": 2.3400094555628826e-05
           },
           "photon coeff: proton compton em.": {
             "ms": 0.0013633333333333332,
-            "limit_ms": 0.0001312127674423929
+            "limit_ms": 0.00013210604052691887
           },
           "photon coeff: pion syn. em.": {
-            "ms": 0.0006233333333333334,
-            "limit_ms": 4.182675840848083e-05
+            "ms": 0.00071,
+            "limit_ms": 4.211150750894979e-05
           },
           "photon coeff: pion compton em.": {
-            "ms": 0.0013166666666666667,
-            "limit_ms": 0.00010617479017961498
+            "ms": 0.00133,
+            "limit_ms": 0.0001068976091870281
           },
           "photon coeff: muon syn. em.": {
-            "ms": 0.0007233333333333333,
-            "limit_ms": 4.4580075495796616e-05
+            "ms": 0.0007700000000000001,
+            "limit_ms": 4.4883568687219566e-05
           },
           "photon coeff: muon compton em.": {
-            "ms": 0.00132,
-            "limit_ms": 0.00010204481454864132
+            "ms": 0.0013333333333333335,
+            "limit_ms": 0.00010273951741962346
           },
           "photon coeff: pi0 decay": {
-            "ms": 0.0022400000000000002,
-            "limit_ms": 3.0510070997886777e-05
+            "ms": 0.00233,
+            "limit_ms": 3.1056638834645755e-05
           },
           "Compton scattering of slow e+-": {
-            "ms": 2.9999999999999997e-05,
+            "ms": 3.3333333333333335e-05,
             "limit_ms": 0.0
           },
           "e+e- annihilation": {
-            "ms": 8e-05,
+            "ms": 7.333333333333333e-05,
             "limit_ms": 0.0
           },
           "triplet pair production": {
-            "ms": 0.00016333333333333334,
+            "ms": 0.0002466666666666667,
             "limit_ms": 0.0
           },
           "magnetic pair production": {
-            "ms": 5.333333333333333e-05,
+            "ms": 8.333333333333334e-05,
             "limit_ms": 0.0
           },
           "photon-photon double pairs": {
-            "ms": 6.666666666666667e-05,
+            "ms": 9.333333333333333e-05,
             "limit_ms": 0.0
           },
           "photon-photon muon pairs and hadrons": {
-            "ms": 0.00032333333333333335,
+            "ms": 0.00026333333333333336,
             "limit_ms": 0.0
           },
           "bremsstrahlung and Coulomb losses": {
-            "ms": 0.0012433333333333333,
-            "limit_ms": 0.00013200097628320715
+            "ms": 0.00133,
+            "limit_ms": 0.0001345302670084446
           },
           "positron annihilation in the gas": {
             "ms": 0.00011999999999999999,
             "limit_ms": 0.0
           },
           "target gas: photon scattering and pairs": {
-            "ms": 6.333333333333333e-05,
+            "ms": 7.333333333333333e-05,
             "limit_ms": 0.0
           },
           "neutron decay": {
-            "ms": 0.00024333333333333333,
-            "limit_ms": 0.0
-          },
-          "calc. coeff. kaon": {
-            "ms": 3.3333333333333333e-06,
+            "ms": 0.00020666666666666666,
             "limit_ms": 0.0
           },
           "evolve kaon": {
-            "ms": 6.666666666666667e-06,
+            "ms": 1.3333333333333333e-05,
             "limit_ms": 0.0
           },
           "calc. coeff. charm": {
-            "ms": 2.6666666666666667e-05,
+            "ms": 1.6666666666666667e-05,
             "limit_ms": 0.0
           },
           "evolve charm": {
-            "ms": 1.6666666666666667e-05,
+            "ms": 2.3333333333333332e-05,
             "limit_ms": 0.0
           }
         }
       },
       "am3_mojo + added processes, 1 thread": {
-        "ms_per_step": 0.5333668858879924,
-        "limit_ms": 0.2240806507923951,
+        "ms_per_step": 0.5838155175845727,
+        "limit_ms": 0.244589331208989,
         "ops_per_step": {
-          "block": 2979313.4,
-          "kernel": 1876130.1333333335,
-          "pair": 602033.3733333333,
-          "libm": 743.0799999999999
+          "block": 3470197.8533333335,
+          "kernel": 1916407.6000000003,
+          "pair": 631208.56,
+          "libm": 753.0799999999999
         },
-        "setup_ms": 607.8764169942588,
-        "setup_limit_ms": 105.6828574573466,
+        "setup_ms": 608.8628329980565,
+        "setup_limit_ms": 105.60397621356324,
         "setup_ops": {
-          "block": 756850918.0,
-          "kernel": 3024611.0,
-          "pair": 1204035.0,
-          "libm": 51708979.0
+          "block": 757328186.0,
+          "kernel": 3069321.0,
+          "pair": 1235588.0,
+          "libm": 51716259.0
         },
-        "process_mb": 42.287104,
-        "peak_mb": 88.113152,
-        "held_mb": 29.564928,
+        "process_mb": 42.35264,
+        "peak_mb": 89.833472,
+        "held_mb": 30.875648,
         "stages": {
           "photons -> had. grid": {
-            "ms": 7.000000000000001e-05,
+            "ms": 5.666666666666667e-05,
             "limit_ms": 0.0
           },
           "calc. coeff. proton/neutron": {
-            "ms": 0.0056366666666666666,
-            "limit_ms": 0.0016240236666053534
+            "ms": 0.0056233333333333335,
+            "limit_ms": 0.0016264705136418342
           },
           "pass coeff. proton": {
-            "ms": 0.0003766666666666667,
+            "ms": 0.00035666666666666664,
             "limit_ms": 0.0
           },
           "evolve proton": {
-            "ms": 0.017779999999999997,
-            "limit_ms": 0.0072088406793773185
+            "ms": 0.017733333333333334,
+            "limit_ms": 0.007215850636363031
           },
           "pass coeff. neutron": {
-            "ms": 0.00030333333333333335,
+            "ms": 0.00036666666666666667,
             "limit_ms": 0.0
           },
           "evolve neutron": {
-            "ms": 0.0010766666666666667,
-            "limit_ms": 0.00010905985285838445
+            "ms": 0.0010866666666666668,
+            "limit_ms": 0.0001286897857983907
           },
           "calc. coeff. pion": {
-            "ms": 0.01668333333333333,
-            "limit_ms": 0.0035080475186308226
+            "ms": 0.016853333333333335,
+            "limit_ms": 0.003511409570773443
           },
           "pass coeff. pion": {
-            "ms": 0.00166,
+            "ms": 0.0017966666666666667,
             "limit_ms": 0.0
           },
           "evolve pion": {
-            "ms": 0.0028066666666666665,
-            "limit_ms": 0.000504815528790156
+            "ms": 0.0032633333333333334,
+            "limit_ms": 0.0005904640952746073
           },
           "calc. coeff. muon": {
-            "ms": 0.003666666666666667,
-            "limit_ms": 0.0012725868076086044
+            "ms": 0.00451,
+            "limit_ms": 0.0016216799318790436
           },
           "pass coeff. muon": {
-            "ms": 0.0003133333333333333,
+            "ms": 0.00031666666666666665,
             "limit_ms": 0.0
           },
           "evolve muon": {
-            "ms": 0.0042699999999999995,
-            "limit_ms": 0.0009168077905972799
+            "ms": 0.0054199999999999995,
+            "limit_ms": 0.0010880029996236163
           },
           "calc. coeff. neutrino": {
-            "ms": 0.011076666666666667,
-            "limit_ms": 0.004322999019175768
+            "ms": 0.013623333333333333,
+            "limit_ms": 0.005366873715072871
           },
           "pass coeff. neutrino": {
-            "ms": 0.0006233333333333334,
+            "ms": 0.00066,
             "limit_ms": 0.0
           },
           "evolve neutrino": {
-            "ms": 0.007666666666666666,
-            "limit_ms": 0.002206507321298122
+            "ms": 0.009676666666666667,
+            "limit_ms": 0.0027261625158786777
           },
           "calc. coeff. pairs": {
-            "ms": 0.10809,
-            "limit_ms": 0.0555682998922964
+            "ms": 0.108,
+            "limit_ms": 0.055630560434733835
           },
           "pass coeff. pairs": {
-            "ms": 0.005806666666666667,
-            "limit_ms": 0.0013733132084210716
+            "ms": 0.0061266666666666665,
+            "limit_ms": 0.0013746034701665243
           },
           "evolve pairs": {
-            "ms": 0.08619666666666667,
-            "limit_ms": 0.026789342468927304
+            "ms": 0.09549333333333333,
+            "limit_ms": 0.03074386733775337
           },
           "calc. coeff. photon": {
-            "ms": 0.10913333333333335,
-            "limit_ms": 0.055388736131911476
+            "ms": 0.11502333333333332,
+            "limit_ms": 0.05837706636699538
           },
           "pass coeff. photon": {
-            "ms": 0.003826666666666666,
+            "ms": 0.003833333333333333,
             "limit_ms": 0.0
           },
           "evolve photon": {
-            "ms": 0.007443333333333334,
-            "limit_ms": 0.0021661799624065558
+            "ms": 0.008866666666666667,
+            "limit_ms": 0.0025046720441182454
           },
           "photon coeff: injection": {
             "ms": 0.00018,
             "limit_ms": 0.0
           },
           "photon coeff: pair syn. em.": {
-            "ms": 0.0052766666666666665,
-            "limit_ms": 0.002219205809757113
+            "ms": 0.006066666666666667,
+            "limit_ms": 0.0027156684696674344
           },
           "photon coeff: pair syn. abs.": {
-            "ms": 0.0012233333333333332,
-            "limit_ms": 0.0003874241262674332
+            "ms": 0.0012066666666666667,
+            "limit_ms": 0.0003877893090248108
           },
           "photon coeff: pair compton em.": {
-            "ms": 0.03182666666666667,
-            "limit_ms": 0.014593347909549872
+            "ms": 0.036123333333333334,
+            "limit_ms": 0.01650845831880967
           },
           "photon coeff: pair compton abs.": {
-            "ms": 0.0011899999999999999,
-            "limit_ms": 0.0007638838291168213
+            "ms": 0.0011766666666666666,
+            "limit_ms": 0.0007647340297698974
           },
           "photon coeff: pair annihil.": {
-            "ms": 0.00082,
-            "limit_ms": 0.0005335759520530701
+            "ms": 0.0008533333333333333,
+            "limit_ms": 0.0005342035889625549
           },
           "photon coeff: proton syn. em.": {
-            "ms": 0.00042666666666666667,
-            "limit_ms": 8.967689983546734e-05
+            "ms": 0.0004966666666666666,
+            "limit_ms": 8.97614285349846e-05
           },
           "photon coeff: proton compton em.": {
-            "ms": 0.0014633333333333334,
-            "limit_ms": 0.0005062740296125413
+            "ms": 0.0014166666666666666,
+            "limit_ms": 0.0005067512392997742
           },
           "photon coeff: pion syn. em.": {
-            "ms": 0.0006466666666666667,
-            "limit_ms": 0.00016138522140681744
+            "ms": 0.00067,
+            "limit_ms": 0.00016153734177350997
           },
           "photon coeff: pion compton em.": {
-            "ms": 0.00135,
-            "limit_ms": 0.00040966698527336115
+            "ms": 0.0012933333333333334,
+            "limit_ms": 0.00041005313396453853
           },
           "photon coeff: muon syn. em.": {
-            "ms": 0.0007,
-            "limit_ms": 0.00017200867645442486
+            "ms": 0.00064,
+            "limit_ms": 0.0001721708104014397
           },
           "photon coeff: muon compton em.": {
-            "ms": 0.0013233333333333335,
-            "limit_ms": 0.00039373180270195013
+            "ms": 0.0013,
+            "limit_ms": 0.00039410293102264403
           },
           "photon coeff: pi0 decay": {
-            "ms": 0.0056300000000000005,
-            "limit_ms": 0.0011648037030051153
+            "ms": 0.007710000000000001,
+            "limit_ms": 0.0016110190283507107
           },
           "Compton scattering of slow e+-": {
-            "ms": 0.07293000000000001,
-            "limit_ms": 0.037923452784617735
+            "ms": 0.07206333333333333,
+            "limit_ms": 0.038076048736770944
           },
           "e+e- annihilation": {
-            "ms": 0.0229,
-            "limit_ms": 0.010020865529775618
+            "ms": 0.02266,
+            "limit_ms": 0.010030372977256776
           },
           "triplet pair production": {
-            "ms": 0.03735666666666667,
-            "limit_ms": 0.022404596102361878
+            "ms": 0.03745,
+            "limit_ms": 0.022431093353157242
           },
           "magnetic pair production": {
-            "ms": 0.00010333333333333333,
+            "ms": 9.666666666666667e-05,
             "limit_ms": 0.0
           },
           "photon-photon double pairs": {
-            "ms": 0.0017866666666666669,
-            "limit_ms": 0.0006148060895502567
+            "ms": 0.0017766666666666668,
+            "limit_ms": 0.0006154767237603664
           },
           "photon-photon muon pairs and hadrons": {
-            "ms": 0.03870333333333333,
-            "limit_ms": 0.0241275598804156
+            "ms": 0.038483333333333335,
+            "limit_ms": 0.024157075720156237
           },
           "bremsstrahlung and Coulomb losses": {
-            "ms": 0.0014966666666666668,
-            "limit_ms": 0.0005115407307942709
+            "ms": 0.0015600000000000002,
+            "limit_ms": 0.0005106414159138997
           },
           "photon coeff: bremsstrahlung em.": {
-            "ms": 0.0027333333333333333,
-            "limit_ms": 0.0011808634251356126
+            "ms": 0.002813333333333333,
+            "limit_ms": 0.0011819764971733094
           },
           "positron annihilation in the gas": {
-            "ms": 0.0032733333333333334,
+            "ms": 0.0032866666666666665,
             "limit_ms": 0.0
           },
           "target gas: photon scattering and pairs": {
-            "ms": 0.006730000000000001,
-            "limit_ms": 0.0025551725824673964
+            "ms": 0.006666666666666667,
+            "limit_ms": 0.002557576855023702
           },
           "pp of protons below 11 GeV": {
-            "ms": 0.006846666666666666,
+            "ms": 0.006886666666666666,
             "limit_ms": 0.0
           },
           "neutron decay": {
-            "ms": 0.0016866666666666666,
-            "limit_ms": 0.0004936586767435074
+            "ms": 0.0017333333333333335,
+            "limit_ms": 0.0004941239953041076
           },
           "calc. coeff. kaon": {
-            "ms": 0.003813333333333333,
-            "limit_ms": 0.0008129432983696462
+            "ms": 0.0038566666666666667,
+            "limit_ms": 0.0008137095719575882
           },
           "evolve kaon": {
-            "ms": 0.02222,
-            "limit_ms": 0.008820130247622729
+            "ms": 0.022603333333333333,
+            "limit_ms": 0.008831458397209642
           },
           "photon coeff: kaon syn. em.": {
-            "ms": 0.0006133333333333334,
-            "limit_ms": 0.00010548758879303932
+            "ms": 0.00055,
+            "limit_ms": 0.00010558702051639558
           },
           "photon coeff: kaon compton em.": {
-            "ms": 0.0014066666666666665,
-            "limit_ms": 0.0004677640050649643
+            "ms": 0.00144,
+            "limit_ms": 0.00046820491552352906
           },
           "calc. coeff. charm": {
-            "ms": 0.013376666666666667,
-            "limit_ms": 0.003379846427589655
+            "ms": 0.01351,
+            "limit_ms": 0.0033838318102061746
           },
           "evolve charm": {
-            "ms": 0.05548666666666667,
-            "limit_ms": 0.022975411681955056
+            "ms": 0.07833666666666667,
+            "limit_ms": 0.033892116880168514
           },
           "photon coeff: charm syn. em.": {
-            "ms": 0.0015600000000000002,
-            "limit_ms": 0.00017304612323641776
+            "ms": 0.0016166666666666666,
+            "limit_ms": 0.0001732092350721359
           },
           "photon coeff: charm compton em.": {
-            "ms": 0.004573333333333334,
-            "limit_ms": 0.0016207408607006074
+            "ms": 0.00442,
+            "limit_ms": 0.001622268557548523
           }
         }
       },
       "am3_mojo + added processes, 4 threads": {
-        "ms_per_step": 0.20601772633030188,
-        "limit_ms": 0.05735718282897564,
+        "ms_per_step": 0.22795603010180726,
+        "limit_ms": 0.06325629958704947,
         "ops_per_step": {
-          "block": 2979313.4,
-          "kernel": 1876130.1333333335,
-          "pair": 602033.3733333333,
-          "libm": 743.0799999999999
+          "block": 3470197.8533333335,
+          "kernel": 1916407.6000000003,
+          "pair": 631208.56,
+          "libm": 753.0799999999999
         },
-        "setup_ms": 192.92375002987683,
-        "setup_limit_ms": 27.161457634120445,
+        "setup_ms": 193.2579579988669,
+        "setup_limit_ms": 27.680917949343446,
         "setup_ops": {
-          "block": 756850918.0,
-          "kernel": 3024611.0,
-          "pair": 1204035.0,
-          "libm": 51708979.0
+          "block": 757328186.0,
+          "kernel": 3069321.0,
+          "pair": 1235588.0,
+          "libm": 51716259.0
         },
         "process_mb": 42.303488,
-        "peak_mb": 90.177536,
-        "held_mb": 31.834112,
+        "peak_mb": 91.66848,
+        "held_mb": 32.858112,
         "stages": {
           "photons -> had. grid": {
-            "ms": 0.00014666666666666666,
+            "ms": 9e-05,
             "limit_ms": 0.0
           },
           "calc. coeff. proton/neutron": {
-            "ms": 0.005713333333333333,
-            "limit_ms": 0.00041678871780236303
+            "ms": 0.005869999999999999,
+            "limit_ms": 0.0004214939761962266
           },
           "pass coeff. proton": {
-            "ms": 0.00031666666666666665,
+            "ms": 0.00038333333333333334,
             "limit_ms": 0.0
           },
           "evolve proton": {
-            "ms": 0.00886,
-            "limit_ms": 0.0018645478667998873
+            "ms": 0.008913333333333334,
+            "limit_ms": 0.0018791669796202155
           },
           "pass coeff. neutron": {
-            "ms": 0.00027333333333333333,
+            "ms": 0.00032333333333333335,
             "limit_ms": 0.0
           },
           "evolve neutron": {
-            "ms": 0.0010133333333333333,
-            "limit_ms": 2.7703504234731882e-05
+            "ms": 0.0010866666666666668,
+            "limit_ms": 3.315720558550646e-05
           },
           "calc. coeff. pion": {
-            "ms": 0.00978,
-            "limit_ms": 0.0009081157849394002
+            "ms": 0.009856666666666666,
+            "limit_ms": 0.0009148446296385022
           },
           "pass coeff. pion": {
-            "ms": 0.0018333333333333335,
+            "ms": 0.0019766666666666665,
             "limit_ms": 0.0
           },
           "evolve pion": {
-            "ms": 0.002543333333333333,
-            "limit_ms": 0.0001288047949407553
+            "ms": 0.0030633333333333333,
+            "limit_ms": 0.00015185110521809852
           },
           "calc. coeff. muon": {
-            "ms": 0.0041066666666666665,
-            "limit_ms": 0.0003227729485698462
+            "ms": 0.005096666666666666,
+            "limit_ms": 0.0004181171605878274
           },
           "pass coeff. muon": {
-            "ms": 0.00033,
+            "ms": 0.0003,
             "limit_ms": 0.0
           },
           "evolve muon": {
-            "ms": 0.003686666666666667,
-            "limit_ms": 0.00023404569601261058
+            "ms": 0.0042766666666666665,
+            "limit_ms": 0.00027971707527083315
           },
           "calc. coeff. neutrino": {
-            "ms": 0.012133333333333335,
-            "limit_ms": 0.0010966302800623944
+            "ms": 0.015066666666666666,
+            "limit_ms": 0.001384001804980687
           },
           "pass coeff. neutrino": {
-            "ms": 0.0006566666666666667,
+            "ms": 0.0006833333333333333,
             "limit_ms": 0.0
           },
           "evolve neutrino": {
-            "ms": 0.0048133333333333335,
-            "limit_ms": 0.000563664804709434
+            "ms": 0.0061133333333333335,
+            "limit_ms": 0.0007006811193033284
           },
           "calc. coeff. pairs": {
-            "ms": 0.058699999999999995,
-            "limit_ms": 0.014258691890976147
+            "ms": 0.059416666666666666,
+            "limit_ms": 0.014427510123344844
           },
           "pass coeff. pairs": {
-            "ms": 0.00502,
-            "limit_ms": 0.00035592451090051425
+            "ms": 0.005566666666666667,
+            "limit_ms": 0.0003583525528971589
           },
           "evolve pairs": {
-            "ms": 0.048953333333333335,
-            "limit_ms": 0.006817470090861776
+            "ms": 0.055229999999999994,
+            "limit_ms": 0.00792596497401201
           },
           "calc. coeff. photon": {
-            "ms": 0.04543,
-            "limit_ms": 0.014200701079145185
+            "ms": 0.04861666666666667,
+            "limit_ms": 0.015077695028207123
           },
           "pass coeff. photon": {
-            "ms": 0.003943333333333333,
+            "ms": 0.004013333333333333,
             "limit_ms": 0.0
           },
           "evolve photon": {
-            "ms": 0.004836666666666667,
-            "limit_ms": 0.0005528818674769621
+            "ms": 0.005736666666666667,
+            "limit_ms": 0.0006439686270411939
           },
           "photon coeff: injection": {
-            "ms": 0.00018666666666666666,
+            "ms": 0.00016999999999999999,
             "limit_ms": 0.0
           },
           "photon coeff: pair syn. em.": {
-            "ms": 0.00586,
-            "limit_ms": 0.0005641037719070015
+            "ms": 0.006903333333333334,
+            "limit_ms": 0.0007009606359279334
           },
           "photon coeff: pair syn. abs.": {
-            "ms": 0.00134,
-            "limit_ms": 0.00010041003252804757
+            "ms": 0.0013599999999999999,
+            "limit_ms": 0.00010109360609502579
           },
           "photon coeff: pair compton em.": {
-            "ms": 0.013506666666666665,
-            "limit_ms": 0.003751854149047798
+            "ms": 0.015363333333333333,
+            "limit_ms": 0.004278806171511301
           },
           "photon coeff: pair compton abs.": {
-            "ms": 0.00125,
-            "limit_ms": 0.00019563059224635655
+            "ms": 0.0011766666666666666,
+            "limit_ms": 0.0001981451108484502
           },
           "photon coeff: pair annihil.": {
-            "ms": 0.0009000000000000001,
-            "limit_ms": 0.00013603970700328766
+            "ms": 0.00087,
+            "limit_ms": 0.0001380987744032406
           },
           "photon coeff: proton syn. em.": {
-            "ms": 0.0005433333333333334,
-            "limit_ms": 2.3241868069099272e-05
+            "ms": 0.00051,
+            "limit_ms": 2.3400094555628826e-05
           },
           "photon coeff: proton compton em.": {
-            "ms": 0.0016766666666666666,
-            "limit_ms": 0.0001312127674423929
+            "ms": 0.0016466666666666667,
+            "limit_ms": 0.00013210604052691887
           },
           "photon coeff: pion syn. em.": {
-            "ms": 0.0006533333333333333,
-            "limit_ms": 4.182675840848083e-05
+            "ms": 0.00073,
+            "limit_ms": 4.211150750894979e-05
           },
           "photon coeff: pion compton em.": {
-            "ms": 0.0013866666666666667,
-            "limit_ms": 0.00010617479017961498
+            "ms": 0.00141,
+            "limit_ms": 0.0001068976091870281
           },
           "photon coeff: muon syn. em.": {
-            "ms": 0.0006833333333333333,
-            "limit_ms": 4.4580075495796616e-05
+            "ms": 0.00074,
+            "limit_ms": 4.4883568687219566e-05
           },
           "photon coeff: muon compton em.": {
-            "ms": 0.0014066666666666665,
-            "limit_ms": 0.00010204481454864132
+            "ms": 0.00145,
+            "limit_ms": 0.00010273951741962346
           },
           "photon coeff: pi0 decay": {
-            "ms": 0.006876666666666667,
-            "limit_ms": 0.00029916381055626
+            "ms": 0.008973333333333333,
+            "limit_ms": 0.00041803410336966446
           },
           "Compton scattering of slow e+-": {
-            "ms": 0.06627,
-            "limit_ms": 0.009698401357962098
+            "ms": 0.06614333333333333,
+            "limit_ms": 0.009797464112631238
           },
           "e+e- annihilation": {
-            "ms": 0.011263333333333334,
-            "limit_ms": 0.0025960261268211373
+            "ms": 0.011343333333333334,
+            "limit_ms": 0.002614261484482086
           },
           "triplet pair production": {
-            "ms": 0.016676666666666666,
-            "limit_ms": 0.0057095053936511465
+            "ms": 0.016693333333333334,
+            "limit_ms": 0.0057973324926769085
           },
           "magnetic pair production": {
-            "ms": 0.00010666666666666667,
+            "ms": 7.333333333333333e-05,
             "limit_ms": 0.0
           },
           "photon-photon double pairs": {
-            "ms": 0.0017800000000000001,
-            "limit_ms": 0.0001576978689883105
+            "ms": 0.0018000000000000002,
+            "limit_ms": 0.00015959937483753518
           },
           "photon-photon muon pairs and hadrons": {
             "ms": 0.015243333333333334,
-            "limit_ms": 0.006201952789654588
+            "limit_ms": 0.006268952642065428
           },
           "bremsstrahlung and Coulomb losses": {
-            "ms": 0.0015066666666666668,
-            "limit_ms": 0.00013200097628320715
+            "ms": 0.0015433333333333334,
+            "limit_ms": 0.0001345302670084446
           },
           "photon coeff: bremsstrahlung em.": {
-            "ms": 0.0028866666666666667,
-            "limit_ms": 0.0003060484024869453
+            "ms": 0.002926666666666667,
+            "limit_ms": 0.00030813192534704943
           },
           "positron annihilation in the gas": {
-            "ms": 0.0033166666666666665,
+            "ms": 0.00338,
             "limit_ms": 0.0
           },
           "target gas: photon scattering and pairs": {
-            "ms": 0.00962,
-            "limit_ms": 0.0006622310368643953
+            "ms": 0.009770000000000001,
+            "limit_ms": 0.0006667443589796711
           },
           "pp of protons below 11 GeV": {
-            "ms": 0.007,
+            "ms": 0.0071200000000000005,
             "limit_ms": 0.0
           },
           "neutron decay": {
-            "ms": 0.0018033333333333334,
-            "limit_ms": 0.00012794320340120543
+            "ms": 0.0018166666666666667,
+            "limit_ms": 0.0001288142178777235
           },
           "calc. coeff. kaon": {
-            "ms": 0.0028,
-            "limit_ms": 0.0002106932880488916
+            "ms": 0.0027099999999999997,
+            "limit_ms": 0.00021212765032150332
           },
           "evolve kaon": {
-            "ms": 0.012643333333333335,
-            "limit_ms": 0.0022399154526178576
+            "ms": 0.013146666666666666,
+            "limit_ms": 0.002278221483224689
           },
           "photon coeff: kaon syn. em.": {
-            "ms": 0.0005866666666666667,
-            "limit_ms": 2.7339578265455966e-05
+            "ms": 0.0006466666666666667,
+            "limit_ms": 2.7525701231100636e-05
           },
           "photon coeff: kaon compton em.": {
-            "ms": 0.0015899999999999998,
-            "limit_ms": 0.0001212319930008732
+            "ms": 0.0015766666666666665,
+            "limit_ms": 0.00012205731875569094
           },
           "calc. coeff. charm": {
-            "ms": 0.00932,
-            "limit_ms": 0.0008615450986013542
+            "ms": 0.009413333333333333,
+            "limit_ms": 0.0008746750594439661
           },
           "evolve charm": {
-            "ms": 0.03233,
-            "limit_ms": 0.005834388182936525
+            "ms": 0.04166333333333334,
+            "limit_ms": 0.008742455905204163
           },
           "photon coeff: charm syn. em.": {
-            "ms": 0.0016966666666666666,
-            "limit_ms": 4.484895411760478e-05
+            "ms": 0.0017133333333333334,
+            "limit_ms": 4.515427778665997e-05
           },
           "photon coeff: charm compton em.": {
-            "ms": 0.004933333333333333,
-            "limit_ms": 0.0004200529381336146
+            "ms": 0.005,
+            "limit_ms": 0.0004229125835097822
           }
         }
       }

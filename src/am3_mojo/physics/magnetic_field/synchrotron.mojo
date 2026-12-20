@@ -953,7 +953,9 @@ struct Syn(Copyable, Movable):
         ins: Array[FPtr, N_LEP_IN],
         only_first: Bool,
     ):
-        comptime assert N_LEP_IN <= 9, "the register blocks have up to 9 inputs"
+        # Twelve inputs fill 28 of the 32 vector registers of an ARM core. More
+        # need a second product.
+        comptime assert N_LEP_IN <= 12, "the register blocks have 12 inputs"
         if self.verbose:
             print("computing pair syn emission")
         var nl = dat.nbins_lep

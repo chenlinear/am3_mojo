@@ -24,6 +24,7 @@ from support.scenarios import (
 from support.setups import (
     ADDED_LEPTONIC,
     CLOSED_BOX,
+    DECAY_ALONE,
     GAS_PHOTONS,
     GRID_TO_1E21_EV,
     LEPTONS_ALONE,
@@ -1088,21 +1089,6 @@ def test_photopion_photon_loss_timescale_on_the_photon_grid():
 
 
 # -------------------------------------------------- energy of the products
-DECAY_ALONE = (
-    "photopion",
-    "pp",
-    "bethe_heitler",
-    "escape",
-    "expansion",
-    "adiabatic_cooling",
-    "electron_syn",
-    "electron_compton",
-    "annihilation",
-    "proton_syn",
-    "proton_compton",
-) + ADDED_LEPTONIC
-
-
 def test_pi0_decay_photons_carry_the_energy_of_the_pions():
     """With pi0 decay the only process and its Dalitz decay off, there are
     2 photons per pi0, with cosh(dlnE / 2) = 1.00125 times the pions' energy.

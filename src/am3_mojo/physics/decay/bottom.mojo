@@ -289,7 +289,7 @@ struct BottomDecay(Copyable, Movable):
 
     def __init__(out self, dat: AM3Arrays):
         comptime assert N_BPROD == N_CPROD + N_CHARM
-        self.sums = DecayProducts(N_BPROD, [0])
+        self.sums = DecayProducts(N_BPROD, [0], 1)
         self.out = List[Vec](length=N_BPROD, fill=Vec())
         self.nthreads = 1
         self.built_nh = -1

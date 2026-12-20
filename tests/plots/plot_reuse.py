@@ -9,7 +9,7 @@ CONFIGS) that the unit tests cache in results/reuse/. It runs the missing ones.
 The C++ AM3 (cpp-fixed, if built) has only AM3's processes. So the script
 compares mojo-am3 with it, and the C++ run is the reference.
 
-Figures: results/plots/reuse_<setup>.png, reuse_summary.png
+Figures: results/plots/reuse_<setup>, reuse_summary (.png and .pdf)
 The figures have no titles, because the README describes them.
 """
 
@@ -24,7 +24,7 @@ from support.compare import FLOOR, compare, mismatches
 from support.paths import available, published_dir
 from support.reuse_runner import CONFIGS, SETUPS
 from support.runs import config, run_reuse
-from deviation import IDENT, plt, rel
+from deviation import IDENT, plt, rel, save
 
 FIGS = published_dir("plots")
 RUNS = [
@@ -213,10 +213,9 @@ def plot_setup(setup, D):
     )
     # This pad (in inches) leaves some room above the legend.
     fig.get_layout_engine().set(h_pad=0.1)
-    out = os.path.join(FIGS, f"reuse_{setup}.png")
-    fig.savefig(out, dpi=130, bbox_inches="tight")
+    written = save(fig, FIGS, f"reuse_{setup}")
     plt.close(fig)
-    return out
+    return written
 
 
 def plot_summary(D_all):
@@ -316,16 +315,15 @@ def plot_summary(D_all):
     axt.set_ylim(0, max(ini_f) * 1.5)
     axt.set_ylabel("time in init_kernels() [s]")
     axt.legend(fontsize=12, loc="upper center")
-    out = os.path.join(FIGS, "reuse_summary.png")
-    fig.savefig(out, dpi=130, bbox_inches="tight")
+    written = save(fig, FIGS, "reuse_summary")
     plt.close(fig)
-    return out
+    return written
 
 
 def main():
     D_all = ensure_runs()
-    written = [plot_setup(s, D_all[s]) for s in SETUPS]
-    written.append(plot_summary(D_all))
+    written = [path for s in SETUPS for path in plot_setup(s, D_all[s])]
+    written += plot_summary(D_all)
     print(
         "worst relative difference from re-initialising "
         "(all getters; am3_mojo without\nthe added processes against the C++ "

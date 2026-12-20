@@ -66,6 +66,7 @@ PDG_TABLES = (
 MESONS_FILE, STRANGE_FILE, BARYONS_FILE = (PDG_STEM + t for t in PDG_TABLES)
 PDG_B = "PDF " + PDG_STEM + ", ".join(PDG_TABLES)
 
+MIXING_PIN = r"Its probability is $\chi_d$ = "
 RATES_PIN = r"B_0 = 1 - n_{\mathrm{D}^\pm} - n_{\mathrm{D}^0} - n_{\Lambda_c}"
 G_PIN = r"g_b(x) = A_b\thinspace P_b(x)"
 SOURCE_PIN = r"Q_B(E) = c\thinspace n_H\int \frac{dE_p}{E_p}"
@@ -207,6 +208,16 @@ INVENTORY = [
         "the decay sum of the charm page for hadrons that decay at once, "
         "with the mean over the species and the CP conjugates (decay/"
         "bottom.mojo bottom_decay_tables, BottomDecay.Calc_BtoX)",
+        **C,
+    ),
+    Entry(
+        "bd.mixing",
+        MIXING_PIN,
+        "transcribed",
+        "PDG 2026, Bottom Mesons Summary Table, p. 28, and Bottom, Strange "
+        "Mesons Summary Table, p. 1: the mixing probabilities of the B0 and "
+        "the B0_s (decay/injected.mojo InjectedDecays)",
+        PDG_B,
         **C,
     ),
     Entry(
@@ -385,6 +396,18 @@ PDG_MASS_ROWS = (
     (STRANGE_FILE, 1, "Mass mB0 s = {} ± 0.10 MeV"),
     (BARYONS_FILE, 1, "Mass m = {} ± 0.16 MeV mΛ0 b − mB0 ="),
 )
+# The mixing probabilities of the B0 and the B0_s, with the file, the page and
+# the row of each. The text of the PDF has no bar and breaks at the indices.
+PDG_MIXING = (
+    (
+        ("0.1849", "0.0010"),
+        (MESONS_FILE, 28, "B0 mixing probability) = {} ± {}"),
+    ),
+    (
+        ("0.499313", "0.000006"),
+        (STRANGE_FILE, 1, "s mixing parameter) = {} ± {}"),
+    ),
+)
 # pp. 51-53, B+-/B0 admixture, inclusive rates [%] and their pages. The table
 # prints D tau+ nu_tau as (8.4 +- 0.7) x 10^-3. The section starts on p. 50,
 # and the next section starts on p. 55.
@@ -469,6 +492,8 @@ CONST = mojo_constants.read(
         "FRAG_B0",
         "FRAG_BS",
         "FRAG_LB",
+        "MIX_B0",
+        "MIX_BS",
         "SIGMA_T",
         "C_LIGHT",
         "GEV_PER_ERG",
@@ -1659,6 +1684,44 @@ def rate_cell(symbol, column=2):
     if len(rows) != 1:
         raise LookupError(f"{len(rows)} rows of {symbol}")
     return [c.strip() for c in rows[0].strip().strip("|").split("|")][column]
+
+
+@derivation("bd.mixing")
+def check_mixing():
+    """The page's mixing probabilities are PDG 2026's and the code's. The PDFs
+    of the summary tables print them on the pages that the page cites."""
+    pages = [source[1] for _, source in PDG_MIXING]
+    values = [value for value, _ in PDG_MIXING]
+    got = number(
+        r"chi_d\$ = ([\d.]+) ± ([\d.]+) for .*"
+        r"chi_s\$ = ([\d.]+) ± ([\d.]+) for ",
+        MIXING_PIN,
+    )
+    return [
+        *(
+            in_pdf(
+                f"the PDF prints the mixing probability {value[0]} (p. {page})",
+                name,
+                page,
+                row.format(*value),
+            )
+            for value, (name, page, row) in PDG_MIXING
+        ),
+        Result(
+            "the page's values and their sources",
+            tuple(got) == (*values[0], *values[1])
+            and "Bottom Mesons Summary Table, p. {}; Bottom, Strange Mesons "
+            "Summary Table, p. {})".format(*pages)
+            in L.line(MIXING_PIN),
+            ", ".join(got),
+        ),
+        Result(
+            "the code's values",
+            [CONST["MIX_B0"], CONST["MIX_BS"]]
+            == [sp.Rational(value) for value, _ in values],
+            f"{CONST['MIX_B0']}, {CONST['MIX_BS']}",
+        ),
+    ]
 
 
 @derivation("bd.inputs")

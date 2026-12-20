@@ -106,13 +106,14 @@ def decay_budgets(out_dir):
     for ln in lines[lines.index("budgets") + 1 :]:
         v = np.array(ln.split(), dtype=float)
         assert v.size == n + 3 * len(BUDGET_PARTS)
+        # The origin 2 stands for the hadrons that the user sets.
         origin, kind, species = (int(x) for x in v[:3])
         out[4 * kind + species, origin] = dict(
             lost=v[3:5],
             made=dict(zip(BUDGET_PRODUCTS, v[5:n].reshape(-1, 2))),
             parts=dict(zip(BUDGET_PARTS, v[n:].reshape(-1, 3))),
         )
-    assert len(out) == 24
+    assert len(out) == 36
     return out
 
 

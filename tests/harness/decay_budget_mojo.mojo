@@ -1,10 +1,12 @@
 """The program prints what one step of decays hands from kaons or charm hadrons
 to their products (tests/unit/test_added_processes.py).
 
-Kaons and charm hadrons cannot be injected, so the harness sets a bump of one
-species and origin. Decay products come from the parents left after a step
-(kept as in AM3). So the step lasts THIN of the species' decay time at the
-bump's peak E_PEAK.
+Each run starts from a bump of one species and one population. The populations
+are the hadrons of the photo-hadronic interactions (0), those of pp collisions
+(1) and those that the user sets (2). Only the third has a setter, so the
+harness writes the other two into their arrays. Decay products come from the
+parents left after a step (kept as in AM3). So the step lasts THIN of the
+species' decay time at the bump's peak E_PEAK.
 
 A line holds each product of harness.BUDGET_PRODUCTS, then each array of
 harness.BUDGET_PARTS."""
@@ -13,8 +15,10 @@ from am3_mojo.api.am3class import AM3
 from am3_mojo.model.particles import (
     N_CHARM,
     N_KAON,
+    P_charm_in,
     P_charm_pg,
     P_charm_pp,
+    P_kaon_plus_in,
     P_kaon_plus_pg,
     P_kaon_plus_pp,
     charm_lifetime,
@@ -28,6 +32,7 @@ from am3_mojo.utils.libm import c_exp, c_log
 
 comptime E_PEAK = 1e15
 comptime THIN = 1e-6
+comptime SET = 2
 
 
 def put(mut line: String, n: Vec, E: Vec, f: Float64):
@@ -65,7 +70,13 @@ def main() raises:
     var En = a.get_egrid_neutrinos()
     var Eg = a.get_egrid_photons()
     print("budgets")
-    for o in range(2):
+    var kaon_arrays: List[Int] = [
+        P_kaon_plus_pg,
+        P_kaon_plus_pp,
+        P_kaon_plus_in,
+    ]
+    var charm_arrays: List[Int] = [P_charm_pg, P_charm_pp, P_charm_in]
+    for o in range(SET + 1):
         for kind in range(2):
             for s in range(N_KAON if kind == 0 else N_CHARM):
                 a.clear_particle_densities()
@@ -74,16 +85,22 @@ def main() raises:
                 var id: Int
                 if kind == 0:
                     m, tau = kaon_mass(s), kaon_lifetime(s)
-                    id = (P_kaon_plus_pg if o == 0 else P_kaon_plus_pp) + s
+                    id = kaon_arrays[o] + s
                 else:
                     m, tau = charm_mass(s), charm_lifetime(s)
-                    id = (P_charm_pg if o == 0 else P_charm_pp) + s
+                    id = charm_arrays[o] + s
                 var dt = THIN * E_PEAK / (1e9 * m) * tau
                 a.set_solver_time_step(dt)
+                var parents = Vec(length=len(Eh), fill=0.0)
                 for i in range(len(Eh)):
                     var x = c_log(Eh[i] / E_PEAK) / (5.0 * dl)
-                    a.sim.dat.n[id][i] = 1e-3 * c_exp(-0.5 * x * x)
-                var parents = a.sim.dat.n[id].copy()
+                    parents[i] = 1e-3 * c_exp(-0.5 * x * x)
+                if o < SET:
+                    a.sim.dat.n[id] = parents.copy()
+                elif kind == 0:
+                    a._set_kaons(s, parents)
+                else:
+                    a._set_charm(s, parents)
                 a.evolve_step()
                 for i in range(len(Eh)):
                     parents[i] -= a.sim.dat.n[id][i]

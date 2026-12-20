@@ -33,15 +33,20 @@ from support.measured import gamma_gamma_hadrons as measured_hadrons
 from support.measured import strange_20gev
 from support.output import quiet
 from support.paths import load_derivation
+from support.scenarios import dump_state
 from support.setups import (
     ADDED_LEPTONIC,
     CLOSED_BOX,
+    DECAY_ALONE,
     GAS_PHOTONS,
+    GRID_TO_1E21_EV,
     LEPTONS_ALONE,
     PAIR_COMPONENTS,
+    PARTS,
     PHOTON_COMPONENTS,
     energy,
     evolve,
+    flat,
     hadronic_source,
     line,
     new,
@@ -2528,13 +2533,17 @@ def test_pp_neutrons_keep_the_baryons_and_the_energy():
     nucleons (to 1e-6). The nucleons lose the energy that the rate of
     get_t_proton_proton_proton gives to the products, whether or not they
     change into each other. This holds to 1e-3 in a step of 1e-3 of the loss
-    time."""
+    time. Here, protons make all neutrons, so get_neutrons_proton_proton gives
+    them all."""
     for switch in (True, False):
         a = pp_box(protons=NUCLEONS, pp_neutrons=switch)
         E = a.get_egrid_had()
         before, after = NUCLEONS(E), a.get_protons() + a.get_neutrons()
         assert number(after) == pytest.approx(number(before), rel=1e-6)
         assert a.get_neutrons().any() == switch
+        np.testing.assert_array_equal(
+            a.get_neutrons_proton_proton(), a.get_neutrons()
+        )
         lost = energy(before, E) - energy(after, E)
         rate = energy(before / a.get_t_proton_proton_proton(), E)
         assert lost == pytest.approx(1e2 * rate, rel=1e-3), switch
@@ -2544,7 +2553,8 @@ def test_neutrons_collide_with_the_gas_as_the_protons():
     """By charge symmetry, a neutron becomes a proton as often as a proton
     becomes a neutron, with the same energy. So a source of neutrons evolves
     as one of protons, with the names exchanged, and its collisions make the
-    same products. In AM3, neutrons do not collide."""
+    same products. get_neutrons_proton_proton leaves out the neutrons that
+    collide and stay neutrons. In AM3, neutrons do not collide."""
     p = pp_box(protons=NUCLEONS, steps=3)
     n = pp_box(neutrons=NUCLEONS, steps=3)
     np.testing.assert_array_equal(n.get_neutrons(), p.get_protons())
@@ -2556,6 +2566,8 @@ def test_neutrons_collide_with_the_gas_as_the_protons():
         made = getattr(p, product)()
         assert made.any(), product
         np.testing.assert_array_equal(getattr(n, product)(), made, product)
+    back = number(n.get_neutrons_proton_proton())
+    assert 0 < back < 1e-2 * number(n.get_neutrons())
     am3 = pp_box(neutrons=NUCLEONS, steps=3, pp_neutrons=False)
     np.testing.assert_array_equal(
         am3.get_neutrons(), NUCLEONS(am3.get_egrid_had())
@@ -4304,17 +4316,18 @@ PARENT_CHARGE = dict(
 # charm hadron in one loop. The anti-Lambda_c- also has the antinucleons.
 @pytest.mark.parametrize("parent", ["K+", "anti-Lambda_c-"])
 def test_decays_in_a_step_conserve_energy_and_numbers(decay_budgets, parent):
-    """In a step, the decays of kaons and charm hadrons of either origin hand
-    their products the energy that the parents lose, to 1e-3. The measured
-    ratio is 1.00014 to 1.00038, because the photons of a pi0 carry
-    cosh(dlnE/2) = 1.00125 times its energy.
+    """In a step, the decays of kaons and charm hadrons of either origin, and
+    of those that the user sets, hand their products the energy that the
+    parents lose, to 1e-3. The measured ratio is 1.00014 to 1.00038, because
+    the photons of a pi0 carry cosh(dlnE/2) = 1.00125 times its energy.
 
     Per decay, the products keep charge, baryon number and the three lepton
     numbers to 1e-5. The measured error is 7.3e-7, because the products come
     from the parents left after the step. The antinucleons of the
     anti-Lambda_c-, which the code books as nucleons, count with their own
     charge and baryon number. The components of the parents' origin hold all
-    products, those of the other origin none.
+    products, those of the other origin none. The particles that the user sets
+    have no origin, so no component holds their products.
 
     No other test catches a wrong factor where the step hands the decays to
     the e+-, the photons or the pi0. The decay tests check the tables, and
@@ -4328,7 +4341,7 @@ def test_decays_in_a_step_conserve_energy_and_numbers(decay_budgets, parent):
         "baryons": ({"p": nucleon, "n": nucleon}, baryons),
         **{f: (lep, 0) for f, lep in LEPTON.items()},
     }
-    for origin in range(2):
+    for origin in range(3):
         budget = decay_budgets[(KAONS + DECAY_SPECIES).index(parent), origin]
         (N, E), made = budget["lost"], budget["made"]
         assert N > 0
@@ -4339,8 +4352,449 @@ def test_decays_in_a_step_conserve_energy_and_numbers(decay_budgets, parent):
             per_decay = sum(q * made[p][0] for p, q in numbers.items()) / N
             assert per_decay == pytest.approx(value, abs=1e-5), (name, origin)
         for name, (total, *of) in budget["parts"].items():
-            assert of[origin] == pytest.approx(total, rel=1e-12, abs=0.0), name
-            assert of[1 - origin] == 0.0, (name, origin)
+            for o, part in enumerate(of):
+                want = total if o == origin else 0.0
+                assert part == pytest.approx(want, rel=1e-12, abs=0.0), (
+                    name,
+                    origin,
+                    o,
+                )
+
+
+# ------------------------------------ set and injected particles
+# The setters of a species end in its name here. Each hadron has its name in
+# the decay tables, its mass [GeV] and its mean life [s].
+SET_HADRONS = {
+    name: (parent, MASS_GEV[mass], TAU_S[tau])
+    for name, parent, mass, tau in (
+        ("kaon_plus", "K+", "MASS_K", "TAU_K"),
+        ("kaon_minus", "K-", "MASS_K", "TAU_K"),
+        ("kaon_0S", "KS", "MASS_K0", "TAU_KS"),
+        ("kaon_0L", "KL", "MASS_K0", "TAU_KL"),
+        ("D_plus", "D+", "MASS_D", "TAU_D"),
+        ("D_minus", "D-", "MASS_D", "TAU_D"),
+        ("D_zero", "D0", "MASS_D0", "TAU_D0"),
+        ("anti_D_zero", "anti-D0", "MASS_D0", "TAU_D0"),
+        ("Ds_plus", "Ds+", "MASS_DS", "TAU_DS"),
+        ("Ds_minus", "Ds-", "MASS_DS", "TAU_DS"),
+        ("Lambda_c_plus", "Lambda_c+", "MASS_LC", "TAU_LC"),
+        ("anti_Lambda_c_minus", "anti-Lambda_c-", "MASS_LC", "TAU_LC"),
+    )
+}
+SET_NEUTRINOS = ("tau_neutrinos", "tau_anti_neutrinos")
+SET_SPECIES = (*SET_HADRONS, *SET_NEUTRINOS)
+# These hadrons decay at once, so they have an injection rate but no density.
+# Each has its name on the pages of the eta, the hyperons and the bottom
+# hadrons, and True if it is the antiparticle of this hadron.
+AT_ONCE = {
+    "eta": ("eta", False),
+    "Lambda": ("Lambda", False),
+    "anti_Lambda": ("Lambda", True),
+    "Sigma_plus": ("Sigma+", False),
+    "anti_Sigma_minus": ("Sigma+", True),
+    "Sigma_zero": ("Sigma0", False),
+    "anti_Sigma_zero": ("Sigma0", True),
+    "Sigma_minus": ("Sigma-", False),
+    "anti_Sigma_plus": ("Sigma-", True),
+    "Xi_zero": ("Xi0", False),
+    "anti_Xi_zero": ("Xi0", True),
+    "Xi_minus": ("Xi-", False),
+    "anti_Xi_plus": ("Xi-", True),
+    "B_plus": ("B+", False),
+    "B_minus": ("B+", True),
+    "B_zero": ("B0", False),
+    "anti_B_zero": ("B0", True),
+    "Bs_zero": ("B0_s", False),
+    "anti_Bs_zero": ("B0_s", True),
+    "anti_Lambda_b_zero": ("anti-Lambda_b0", False),
+    "Lambda_b_zero": ("anti-Lambda_b0", True),
+}
+# No getter gives the pi0.
+PRODUCT_GETTERS = {
+    "pi+": "get_pion_plus",
+    "pi-": "get_pion_minus",
+    "mu+L": "get_mu_plus_left",
+    "mu+R": "get_mu_plus_right",
+    "mu-L": "get_mu_minus_left",
+    "mu-R": "get_mu_minus_right",
+    "K+": "get_kaon_plus",
+    "K-": "get_kaon_minus",
+    "K0S": "get_kaon_0S",
+    "K0L": "get_kaon_0L",
+    "p": "get_protons",
+    "n": "get_neutrons",
+    "e-": "get_electrons",
+    "e+": "get_positrons",
+    "nu_e": "get_electron_neutrinos",
+    "anti-nu_e": "get_electron_anti_neutrinos",
+    "nu_mu": "get_muon_neutrinos",
+    "anti-nu_mu": "get_muon_anti_neutrinos",
+    "nu_tau": "get_tau_neutrinos",
+    "anti-nu_tau": "get_tau_anti_neutrinos",
+    "gamma": "get_photons",
+}
+CHARM_GETTERS = {
+    parent: "get_" + name
+    for name, (parent, _, _) in SET_HADRONS.items()
+    if parent not in KAONS
+}
+# The kaon tables have these products, in the order of PRODUCTS.
+KAON_PRODUCTS = PRODUCTS[:7] + PRODUCTS[13:19]
+
+
+def inject(a, name, rates):
+    getattr(a, "set_injection_rate_" + name)(rates)
+
+
+def set_density(a, name, densities):
+    getattr(a, "set_current_densities_" + name)(densities)
+
+
+def density_of(a, name):
+    return getattr(a, "get_" + name)()
+
+
+def decay_box(dt, **switches):
+    a = new(off=DECAY_ALONE, dt=dt, **switches)
+    a.set_mag_field(0.0)
+    return a
+
+
+def test_setters_of_the_added_particles():
+    """The setters work as those of AM3's species. The getter gives the array
+    back bitwise. An array of the wrong length, or with a value that is
+    negative or not finite, raises and changes nothing.
+    clear_particle_densities keeps the injection, and clear_am3 does not."""
+    a = new(init=False)
+    pairs = [
+        (f"set_injection_rate_{name}", f"get_injection_rate_{name}")
+        for name in (*SET_SPECIES, *AT_ONCE)
+    ] + [
+        (f"set_current_densities_{name}", f"get_{name}") for name in SET_SPECIES
+    ]
+    for setter, getter in pairs:
+        get, put = getattr(a, getter), getattr(a, setter)
+        assert not get().any(), getter
+        x = np.arange(1.0, get().size + 1.0)
+        put(x)
+        np.testing.assert_array_equal(get(), x, getter)
+        for wrong in (
+            x[1:],
+            np.where(x == 9.0, -x, x),
+            np.where(x == 9.0, np.inf, x),
+            np.where(x == 9.0, np.nan, x),
+        ):
+            with pytest.raises(Exception, match="element"):
+                put(wrong)
+            np.testing.assert_array_equal(get(), x, getter)
+    a.clear_particle_densities()
+    for _, getter in pairs:
+        assert getattr(a, getter)().any() == ("_rate_" in getter), getter
+    a.clear_am3()
+    for _, getter in pairs:
+        assert not getattr(a, getter)().any(), getter
+
+
+def test_injected_hadrons_decay_by_their_tables(
+    kaon_decay_tables, charm_decay_tables
+):
+    """Hadrons of 1e15 eV enter a box in which no other species decays. The
+    steps are much longer than the lifetimes. So each injected hadron gives
+    the products of its decay table, to 1e-5 of their number. The nucleons of
+    the charm decays come one step late (SimulationManager.Calc_C), so after
+    two steps the box holds those of the first. The box has no interactions
+    that make kaons or charm hadrons. The totals are the same with and without
+    the components (parse_sed)."""
+    dt = 1e3
+    a = decay_box(dt, pion_decay=False, muon_decay=False, neutron_decay=False)
+    q = line(1.0, 1e15)(a.get_egrid_had())
+    for name, (parent, _, _) in SET_HADRONS.items():
+        if parent in KAONS:
+            rows = kaon_decay_tables[KAONS.index(parent)]
+            made = dict(zip(KAON_PRODUCTS, rows.sum(axis=1)))
+        else:
+            rows = charm_decay_tables[DECAY_SPECIES.index(parent)]
+            made = dict(zip(PRODUCTS, rows.sum(axis=1)))
+        a.set_process_kaon_decay(parent in KAONS)
+        for parse_sed in (True, False):
+            a.clear_am3()
+            a.set_process_parse_sed(parse_sed)
+            inject(a, name, q)
+            evolve(a, 2)
+            for product, getter in PRODUCT_GETTERS.items():
+                if getter == "get_" + name:
+                    continue  # (the parents that are left)
+                steps = 1 if product in ("p", "n") else 2
+                n = number(getattr(a, getter)()) / (steps * dt * number(q))
+                assert n == pytest.approx(
+                    made.get(product, 0.0), rel=1e-5, abs=1e-9
+                ), (name, product, parse_sed)
+
+
+def test_set_hadrons_decay_in_their_lifetime():
+    """Without a source, the hadrons that the user sets decay as
+    exp(-t / (gamma tau)), to 1e-10."""
+    a = decay_box(1.0)
+    E = a.get_egrid_had()
+    n0 = flat(1e14, 1e16)(E)
+    for name, (_, mass, tau) in SET_HADRONS.items():
+        lifetimes = E / (1e9 * mass) * tau
+        dt = 0.3 * 1e15 / (1e9 * mass) * tau
+        a.clear_am3()
+        a.set_solver_time_step(dt)
+        set_density(a, name, n0)
+        evolve(a, 2)
+        np.testing.assert_allclose(
+            density_of(a, name),
+            n0 * np.exp(-2 * dt / lifetimes),
+            rtol=1e-10,
+            err_msg=name,
+        )
+
+
+def test_set_particles_evolve_as_those_of_the_interactions():
+    """A source makes kaons, charm hadrons and tau neutrinos, and then stops.
+    In one of two runs, the setters take these particles away and set the same
+    densities again. So these particles have no origin any more. They cool,
+    escape and decay as those of the other run (to 1e-9). All particles and
+    photons that they make are the same too (to 1e-6, because most sums of a
+    step are in Float32)."""
+    runs = []
+    for without_origin in (False, True):
+        a = hadronic_source(
+            1e5,
+            10,
+            1e10,
+            electrons=False,
+            pion_syn=True,
+            muon_syn=True,
+            kaons=True,
+            charm=True,
+        )
+        a.set_process_kaons(False)
+        a.set_process_charm(False)
+        if without_origin:
+            for name in SET_SPECIES:
+                n = density_of(a, name)
+                assert n.any(), name
+                set_density(a, name, np.zeros(n.size))
+                assert not density_of(a, name).any(), name
+                set_density(a, name, n)
+        a.set_escape_timescale(1.0)
+        a.set_solver_time_step(0.1)
+        runs.append(evolve(a, 3))
+    for name in SET_SPECIES:
+        x, y = (density_of(a, name) for a in runs)
+        assert x.max() > 0.0, name
+        np.testing.assert_allclose(
+            y, x, rtol=1e-9, atol=1e-20 * x.max(), err_msg=name
+        )
+    for getter in (
+        *PRODUCT_GETTERS.values(),
+        "get_photons_kaons_syn",
+        "get_photons_kaons_compton",
+        "get_photons_charm_syn",
+        "get_photons_charm_compton",
+    ):
+        x, y = (getattr(a, getter)() for a in runs)
+        assert x.max() > 0.0, getter
+        np.testing.assert_allclose(
+            y, x, rtol=1e-6, atol=1e-12 * x.max(), err_msg=getter
+        )
+
+
+def test_set_hadrons_radiate_without_the_interactions():
+    """The synchrotron kernels of the hadrons hold only the species that can
+    be there (SimulationManager._build_syn_kernels). Without interactions that
+    make kaons and charm hadrons, the step after a setter must add them. The
+    photons are then bitwise those of a box with the interactions on, which
+    has these kernels from the first step. The kaons come first, because the
+    kernels with the charm hadrons always hold the kaons too."""
+    runs = []
+    for interactions in (True, False):
+        a = new(
+            off=CLOSED_BOX + ADDED_LEPTONIC,
+            dt=10.0,
+            hadronic=True,
+            photopion=interactions,
+            pp=interactions,
+            kaon_decay=False,
+            charm_decay=False,
+        )
+        a.set_mag_field(1e4)
+        a.set_current_densities_photons(
+            power_law(1e10, 1e-3, 1e3)(a.get_egrid_photons())
+        )
+        a.evolve_step()
+        n0 = power_law(1.0, 1e12, 1e18)(a.get_egrid_had())
+        made = {}
+        for name, kind in (("kaon_plus", "kaons"), ("D_plus", "charm")):
+            set_density(a, name, n0)
+            evolve(a, 2)
+            for process in ("syn", "compton"):
+                getter = f"get_photons_{kind}_{process}"
+                made[getter] = getattr(a, getter)()
+        runs.append(made)
+    for getter, x in runs[0].items():
+        assert x.max() > 0.0, getter
+        np.testing.assert_array_equal(runs[1][getter], x, getter)
+
+
+def test_injected_hadrons_need_their_decay_tables():
+    """init_kernels builds the decay tables only for the processes that are
+    on. Without its table, a hadron would never decay. So evolve_step raises,
+    and changes nothing. With the decay off, the step needs no table, and the
+    injected hadrons stay."""
+    a = decay_box(1.0, kaons=False, charm=False)
+    q = line(1.0, 1e15)(a.get_egrid_had())
+    for name, decay, message in (
+        ("kaon_plus", "kaon_decay", "injected kaons cannot decay"),
+        ("D_plus", "charm_decay", "injected charm hadrons cannot decay"),
+    ):
+        a.clear_am3()
+        inject(a, name, q)
+        state = dump_state(a)
+        with pytest.raises(Exception, match=message):
+            a.evolve_step()
+        for getter, value in dump_state(a).items():
+            np.testing.assert_array_equal(value, state[getter], getter)
+        getattr(a, "set_process_" + decay)(False)
+        evolve(a, 3)
+        # The solver adds a cooling rate of 1e-150, for every species. So the
+        # bin below the line gets about 1e-149 particles.
+        np.testing.assert_allclose(
+            density_of(a, name), 3.0 * q, rtol=1e-12, atol=1e-100, err_msg=name
+        )
+
+
+def test_a_density_set_to_its_own_value_changes_nothing():
+    """The step evolves the particles of each origin apart, but the setters
+    take their sum. A sum that is the current one keeps the shares, so the
+    next step gives bitwise the run without the calls."""
+    a, b = (
+        hadronic_source(
+            100.0,
+            5,
+            1e10,
+            pion_syn=True,
+            muon_syn=True,
+            kaons=True,
+            charm=True,
+        )
+        for _ in range(2)
+    )
+    for name in SET_SPECIES:
+        n = density_of(a, name)
+        assert n.any(), name
+        set_density(a, name, n)
+    state = dump_state(evolve(b, 1))
+    for getter, value in dump_state(evolve(a, 1)).items():
+        np.testing.assert_array_equal(value, state[getter], getter)
+
+
+@pytest.mark.parametrize("kind, dt", [("kaon", 1.0), ("charm", 1e-4)])
+def test_a_set_density_keeps_the_origin_of_the_hadrons(kind, dt):
+    """The user sets the hadrons of a pp source to f times their density. Above
+    f = 1, those of the collisions stay, and the others have no origin. Below
+    f = 1, those of the collisions fall by this factor. So in the next step,
+    the nu_mu of their decays have f times the energy of f = 1 in the total,
+    and min(f, 1) times in the component of the pp collisions. Decay products
+    come from the parents left after a step. So the step is shorter than the
+    lifetimes of the hadrons with the highest energies. The charm hadrons that
+    come from bottom hadrons are a part of those of the collisions, and fall
+    with them."""
+    getters = (
+        f"get_muon_neutrinos_{kind}_decay_proton_proton",
+        "get_muon_neutrinos",
+    )
+    made = {}
+    for f in (0.0, 0.5, 1.0, 2.0):
+        a = hadronic_source(
+            10.0,
+            3,
+            1e10,
+            electrons=False,
+            photopion=False,
+            pp=True,
+            kaons=kind == "kaon",
+            charm=kind == "charm",
+        )
+        bottom_part = a.get_charm_hadrons_bottom_decay_proton_proton()
+        assert bottom_part.any() == (kind == "charm")
+        for name, (parent, _, _) in SET_HADRONS.items():
+            if (parent in KAONS) == (kind == "kaon"):
+                set_density(a, name, f * density_of(a, name))
+        np.testing.assert_allclose(
+            a.get_charm_hadrons_bottom_decay_proton_proton(),
+            min(f, 1.0) * bottom_part,
+            rtol=1e-14,
+        )
+        # Only the hadrons of this kind decay in the step, and the collisions
+        # make no new ones.
+        a.set_process_kaons(False)
+        a.set_process_charm(False)
+        a.set_process_pion_decay(False)
+        a.set_process_muon_decay(False)
+        a.set_process_kaon_decay(kind == "kaon")
+        # The new nu_mu are few next to those of the source. The total has a
+        # setter, and the component does not.
+        E = a.get_egrid_neutrinos()
+        a.set_current_densities_muon_neutrinos(np.zeros(E.size))
+        a.set_solver_time_step(dt)
+        a.evolve_step()
+        made[f] = np.array([energy(getattr(a, g)(), E) for g in getters])
+    assert np.all(made[1.0] > made[0.0])
+    for f in (0.5, 2.0):
+        ratio = (made[f] - made[0.0]) / (made[1.0] - made[0.0])
+        np.testing.assert_allclose(ratio, (min(f, 1.0), f), rtol=1e-6)
+
+
+def test_a_set_density_keeps_the_origin_of_the_tau_neutrinos():
+    """The rule of the hadrons holds for the tau neutrinos too. Their
+    components show it at once, and so do those from bottom hadrons."""
+    a = hadronic_source(
+        10.0, 3, 1e10, electrons=False, photopion=False, pp=True, charm=True
+    )
+    for name in SET_NEUTRINOS:
+        n = density_of(a, name)
+        made = density_of(a, name + "_proton_proton")
+        part = density_of(a, name + "_bottom_decay_proton_proton")
+        assert n.any() and np.array_equal(n, made) and part.any(), name
+        for f in (2.0, 0.5):
+            set_density(a, name, f * n)
+            np.testing.assert_array_equal(density_of(a, name), f * n, name)
+            for origin, held in (
+                ("_proton_proton", made),
+                ("_bottom_decay_proton_proton", part),
+            ):
+                np.testing.assert_array_equal(
+                    density_of(a, name + origin), min(f, 1.0) * held, name
+                )
+
+
+def test_injected_tau_neutrinos():
+    """The injected tau neutrinos escape like the others. The total and the
+    oscillated flavors hold them, and no component does. They need no
+    process."""
+    dt, t_esc = 1e2, 1e3
+    a = decay_box(dt, escape=True, kaons=False, charm=False)
+    a.set_escape_timescale(t_esc)
+    q = power_law(1.0, 1e12, 1e16)(a.get_egrid_neutrinos())
+    inject(a, "tau_neutrinos", q)
+    inject(a, "tau_anti_neutrinos", 2.0 * q)
+    evolve(a, 3)
+    n = -q * t_esc * np.expm1(-3 * dt / t_esc)
+    P = np.array(a.get_neutrino_oscillation_probabilities()).reshape(3, 3)
+    for got, want in (
+        (a.get_tau_neutrinos(), n),
+        (a.get_tau_anti_neutrinos(), 2.0 * n),
+        (a.get_neutrinos(), 3.0 * n),
+        (a.get_electron_neutrinos(oscillated=True), P[2, 0] * n),
+    ):
+        np.testing.assert_allclose(got, want, rtol=1e-12)
+    for origin in ("photopion", "proton_proton"):
+        assert not density_of(a, "tau_neutrinos_" + origin).any()
+        assert not density_of(a, "neutrinos_" + origin).any()
 
 
 # ------------------------------------ bottom hadrons
@@ -4547,6 +5001,257 @@ def test_bottom_in_a_source():
     no_charm = pp_source(charm=False).get_neutrinos()
     neither = pp_source(charm=False, bottom=False).get_neutrinos()
     np.testing.assert_array_equal(no_charm, neither)
+
+
+def test_bottom_parts_are_what_the_bottom_hadrons_add():
+    """The getters of the bottom hadrons' products give the difference between
+    runs with and without these hadrons, in each bin. The rounding of the sums
+    of the component limits this (SUM_RTOL). In the run with them, the protons
+    lose a little more energy, so they make fewer other charm hadrons. The
+    steps are too short for this to show: it falls as the step (measured for
+    the charm hadrons: 9e-3 of the part at dt = 1e2, 5e-5 at 1 and 6e-10 at
+    1e-2)."""
+    on, off = (
+        hadronic_source(
+            10.0,
+            0,
+            1e10,
+            electrons=False,
+            photopion=False,
+            pp=True,
+            bottom=bottom_on,
+        )
+        for bottom_on in (True, False)
+    )
+    for a in (on, off):
+        a.set_solver_time_step(1e-2)
+        protons = power_law(1.0, 1e12, 1e18)(a.get_egrid_had())
+        a.set_current_densities_protons(protons)
+        evolve(a, 3)
+    for part, whole in PARTS["bottom"].items():
+        made, total = getattr(on, part)(), getattr(on, whole)()
+        assert made.any() and not getattr(off, part)().any(), part
+        added = total - getattr(off, whole)()
+        assert np.all(np.abs(added - made) <= SUM_RTOL * total), part
+
+
+# ------------------------------------ injected hadrons that decay at once
+# The share of these hadrons that turns into the antiparticle before the decay.
+BOTTOM_MIXING = {"B0": "MIX_B0", "B0_s": "MIX_BS"}
+# A particle and its antiparticle differ in these names.
+CONJUGATES = {
+    a: b
+    for pair in (
+        ("pi+", "pi-"),
+        ("mu+L", "mu-R"),
+        ("mu+R", "mu-L"),
+        ("K+", "K-"),
+        ("e-", "e+"),
+        ("nu_e", "anti-nu_e"),
+        ("nu_mu", "anti-nu_mu"),
+        ("nu_tau", "anti-nu_tau"),
+        ("D+", "D-"),
+        ("D0", "anti-D0"),
+        ("Ds+", "Ds-"),
+        ("Lambda_c+", "anti-Lambda_c-"),
+    )
+    for a, b in (pair, pair[::-1])
+}
+
+
+def conjugate(made):
+    return {CONJUGATES.get(p, p): v for p, v in made.items()}
+
+
+@pytest.fixture(scope="module")
+def at_once_products(bottom_tables):
+    """The number and the energy of each product per decay, in units of the
+    energy of the parent. Those of the eta and the hyperons follow from the
+    modes of PDG 2026 (eta.products, hyp.products). Those of the bottom hadrons
+    are the tables of the code, which test_bottom_decay_tables checks."""
+    H = hyperon_production
+    made = {y: H.products(y, H.estar_function()) for y in HYPERONS}
+    made["eta"] = dict(eta_production.products_per_eta())
+    for d in made.values():
+        n, e = d.pop("ee", (0.0, 0.0))
+        d["e-"] = d["e+"] = (n, e / 2)
+    names = PRODUCTS + DECAY_SPECIES
+    for h, parent in enumerate(BOTTOM_SPECIES):
+        made[parent] = dict(zip(names, bottom_tables["direct"][h]))
+    out = {}
+    for name, (parent, anti) in AT_ONCE.items():
+        d = {p: np.array(v, float) for p, v in made[parent].items()}
+        c = conjugate(d)
+        if anti:
+            d, c = c, d
+        if parent in BOTTOM_MIXING:
+            x = float(bottom.CONST[BOTTOM_MIXING[parent]])
+            d = {p: (1 - x) * d[p] + x * c[p] for p in d}
+        out[name] = d
+    return out
+
+
+def at_once_box(dt=1e3, **switches):
+    """The box has no interactions, and the hadrons and muons that the decays
+    make do not decay."""
+    stable = dict.fromkeys(
+        ("muon_decay", "neutron_decay", "kaon_decay", "charm_decay"), False
+    )
+    return decay_box(dt, **({"pion_dalitz_decay": False} | stable | switches))
+
+
+def test_injected_hadrons_that_decay_at_once(at_once_products):
+    """Hadrons of 1e15 eV enter the box. In the same step, each gives the
+    numbers of its products (to 1e-9) and their energies (to 1e-4, or to 5e-6
+    of the energy of the parent, because the pages take the e+ e- pairs of
+    Sigma0 -> Lambda e+ e- as massless). With the decay of the pi0 on, each
+    pi0 adds two photons
+    (test_pi0_decay_photons_carry_the_energy_of_the_pions). The switches of
+    the eta and the hyperons of the interactions are off. The totals are the
+    same with and without the components (parse_sed), and no component of an
+    origin holds these products."""
+    dt, E0 = 1e3, 1e15
+    boxes = [
+        (pions, at_once_box(dt, pion_decay=pions, eta=False, hyperons=False))
+        for pions in (False, True)
+    ]
+    getters = PRODUCT_GETTERS | CHARM_GETTERS
+    grids = {
+        "gamma": "photons",
+        **dict.fromkeys(("e-", "e+"), "lep"),
+        **{p: "neutrinos" for p in getters if "nu_" in p},
+    }
+    for name, made in at_once_products.items():
+        for pions, a in boxes:
+            q = line(1.0, E0)(a.get_egrid_had())
+            norm = dt * np.array([number(q), energy(q, a.get_egrid_had())])
+            for parse_sed in (True, False):
+                a.clear_am3()
+                a.set_process_parse_sed(parse_sed)
+                inject(a, name, q)
+                a.evolve_step()
+                for product, getter in getters.items():
+                    n, e = made.get(product, (0.0, 0.0))
+                    if pions:
+                        if product != "gamma":
+                            continue
+                        n0, e0 = made.get("pi0", (0.0, 0.0))
+                        n, e = n + 2 * n0, e + np.cosh(DLNE / 2) * e0
+                    grid = grids.get(product, "had")
+                    E = getattr(a, "get_egrid_" + grid)()
+                    x = getattr(a, getter)()
+                    what = (name, product, pions, parse_sed)
+                    got = np.array([number(x), energy(x, E)]) / norm
+                    assert got[0] == pytest.approx(n, rel=1e-9, abs=1e-12), what
+                    assert got[1] == pytest.approx(e, rel=1e-4, abs=5e-6), what
+                for getter, x in dump_state(a).items():
+                    if re.search(
+                        r"^get_(?!t_).*_(photopion|proton_proton)$", getter
+                    ):
+                        assert not np.any(x), (name, getter)
+
+
+def test_products_of_hadrons_at_once_act_as_injected_particles():
+    """One run injects all hadrons that decay at once. The other injects their
+    decay products. The products of a step come from a box in which they do
+    not decay. (No getter gives the pi0, so this run injects their photons and
+    e+-.) With all decays, cooling and escape on, the two runs agree in every
+    output (to 1e-6, because most sums of a step are in Float32). The only
+    exceptions are the outputs for the particles of an injection or of the
+    pi0, such as the pairs of its Dalitz decay."""
+    dt = 1e2
+
+    def rates(a):
+        return power_law(1.0, 1e13, 1e16)(a.get_egrid_had())
+
+    products = {}
+    for pions in (False, True):
+        a = at_once_box(dt, pion_decay=pions, pion_dalitz_decay=True)
+        for s, name in enumerate(AT_ONCE):
+            inject(a, name, (s + 1.0) * rates(a))
+        a.evolve_step()
+        for product, getter in (PRODUCT_GETTERS | CHARM_GETTERS).items():
+            if pions == (product in ("gamma", "e-", "e+")):
+                name = getter.removeprefix("get_")
+                products[name] = getattr(a, getter)() / dt
+    runs = []
+    for by_hand in (False, True):
+        a = new(off=ADDED_LEPTONIC, dt=dt, photopion=False, pp=False)
+        a.set_mag_field(1.0)
+        a.set_escape_timescale(1e4)
+        if by_hand:
+            for name, q in products.items():
+                inject(a, name, q)
+        else:
+            for s, name in enumerate(AT_ONCE):
+                inject(a, name, (s + 1.0) * rates(a))
+        runs.append(dump_state(evolve(a, 4)))
+    compared = 0
+    for getter, x in runs[0].items():
+        if re.search("inject|from_pi0|dalitz", getter) or not np.any(x):
+            continue
+        compared += 1
+        np.testing.assert_allclose(
+            runs[1][getter],
+            x,
+            rtol=1e-6,
+            atol=1e-12 * np.max(np.abs(x)),
+            err_msg=getter,
+        )
+    assert compared > 200
+
+
+def test_hadrons_at_once_follow_their_rates_and_the_grid(at_once_products):
+    """A step computes the decay products only after a change of a rate
+    (InjectedDecays). So a new rate, the rate 0 and a new grid must each take
+    effect in the next step. On a larger grid, the decay tables must reach
+    down to lower energy fractions. The photons of eta of the highest energy
+    show this: far below it, their number per unit energy is flat, so the
+    number per bin grows as E (to 1e-5). The two lowest bins of the photon
+    grid stay empty."""
+    a = at_once_box(1.0, pion_decay=False)
+    per_decay = at_once_products["Xi_minus"]["pi-"][0]
+    for grid in (GRID_TO_1E21_EV, (1e-8, 1e2, 1e22)):
+        a.update_energy_grid(*grid)
+        quiet(a.init_kernels)
+        E, Eg = a.get_egrid_had(), a.get_egrid_photons()
+        q = line(1.0, 1e15)(E)
+        made = []
+        for rate in (1.0, 1.0, 3.0, 0.0):
+            before = number(a.get_pion_minus())
+            inject(a, "Xi_minus", rate * q)
+            a.evolve_step()
+            made.append(number(a.get_pion_minus()) - before)
+        np.testing.assert_allclose(
+            made, per_decay * number(q) * np.array([1, 1, 3, 0]), 1e-9
+        )
+        a.clear_am3()
+        inject(a, "eta", line(1.0, E[-1])(E))
+        a.evolve_step()
+        low = a.get_photons()[Eg < 1e-4 * E[-1]][2:]
+        np.testing.assert_allclose(low[1:] / low[:-1], np.exp(DLNE), 1e-5)
+
+
+def test_injected_hadrons_at_once_need_no_process():
+    """Without the processes of the kaons and charm hadrons, init_kernels
+    builds no table of their decays. The eta and the hyperons need none. The
+    charm hadrons and kaons of the bottom hadrons do, so evolve_step raises
+    and changes nothing."""
+    off = dict.fromkeys(("eta", "hyperons", "bottom", "kaons", "charm"), False)
+    a = decay_box(1.0, pion_decay=False, **off)
+    q = line(1.0, 1e15)(a.get_egrid_had())
+    for name, (parent, _) in AT_ONCE.items():
+        a.clear_am3()
+        inject(a, name, q)
+        if parent not in BOTTOM_SPECIES:
+            a.evolve_step()
+            assert number(a.get_pion_plus() + a.get_pion_minus()) > 0.0, name
+            continue
+        state = dump_state(a)
+        with pytest.raises(Exception, match="injected charm hadrons cannot"):
+            a.evolve_step()
+        for getter, value in dump_state(a).items():
+            np.testing.assert_array_equal(value, state[getter], getter)
 
 
 # ------------------------------------ neutrinos by parent
@@ -4757,12 +5462,12 @@ def test_every_neutrino_getter_takes_oscillated():
     three flavors, of the neutrinos and of the antineutrinos. Neutron decay
     has those of the antineutrinos only. The source has photo-hadronic
     interactions, pp collisions and photon-photon collisions, with kaons, eta
-    mesons, hyperons and charm hadrons: each component holds neutrinos.
+    mesons, hyperons, charm and bottom hadrons: each component holds neutrinos.
 
     Without the keyword, a getter gives zeros for a flavor that the source
-    does not make. These are the nu_tau without charm decays, the nu_e of the
-    pion decays, and the anti-nu_mu and anti-nu_tau of neutron decay. The nu_tau
-    of the origins `_photopion` and `_proton_proton` are those of their
+    does not make. These are the nu_tau without charm or bottom decays, the nu_e
+    of the pion decays, and the anti-nu_mu and anti-nu_tau of neutron decay. The
+    nu_tau of the origins `_photopion` and `_proton_proton` are those of their
     charm decays. oscillated=False is the default.
 
     With oscillated=True, a getter of one flavor gives sum_a P_ab n_a of the
@@ -4820,7 +5525,7 @@ def test_every_neutrino_getter_takes_oscillated():
             (f != "tau" or s in ("", "_photopion", "_proton_proton"))
             and (f != "electron" or "_pion_decay" not in s)
             and (f == "electron" or s != "_neutron_decay")
-        ) or "_charm_decay" in s
+        ) or bool(re.search("_(charm|bottom)_decay", s))
         assert (default.max() > 0) == made, name
         if made:
             filled.add(s)
@@ -4839,3 +5544,148 @@ def test_every_neutrino_getter_takes_oscillated():
             err_msg=name,
         )
     assert filled == set(suffixes)
+
+
+# ------------------------------------ the parts of the components
+def magnetic_alone():
+    return magnetic_box(
+        power_law(1e10, 1e16, 1e20),
+        10.0,
+        1e3,
+        electron_syn=True,
+        electron_compton=True,
+        quantum_syn_cooling=True,
+    )
+
+
+def double_alone():
+    soft, hard = power_law(1e10, 1e-3, 1.0), power_law(1e3, 1e6, 1e9)
+    a = new(off=DPP_ALONE, dt=1e3, electron_syn=True, electron_compton=True)
+    a.set_mag_field(1.0)
+    e = a.get_egrid_photons() / MEC2_EV
+    a.set_current_densities_photons(soft(e) + hard(e))
+    return a
+
+
+def gg_hadrons_alone():
+    a = new(
+        off=DECAY_ALONE
+        + (
+            "muon_pair_production",
+            "pion_pair_production",
+            "neutral_pion_pair_production",
+        ),
+        dt=1e3,
+    )
+    a.set_mag_field(1.0)
+    n = power_law(1e10, 1e3, 1e17)(a.get_egrid_photons())
+    a.set_current_densities_photons(n)
+    return a
+
+
+def pp_low_alone():
+    """AM3's model makes the pi0 of the protons above 9.6 GeV."""
+    off = ("photopion", "bethe_heitler", "eta", "hyperons", "kaons", "charm")
+    a = new(off=off, dt=1e3, pp=True, pp_emission_pi0_into_cascade=True)
+    a.set_mag_field(1.0)
+    a.set_pp_target_proton_density(1e10)
+    E = a.get_egrid_had()
+    a.set_injection_rate_protons(np.where(E < 9.5e9, 1.0, 0.0))
+    return a
+
+
+@pytest.mark.parametrize(
+    "process, source",
+    [
+        ("magnetic_pair_production", magnetic_alone),
+        ("double_pair_production", double_alone),
+        ("gamma_gamma_hadrons", gg_hadrons_alone),
+        ("pp_low_energy", pp_low_alone),
+    ],
+)
+def test_a_part_alone_is_its_component(process, source):
+    """With the other sources of a component off, the part of a process is the
+    whole component, also after some steps of cooling, escape, radiation and
+    decay. The two agree to 1e-14, because a component of the neutrinos adds up
+    two arrays, and its part is one. With the process off, the part is zero."""
+    a = evolve(source(), 5)
+    for part, whole in PARTS[process].items():
+        n = getattr(a, whole)()
+        assert n.any(), whole
+        np.testing.assert_allclose(getattr(a, part)(), n, 1e-14, err_msg=part)
+    off = source()
+    getattr(off, "set_process_" + process)(False)
+    evolve(off, 5)
+    for part in PARTS[process]:
+        assert not getattr(off, part)().any(), part
+
+
+def test_dalitz_pairs_of_injected_pions():
+    """No component holds the e+- of the pi0 that the user injects. The getter
+    of the Dalitz pairs gives them, here all e+- of the box."""
+    a = new(off=PI0_ALONE, dt=1e3, electron_syn=True, electron_compton=True)
+    a.set_mag_field(1.0)
+    a.set_injection_rate_pi0(power_law(1.0, 1e12, 1e16)(a.get_egrid_had()))
+    evolve(a, 5)
+    pairs = a.get_pairs_pion_dalitz()
+    assert pairs.any()
+    np.testing.assert_array_equal(pairs, a.get_pairs())
+    for origin in ("photopion", "proton_proton"):
+        assert not getattr(a, f"get_pairs_{origin}")().any()
+
+
+def test_parts_in_a_source_with_all_processes():
+    """Each part holds particles, and never more than its component. The pairs
+    of the pi0 Dalitz decays are in the components of the origins of their pi0.
+    The components still add up to the totals, because no sum takes a part.
+    Steps with parse_sed off do not evolve the parts. Once it is on again, they
+    start from zero, as the components do. So after one step, the neutrons of
+    the pp collisions are those of this step. That is the growth of all
+    neutrons (here from pp collisions to 1e-5) and the few that leave."""
+    a = hadronic_source(
+        100.0,
+        6,
+        1e10,
+        pp=True,
+        quantum_syn=True,
+        quantum_syn_cooling=True,
+        pp_emission_pi0_into_cascade=True,
+    )
+    origins = ("photopion", "proton_proton", "annihilation")
+    photons = ("photo_pion", "proton_proton", "annihilation")
+    rows = [(p, (w,)) for d in PARTS.values() for p, w in d.items()]
+    rows.append(
+        ("get_pairs_pion_dalitz", tuple(f"get_pairs_{o}" for o in origins))
+    )
+    rows += [
+        (
+            f"get_photons_pion_dalitz_pairs_{k}",
+            tuple(f"get_photons_{o}_pairs_{k}" for o in photons),
+        )
+        for k in ("syn", "compton", "syn_compton")
+    ]
+    get = lambda names: sum(np.asarray(getattr(a, n)()) for n in names)
+    for restart in (False, True):
+        if restart:
+            a.set_process_parse_sed(False)
+            evolve(a, 1)
+            before = number(a.get_neutrons())
+            a.set_process_parse_sed(True)
+            evolve(a, 1)
+        for part, wholes in rows:
+            n, whole = get((part,)), get(wholes)
+            assert np.all(n >= 0) and n.any(), part
+            assert np.all(n <= whole * (1 + 1e-12)), part
+        if not restart:
+            pairs = PAIR_COMPONENTS + ("get_electrons_neutron_decay",)
+            for total, names, rtol in (
+                ("get_pairs", pairs, 1e-11),
+                ("get_photons_except_injected", PHOTON_COMPONENTS, SUM_RTOL),
+            ):
+                n = get((total,))
+                sig = n > 1e-12 * n.max()
+                np.testing.assert_allclose(
+                    get(names)[sig], n[sig], rtol=rtol, err_msg=total
+                )
+    grown = number(a.get_neutrons()) - before
+    assert grown < number(a.get_neutrons_proton_proton()) < 1.1 * grown

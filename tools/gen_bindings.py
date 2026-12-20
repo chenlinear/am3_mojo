@@ -457,9 +457,10 @@ PAIRS_OF_PHOTONS = (
     "for pair produced electrons and positrons\n"
     "It also holds the e+- of magnetic pair production"
     " (`set_process_magnetic_pair_production`) and of double pair production"
-    "\n(`set_process_double_pair_production`). It holds the e+- of the decays"
-    " of the muons and pions of the\nphoton-photon origin too"
-    " (`get_muons_gamma_gamma`, `get_photons_pi0_decay_gamma_gamma`).\n",
+    "\n(`set_process_double_pair_production`). `get_pairs_magnetic` and"
+    " `get_pairs_double` give each of these alone.\nIt holds the e+- of the"
+    " decays of the muons and pions of the photon-photon origin too"
+    "\n(`get_muons_gamma_gamma`, `get_photons_pi0_decay_gamma_gamma`).\n",
 )
 PAIR_EMISSION_DECAY = (
     " [s]\n",

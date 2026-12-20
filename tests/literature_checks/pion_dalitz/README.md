@@ -84,7 +84,7 @@ The function `dalitz_tables` in [pion_dalitz.mojo](../../../src/am3_mojo/physics
 
 The method `PionDecay.Calc_PItoG` in [pions.mojo](../../../src/am3_mojo/physics/decay/pions.mojo) makes the photons of the $\pi^0$ of a step. With the Dalitz decay, the share $1 - {B}$ of the pions makes two photons each, as in AM³. The share $B$ makes one photon each, with the table of the Dalitz photons. So a pion makes $2 - {B}$ photons. The method `PionDecay.Calc_PItoE` makes the positrons of the share $B$, and the electrons are as many.
 
-The pairs join the $\mathrm{e}^\pm$ of the decays of their origin: the components `AM3.get_pairs_photopion` and `AM3.get_pairs_proton_proton` in [am3class.mojo](../../../src/am3_mojo/api/am3class.mojo). The method `AM3.set_process_pion_dalitz_decay` switches the decay. It is on by default, and it acts only with the hadronic processes and the decay of the pions.
+The pairs join the $\mathrm{e}^\pm$ of the decays of their origin: the components `AM3.get_pairs_photopion` and `AM3.get_pairs_proton_proton` in [am3class.mojo](../../../src/am3_mojo/api/am3class.mojo). `AM3.get_pairs_pion_dalitz` gives the pairs of all origins. The method `AM3.set_process_pion_dalitz_decay` switches the decay. It is on by default, and it acts only with the hadronic processes and the decay of the pions.
 
 ### The photons of the proton-proton collisions
 

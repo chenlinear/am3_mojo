@@ -8,6 +8,7 @@ at_once_product or DecayBranch out of physics/decay/. PR_* and CP_* stay
 beside them, because they are the ids of the coefficient blocks of the
 manager."""
 
+from am3_mojo.model.particles import IN_HYPERONS
 from am3_mojo.utils.constants import (
     MASS_A1,
     MASS_D,
@@ -260,6 +261,13 @@ def x_mass(x: Int) -> Float64:
         MASS_LC,
     ]
     return m[x]
+
+
+@inline(.always)
+def in_hyperon(x: Int) -> Int:
+    """The place of the hyperon x in Injection.inj_at_once. Its antiparticle
+    follows it."""
+    return IN_HYPERONS + 2 * (x - X_LAM)
 
 
 struct DecayBranch(Copyable, Movable):

@@ -1,6 +1,8 @@
 """The figures' labels are matplotlib mathtext, with upright Latin particle
 symbols as in the README."""
 
+import os
+
 import numpy as np
 import matplotlib
 
@@ -35,3 +37,12 @@ def rel(ref, x, E=None):
     sig = checked(ref, x, FLOOR, E)
     out[sig] = two_sided(ref[sig], x[sig])
     return np.where(out == 0.0, IDENT, out)
+
+
+def save(fig, outdir, name):
+    """The README shows the PNG. The PDF holds the same figure as vector
+    graphics, which stay sharp at any size."""
+    paths = [os.path.join(outdir, name + ext) for ext in (".png", ".pdf")]
+    for path in paths:
+        fig.savefig(path, dpi=130, bbox_inches="tight")
+    return paths

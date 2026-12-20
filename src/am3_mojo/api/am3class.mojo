@@ -19,6 +19,15 @@ from am3_mojo.physics.propagation.neutrino_oscillation import (
     N_FLAVORS,
     oscillation_probabilities,
 )
+from am3_mojo.model.decay_particles import (
+    X_LAM,
+    X_SIG0,
+    X_SIGM,
+    X_SIGP,
+    X_XI0,
+    X_XIM,
+    in_hyperon,
+)
 from am3_mojo.model.particles import *
 from am3_mojo.physics.source_region.expansion import Expansion
 from am3_mojo.simulation.coeff_ids import *
@@ -50,6 +59,9 @@ comptime NU_ETA_PP = 14
 comptime NU_HYPERON_PP = 15
 comptime NU_CHARM_PG = 16
 comptime NU_CHARM_PP = 17
+comptime NU_HADRONS_GG = 18
+comptime NU_LOW_PP = 19
+comptime NU_BOTTOM_PP = 20
 
 
 @fieldwise_init
@@ -819,6 +831,7 @@ struct AM3(Defaultable, Movable, Writable):
             else:
                 ids.append(P_neutrino_tau_Cpg + k)
                 ids.append(P_neutrino_tau_Cpp + k)
+                ids.append(P_neutrino_tau_in + k)
         elif c == NU_PG or c == NU_PP:
             var pp = c == NU_PP
             if a == 2:
@@ -877,6 +890,10 @@ struct AM3(Defaultable, Movable, Writable):
                     )
                     + k
                 )
+        elif c == NU_BOTTOM_PP:
+            ids.append(
+                P_neutrino_el_Bpp + f if a < 2 else P_neutrino_tau_Bpp + k
+            )
         elif a < 2:
             var block = P_neutrino_el_Ypp
             if c == NU_MUON_PG:
@@ -893,6 +910,10 @@ struct AM3(Defaultable, Movable, Writable):
                 block = P_neutrino_el_Epg
             elif c == NU_ETA_PP:
                 block = P_neutrino_el_Epp
+            elif c == NU_HADRONS_GG:
+                block = P_neutrino_el_Hgg
+            elif c == NU_LOW_PP:
+                block = P_neutrino_el_Lpp
             ids.append(block + f)
         var res = zeros(len(self.sim.dat.n[P_neutrino_el]))
         for id in ids:
@@ -2510,6 +2531,23 @@ struct AM3(Defaultable, Movable, Writable):
         self.cooling_keys[k] = key^
         return k
 
+    def _inject_at_once(mut self, s: Int, InputArray: Vec) raises:
+        assign_divided(self.sim.oInj.inj_at_once[s], InputArray, 1.0)
+        self.sim.oInj.at_once_changed = True
+        self.sim.oInj.in_used = True
+
+    def _inject_charm(mut self, s: Int, InputArray: Vec) raises:
+        assign_divided(self.sim.oInj.inj_charm[s], InputArray, 1.0)
+        self.sim.oInj.in_used = True
+
+    def _inject_kaons(mut self, s: Int, InputArray: Vec) raises:
+        assign_divided(self.sim.oInj.inj_kaons[s], InputArray, 1.0)
+        self.sim.oInj.in_used = True
+
+    def _inject_tau_neutrinos(mut self, k: Int, InputArray: Vec) raises:
+        assign_divided(self.sim.oInj.inj_nutau[k], InputArray, 1.0)
+        self.sim.oInj.in_used = True
+
     def _kaon_cooling_solver(mut self) raises -> Int:
         """The photo-hadronic, pp and charm-decay kaons all have the same
         settings. So the K+ solver of the first population that the last step
@@ -2524,6 +2562,50 @@ struct AM3(Defaultable, Movable, Writable):
                 return self.sim.cooling_solver(k)
         return self._current_cooling(kaon_solver(KP))
 
+    def _set_charm(mut self, s: Int, InputArray: Vec) raises:
+        var old = self.sim.dat.n[P_charm + s].copy()
+        assign_divided(self.sim.dat.n[P_charm + s], InputArray, 1.0)
+        self.sim.share_out(
+            [P_charm_pg + s, P_charm_pp + s],
+            P_charm_in + s,
+            old,
+            InputArray,
+            [P_charm_Bpp + s],
+        )
+        self.sim.oInj.in_used = True
+
+    def _set_kaons(mut self, s: Int, InputArray: Vec) raises:
+        var old = self.sim.dat.n[P_kaon_plus + s].copy()
+        assign_divided(self.sim.dat.n[P_kaon_plus + s], InputArray, 1.0)
+        self.sim.share_out(
+            [
+                P_kaon_plus_pg + s,
+                P_kaon_plus_pp + s,
+                P_kaon_plus_Cpg + s,
+                P_kaon_plus_Cpp + s,
+            ],
+            P_kaon_plus_in + s,
+            old,
+            InputArray,
+            [P_kaon_plus_Bpp + s],
+        )
+        self.sim.oInj.in_used = True
+
+    def _set_tau_neutrinos(mut self, k: Int, InputArray: Vec) raises:
+        # No array holds the total of the nu_tau (_nu). So the check of
+        # assign_divided needs a copy.
+        var old = self._nu(NU_TOTAL, 2, k == 1)
+        var new = old.copy()
+        assign_divided(new, InputArray, 1.0)
+        self.sim.share_out(
+            [P_neutrino_tau_Cpg + k, P_neutrino_tau_Cpp + k],
+            P_neutrino_tau_in + k,
+            old,
+            new,
+            [P_neutrino_tau_Bpp + k],
+        )
+        self.sim.oInj.in_used = True
+
     def get_anti_D_zero(mut self) -> Vec:
         return self.sim.dat.n[P_charm + CD0B].copy()
 
@@ -2535,6 +2617,12 @@ struct AM3(Defaultable, Movable, Writable):
         for s in range(1, N_CHARM):
             for i in range(len(res)):
                 res[i] += self.sim.dat.n[P_charm + s][i]
+        return res^
+
+    def get_charm_hadrons_bottom_decay_proton_proton(mut self) -> Vec:
+        var res = self.sim.dat.n[P_charm_Bpp].copy()
+        for s in range(1, N_CHARM):
+            self._add_into(res, P_charm_Bpp + s)
         return res^
 
     def get_cold_electron_density(mut self) -> Float64:
@@ -2557,6 +2645,11 @@ struct AM3(Defaultable, Movable, Writable):
 
     def get_Ds_plus(mut self) -> Vec:
         return self.sim.dat.n[P_charm + CDSP].copy()
+
+    def get_electron_anti_neutrinos_bottom_decay_proton_proton(
+        mut self, oscillated: Bool = False
+    ) -> Vec:
+        return self._nu_flavor(NU_BOTTOM_PP, 0, True, oscillated)
 
     def get_electron_anti_neutrinos_charm_decay_photopion(
         mut self, oscillated: Bool = False
@@ -2582,6 +2675,11 @@ struct AM3(Defaultable, Movable, Writable):
         mut self, oscillated: Bool = False
     ) -> Vec:
         return self._nu_flavor(NU_GG, 0, True, oscillated)
+
+    def get_electron_anti_neutrinos_gamma_gamma_hadrons(
+        mut self, oscillated: Bool = False
+    ) -> Vec:
+        return self._nu_flavor(NU_HADRONS_GG, 0, True, oscillated)
 
     def get_electron_anti_neutrinos_hyperon_decay_proton_proton(
         mut self, oscillated: Bool = False
@@ -2633,6 +2731,16 @@ struct AM3(Defaultable, Movable, Writable):
     ) -> Vec:
         return self._nu_flavor(NU_PION_PP, 0, True, oscillated)
 
+    def get_electron_anti_neutrinos_proton_proton_low_energy(
+        mut self, oscillated: Bool = False
+    ) -> Vec:
+        return self._nu_flavor(NU_LOW_PP, 0, True, oscillated)
+
+    def get_electron_neutrinos_bottom_decay_proton_proton(
+        mut self, oscillated: Bool = False
+    ) -> Vec:
+        return self._nu_flavor(NU_BOTTOM_PP, 0, False, oscillated)
+
     def get_electron_neutrinos_charm_decay_photopion(
         mut self, oscillated: Bool = False
     ) -> Vec:
@@ -2657,6 +2765,11 @@ struct AM3(Defaultable, Movable, Writable):
         mut self, oscillated: Bool = False
     ) -> Vec:
         return self._nu_flavor(NU_GG, 0, False, oscillated)
+
+    def get_electron_neutrinos_gamma_gamma_hadrons(
+        mut self, oscillated: Bool = False
+    ) -> Vec:
+        return self._nu_flavor(NU_HADRONS_GG, 0, False, oscillated)
 
     def get_electron_neutrinos_hyperon_decay_proton_proton(
         mut self, oscillated: Bool = False
@@ -2703,8 +2816,118 @@ struct AM3(Defaultable, Movable, Writable):
     ) -> Vec:
         return self._nu_flavor(NU_PION_PP, 0, False, oscillated)
 
+    def get_electron_neutrinos_proton_proton_low_energy(
+        mut self, oscillated: Bool = False
+    ) -> Vec:
+        return self._nu_flavor(NU_LOW_PP, 0, False, oscillated)
+
     def get_electrons_neutron_decay(mut self) -> Vec:
         return scaled(self.sim.dat.n[P_pairs_ndec], N_SSC)
+
+    def get_injection_rate_anti_B_zero(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_bottom(BB0) + 1].copy()
+
+    def get_injection_rate_anti_Bs_zero(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_bottom(BBS) + 1].copy()
+
+    def get_injection_rate_anti_D_zero(mut self) -> Vec:
+        return self.sim.oInj.inj_charm[CD0B].copy()
+
+    def get_injection_rate_anti_Lambda(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_hyperon(X_LAM) + 1].copy()
+
+    def get_injection_rate_anti_Lambda_b_zero(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_bottom(BLB)].copy()
+
+    def get_injection_rate_anti_Lambda_c_minus(mut self) -> Vec:
+        return self.sim.oInj.inj_charm[CLCB].copy()
+
+    def get_injection_rate_anti_Sigma_minus(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_hyperon(X_SIGP) + 1].copy()
+
+    def get_injection_rate_anti_Sigma_plus(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_hyperon(X_SIGM) + 1].copy()
+
+    def get_injection_rate_anti_Sigma_zero(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_hyperon(X_SIG0) + 1].copy()
+
+    def get_injection_rate_anti_Xi_plus(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_hyperon(X_XIM) + 1].copy()
+
+    def get_injection_rate_anti_Xi_zero(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_hyperon(X_XI0) + 1].copy()
+
+    def get_injection_rate_B_minus(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_bottom(BBP) + 1].copy()
+
+    def get_injection_rate_B_plus(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_bottom(BBP)].copy()
+
+    def get_injection_rate_B_zero(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_bottom(BB0)].copy()
+
+    def get_injection_rate_Bs_zero(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_bottom(BBS)].copy()
+
+    def get_injection_rate_D_minus(mut self) -> Vec:
+        return self.sim.oInj.inj_charm[CDM].copy()
+
+    def get_injection_rate_D_plus(mut self) -> Vec:
+        return self.sim.oInj.inj_charm[CDP].copy()
+
+    def get_injection_rate_D_zero(mut self) -> Vec:
+        return self.sim.oInj.inj_charm[CD0].copy()
+
+    def get_injection_rate_Ds_minus(mut self) -> Vec:
+        return self.sim.oInj.inj_charm[CDSM].copy()
+
+    def get_injection_rate_Ds_plus(mut self) -> Vec:
+        return self.sim.oInj.inj_charm[CDSP].copy()
+
+    def get_injection_rate_eta(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[IN_ETA].copy()
+
+    def get_injection_rate_kaon_0L(mut self) -> Vec:
+        return self.sim.oInj.inj_kaons[KL].copy()
+
+    def get_injection_rate_kaon_0S(mut self) -> Vec:
+        return self.sim.oInj.inj_kaons[KS].copy()
+
+    def get_injection_rate_kaon_minus(mut self) -> Vec:
+        return self.sim.oInj.inj_kaons[KM].copy()
+
+    def get_injection_rate_kaon_plus(mut self) -> Vec:
+        return self.sim.oInj.inj_kaons[KP].copy()
+
+    def get_injection_rate_Lambda(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_hyperon(X_LAM)].copy()
+
+    def get_injection_rate_Lambda_b_zero(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_bottom(BLB) + 1].copy()
+
+    def get_injection_rate_Lambda_c_plus(mut self) -> Vec:
+        return self.sim.oInj.inj_charm[CLC].copy()
+
+    def get_injection_rate_Sigma_minus(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_hyperon(X_SIGM)].copy()
+
+    def get_injection_rate_Sigma_plus(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_hyperon(X_SIGP)].copy()
+
+    def get_injection_rate_Sigma_zero(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_hyperon(X_SIG0)].copy()
+
+    def get_injection_rate_tau_anti_neutrinos(mut self) -> Vec:
+        return self.sim.oInj.inj_nutau[1].copy()
+
+    def get_injection_rate_tau_neutrinos(mut self) -> Vec:
+        return self.sim.oInj.inj_nutau[0].copy()
+
+    def get_injection_rate_Xi_minus(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_hyperon(X_XIM)].copy()
+
+    def get_injection_rate_Xi_zero(mut self) -> Vec:
+        return self.sim.oInj.inj_at_once[in_hyperon(X_XI0)].copy()
 
     def get_kaon_0L(mut self) -> Vec:
         return self.sim.dat.n[P_kaon_0L].copy()
@@ -2738,6 +2961,11 @@ struct AM3(Defaultable, Movable, Writable):
     def get_mu_plus_right_gamma_gamma(mut self) -> Vec:
         return self.sim.dat.n[P_muon_plus_left_gg + 1].copy()
 
+    def get_muon_anti_neutrinos_bottom_decay_proton_proton(
+        mut self, oscillated: Bool = False
+    ) -> Vec:
+        return self._nu_flavor(NU_BOTTOM_PP, 1, True, oscillated)
+
     def get_muon_anti_neutrinos_charm_decay_photopion(
         mut self, oscillated: Bool = False
     ) -> Vec:
@@ -2762,6 +2990,11 @@ struct AM3(Defaultable, Movable, Writable):
         mut self, oscillated: Bool = False
     ) -> Vec:
         return self._nu_flavor(NU_GG, 1, True, oscillated)
+
+    def get_muon_anti_neutrinos_gamma_gamma_hadrons(
+        mut self, oscillated: Bool = False
+    ) -> Vec:
+        return self._nu_flavor(NU_HADRONS_GG, 1, True, oscillated)
 
     def get_muon_anti_neutrinos_hyperon_decay_proton_proton(
         mut self, oscillated: Bool = False
@@ -2813,6 +3046,16 @@ struct AM3(Defaultable, Movable, Writable):
     ) -> Vec:
         return self._nu_flavor(NU_PION_PP, 1, True, oscillated)
 
+    def get_muon_anti_neutrinos_proton_proton_low_energy(
+        mut self, oscillated: Bool = False
+    ) -> Vec:
+        return self._nu_flavor(NU_LOW_PP, 1, True, oscillated)
+
+    def get_muon_neutrinos_bottom_decay_proton_proton(
+        mut self, oscillated: Bool = False
+    ) -> Vec:
+        return self._nu_flavor(NU_BOTTOM_PP, 1, False, oscillated)
+
     def get_muon_neutrinos_charm_decay_photopion(
         mut self, oscillated: Bool = False
     ) -> Vec:
@@ -2837,6 +3080,11 @@ struct AM3(Defaultable, Movable, Writable):
         mut self, oscillated: Bool = False
     ) -> Vec:
         return self._nu_flavor(NU_GG, 1, False, oscillated)
+
+    def get_muon_neutrinos_gamma_gamma_hadrons(
+        mut self, oscillated: Bool = False
+    ) -> Vec:
+        return self._nu_flavor(NU_HADRONS_GG, 1, False, oscillated)
 
     def get_muon_neutrinos_hyperon_decay_proton_proton(
         mut self, oscillated: Bool = False
@@ -2883,6 +3131,11 @@ struct AM3(Defaultable, Movable, Writable):
     ) -> Vec:
         return self._nu_flavor(NU_PION_PP, 1, False, oscillated)
 
+    def get_muon_neutrinos_proton_proton_low_energy(
+        mut self, oscillated: Bool = False
+    ) -> Vec:
+        return self._nu_flavor(NU_LOW_PP, 1, False, oscillated)
+
     def get_muons_gamma_gamma(mut self) -> Vec:
         return summed(
             1.0,
@@ -2900,6 +3153,14 @@ struct AM3(Defaultable, Movable, Writable):
         var res = zeros(N_FLAVORS * N_FLAVORS)
         for k in range(N_FLAVORS * N_FLAVORS):
             res[k] = p[k]
+        return res^
+
+    def get_neutrinos_bottom_decay_proton_proton(mut self) -> Vec:
+        var res = self.sim.dat.n[P_neutrino_el_Bpp].copy()
+        for k in range(1, 4):
+            self._add_into(res, P_neutrino_el_Bpp + k)
+        for k in range(2):
+            self._add_into(res, P_neutrino_tau_Bpp + k)
         return res^
 
     def get_neutrinos_charm_decay_photopion(mut self) -> Vec:
@@ -2951,6 +3212,15 @@ struct AM3(Defaultable, Movable, Writable):
             self.get_electron_anti_neutrinos_gamma_gamma(),
             self.get_muon_neutrinos_gamma_gamma(),
             self.get_muon_anti_neutrinos_gamma_gamma(),
+        )
+
+    def get_neutrinos_gamma_gamma_hadrons(mut self) -> Vec:
+        return summed(
+            1.0,
+            self.sim.dat.n[P_neutrino_el_Hgg],
+            self.sim.dat.n[P_neutrino_el_Hgg + 1],
+            self.sim.dat.n[P_neutrino_el_Hgg + 2],
+            self.sim.dat.n[P_neutrino_el_Hgg + 3],
         )
 
     def get_neutrinos_hyperon_decay_proton_proton(mut self) -> Vec:
@@ -3028,6 +3298,27 @@ struct AM3(Defaultable, Movable, Writable):
             self.sim.dat.n[P_neutrino_mu_pidec_pp + 1],
         )
 
+    def get_neutrinos_proton_proton_low_energy(mut self) -> Vec:
+        return summed(
+            1.0,
+            self.sim.dat.n[P_neutrino_el_Lpp],
+            self.sim.dat.n[P_neutrino_el_Lpp + 1],
+            self.sim.dat.n[P_neutrino_el_Lpp + 2],
+            self.sim.dat.n[P_neutrino_el_Lpp + 3],
+        )
+
+    def get_neutrons_proton_proton(mut self) -> Vec:
+        return self.sim.dat.n[P_neutrons_pp].copy()
+
+    def get_pairs_double(mut self) -> Vec:
+        return scaled(self.sim.dat.n[P_pairs_dbl], N_SSC)
+
+    def get_pairs_magnetic(mut self) -> Vec:
+        return scaled(self.sim.dat.n[P_pairs_mag], N_SSC)
+
+    def get_pairs_pion_dalitz(mut self) -> Vec:
+        return scaled(self.sim.dat.n[P_pairs_dal], N_SSC)
+
     def get_pairs_target_gas(mut self) -> Vec:
         return scaled(self.sim.dat.n[P_pairs_gas], N_SSC)
 
@@ -3043,6 +3334,19 @@ struct AM3(Defaultable, Movable, Writable):
     def get_photons_charm_syn(mut self) -> Vec:
         return scaled(self.sim.dat.n[P_photons_csy], N_SSC)
 
+    def get_photons_double_pairs_compton(mut self) -> Vec:
+        return scaled(self.sim.dat.n[P_photons_dblic], N_SSC)
+
+    def get_photons_double_pairs_syn(mut self) -> Vec:
+        return scaled(self.sim.dat.n[P_photons_dblsy], N_SSC)
+
+    def get_photons_double_pairs_syn_compton(mut self) -> Vec:
+        return summed(
+            N_SSC,
+            self.sim.dat.n[P_photons_dblsy],
+            self.sim.dat.n[P_photons_dblic],
+        )
+
     def get_photons_gas_annihilation(mut self) -> Vec:
         return scaled(self.sim.dat.n[P_photons_gas_ann], N_SSC)
 
@@ -3054,6 +3358,19 @@ struct AM3(Defaultable, Movable, Writable):
 
     def get_photons_kaons_syn(mut self) -> Vec:
         return scaled(self.sim.dat.n[P_photons_ksy], N_SSC)
+
+    def get_photons_magnetic_pairs_compton(mut self) -> Vec:
+        return scaled(self.sim.dat.n[P_photons_magic], N_SSC)
+
+    def get_photons_magnetic_pairs_syn(mut self) -> Vec:
+        return scaled(self.sim.dat.n[P_photons_magsy], N_SSC)
+
+    def get_photons_magnetic_pairs_syn_compton(mut self) -> Vec:
+        return summed(
+            N_SSC,
+            self.sim.dat.n[P_photons_magsy],
+            self.sim.dat.n[P_photons_magic],
+        )
 
     def get_photons_neutron_decay_electrons_compton(mut self) -> Vec:
         return scaled(self.sim.dat.n[P_photons_ndecic], N_SSC)
@@ -3073,6 +3390,25 @@ struct AM3(Defaultable, Movable, Writable):
 
     def get_photons_pi0_decay_gamma_gamma(mut self) -> Vec:
         return scaled(self.sim.dat.n[P_photons_pi0_gg], N_SSC)
+
+    def get_photons_pi0_decay_gamma_gamma_hadrons(mut self) -> Vec:
+        return scaled(self.sim.dat.n[P_photons_pi0_Hgg], N_SSC)
+
+    def get_photons_pi0_decay_proton_proton_low_energy(mut self) -> Vec:
+        return scaled(self.sim.dat.n[P_photons_pi0_Lpp], N_SSC)
+
+    def get_photons_pion_dalitz_pairs_compton(mut self) -> Vec:
+        return scaled(self.sim.dat.n[P_photons_dalic], N_SSC)
+
+    def get_photons_pion_dalitz_pairs_syn(mut self) -> Vec:
+        return scaled(self.sim.dat.n[P_photons_dalsy], N_SSC)
+
+    def get_photons_pion_dalitz_pairs_syn_compton(mut self) -> Vec:
+        return summed(
+            N_SSC,
+            self.sim.dat.n[P_photons_dalsy],
+            self.sim.dat.n[P_photons_dalic],
+        )
 
     def get_photons_slow_electron_compton(mut self) -> Vec:
         return scaled(self.sim.dat.n[P_photons_slow_compton], N_SSC)
@@ -3106,14 +3442,40 @@ struct AM3(Defaultable, Movable, Writable):
     def get_pion_minus_gamma_gamma(mut self) -> Vec:
         return self.sim.dat.n[P_pion_minus_gg].copy()
 
+    def get_pion_minus_gamma_gamma_hadrons(mut self) -> Vec:
+        return self.sim.dat.n[P_pion_plus_Hgg + 1].copy()
+
+    def get_pion_minus_proton_proton_low_energy(mut self) -> Vec:
+        return self.sim.dat.n[P_pion_plus_Lpp + 1].copy()
+
     def get_pion_plus_gamma_gamma(mut self) -> Vec:
         return self.sim.dat.n[P_pion_plus_gg].copy()
+
+    def get_pion_plus_gamma_gamma_hadrons(mut self) -> Vec:
+        return self.sim.dat.n[P_pion_plus_Hgg].copy()
+
+    def get_pion_plus_proton_proton_low_energy(mut self) -> Vec:
+        return self.sim.dat.n[P_pion_plus_Lpp].copy()
 
     def get_pions_gamma_gamma(mut self) -> Vec:
         return summed(
             1.0,
             self.sim.dat.n[P_pion_plus_gg],
             self.sim.dat.n[P_pion_minus_gg],
+        )
+
+    def get_pions_gamma_gamma_hadrons(mut self) -> Vec:
+        return summed(
+            1.0,
+            self.sim.dat.n[P_pion_plus_Hgg],
+            self.sim.dat.n[P_pion_plus_Hgg + 1],
+        )
+
+    def get_pions_proton_proton_low_energy(mut self) -> Vec:
+        return summed(
+            1.0,
+            self.sim.dat.n[P_pion_plus_Lpp],
+            self.sim.dat.n[P_pion_plus_Lpp + 1],
         )
 
     def get_positronium_fraction(mut self) -> Float64:
@@ -3418,6 +3780,11 @@ struct AM3(Defaultable, Movable, Writable):
     def get_tau_anti_neutrinos(mut self, oscillated: Bool = False) -> Vec:
         return self._nu_flavor(NU_TOTAL, 2, True, oscillated)
 
+    def get_tau_anti_neutrinos_bottom_decay_proton_proton(
+        mut self, oscillated: Bool = False
+    ) -> Vec:
+        return self._nu_flavor(NU_BOTTOM_PP, 2, True, oscillated)
+
     def get_tau_anti_neutrinos_charm_decay_photopion(
         mut self, oscillated: Bool = False
     ) -> Vec:
@@ -3442,6 +3809,11 @@ struct AM3(Defaultable, Movable, Writable):
         mut self, oscillated: Bool = False
     ) -> Vec:
         return self._nu_flavor(NU_GG, 2, True, oscillated)
+
+    def get_tau_anti_neutrinos_gamma_gamma_hadrons(
+        mut self, oscillated: Bool = False
+    ) -> Vec:
+        return self._nu_flavor(NU_HADRONS_GG, 2, True, oscillated)
 
     def get_tau_anti_neutrinos_hyperon_decay_proton_proton(
         mut self, oscillated: Bool = False
@@ -3503,8 +3875,18 @@ struct AM3(Defaultable, Movable, Writable):
     ) -> Vec:
         return self._nu_flavor(NU_PP, 2, True, oscillated)
 
+    def get_tau_anti_neutrinos_proton_proton_low_energy(
+        mut self, oscillated: Bool = False
+    ) -> Vec:
+        return self._nu_flavor(NU_LOW_PP, 2, True, oscillated)
+
     def get_tau_neutrinos(mut self, oscillated: Bool = False) -> Vec:
         return self._nu_flavor(NU_TOTAL, 2, False, oscillated)
+
+    def get_tau_neutrinos_bottom_decay_proton_proton(
+        mut self, oscillated: Bool = False
+    ) -> Vec:
+        return self._nu_flavor(NU_BOTTOM_PP, 2, False, oscillated)
 
     def get_tau_neutrinos_charm_decay_photopion(
         mut self, oscillated: Bool = False
@@ -3530,6 +3912,11 @@ struct AM3(Defaultable, Movable, Writable):
         mut self, oscillated: Bool = False
     ) -> Vec:
         return self._nu_flavor(NU_GG, 2, False, oscillated)
+
+    def get_tau_neutrinos_gamma_gamma_hadrons(
+        mut self, oscillated: Bool = False
+    ) -> Vec:
+        return self._nu_flavor(NU_HADRONS_GG, 2, False, oscillated)
 
     def get_tau_neutrinos_hyperon_decay_proton_proton(
         mut self, oscillated: Bool = False
@@ -3583,6 +3970,164 @@ struct AM3(Defaultable, Movable, Writable):
         mut self, oscillated: Bool = False
     ) -> Vec:
         return self._nu_flavor(NU_PP, 2, False, oscillated)
+
+    def get_tau_neutrinos_proton_proton_low_energy(
+        mut self, oscillated: Bool = False
+    ) -> Vec:
+        return self._nu_flavor(NU_LOW_PP, 2, False, oscillated)
+
+    def set_current_densities_anti_D_zero(mut self, InputArray: Vec) raises:
+        self._set_charm(CD0B, InputArray)
+
+    def set_current_densities_anti_Lambda_c_minus(
+        mut self, InputArray: Vec
+    ) raises:
+        self._set_charm(CLCB, InputArray)
+
+    def set_current_densities_D_minus(mut self, InputArray: Vec) raises:
+        self._set_charm(CDM, InputArray)
+
+    def set_current_densities_D_plus(mut self, InputArray: Vec) raises:
+        self._set_charm(CDP, InputArray)
+
+    def set_current_densities_D_zero(mut self, InputArray: Vec) raises:
+        self._set_charm(CD0, InputArray)
+
+    def set_current_densities_Ds_minus(mut self, InputArray: Vec) raises:
+        self._set_charm(CDSM, InputArray)
+
+    def set_current_densities_Ds_plus(mut self, InputArray: Vec) raises:
+        self._set_charm(CDSP, InputArray)
+
+    def set_current_densities_kaon_0L(mut self, InputArray: Vec) raises:
+        self._set_kaons(KL, InputArray)
+
+    def set_current_densities_kaon_0S(mut self, InputArray: Vec) raises:
+        self._set_kaons(KS, InputArray)
+
+    def set_current_densities_kaon_minus(mut self, InputArray: Vec) raises:
+        self._set_kaons(KM, InputArray)
+
+    def set_current_densities_kaon_plus(mut self, InputArray: Vec) raises:
+        self._set_kaons(KP, InputArray)
+
+    def set_current_densities_Lambda_c_plus(mut self, InputArray: Vec) raises:
+        self._set_charm(CLC, InputArray)
+
+    def set_current_densities_tau_anti_neutrinos(
+        mut self, InputArray: Vec
+    ) raises:
+        self._set_tau_neutrinos(1, InputArray)
+
+    def set_current_densities_tau_neutrinos(mut self, InputArray: Vec) raises:
+        self._set_tau_neutrinos(0, InputArray)
+
+    def set_injection_rate_anti_B_zero(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_bottom(BB0) + 1, InputArray)
+
+    def set_injection_rate_anti_Bs_zero(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_bottom(BBS) + 1, InputArray)
+
+    def set_injection_rate_anti_D_zero(mut self, InputArray: Vec) raises:
+        self._inject_charm(CD0B, InputArray)
+
+    def set_injection_rate_anti_Lambda(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_hyperon(X_LAM) + 1, InputArray)
+
+    def set_injection_rate_anti_Lambda_b_zero(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_bottom(BLB), InputArray)
+
+    def set_injection_rate_anti_Lambda_c_minus(
+        mut self, InputArray: Vec
+    ) raises:
+        self._inject_charm(CLCB, InputArray)
+
+    def set_injection_rate_anti_Sigma_minus(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_hyperon(X_SIGP) + 1, InputArray)
+
+    def set_injection_rate_anti_Sigma_plus(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_hyperon(X_SIGM) + 1, InputArray)
+
+    def set_injection_rate_anti_Sigma_zero(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_hyperon(X_SIG0) + 1, InputArray)
+
+    def set_injection_rate_anti_Xi_plus(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_hyperon(X_XIM) + 1, InputArray)
+
+    def set_injection_rate_anti_Xi_zero(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_hyperon(X_XI0) + 1, InputArray)
+
+    def set_injection_rate_B_minus(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_bottom(BBP) + 1, InputArray)
+
+    def set_injection_rate_B_plus(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_bottom(BBP), InputArray)
+
+    def set_injection_rate_B_zero(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_bottom(BB0), InputArray)
+
+    def set_injection_rate_Bs_zero(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_bottom(BBS), InputArray)
+
+    def set_injection_rate_D_minus(mut self, InputArray: Vec) raises:
+        self._inject_charm(CDM, InputArray)
+
+    def set_injection_rate_D_plus(mut self, InputArray: Vec) raises:
+        self._inject_charm(CDP, InputArray)
+
+    def set_injection_rate_D_zero(mut self, InputArray: Vec) raises:
+        self._inject_charm(CD0, InputArray)
+
+    def set_injection_rate_Ds_minus(mut self, InputArray: Vec) raises:
+        self._inject_charm(CDSM, InputArray)
+
+    def set_injection_rate_Ds_plus(mut self, InputArray: Vec) raises:
+        self._inject_charm(CDSP, InputArray)
+
+    def set_injection_rate_eta(mut self, InputArray: Vec) raises:
+        self._inject_at_once(IN_ETA, InputArray)
+
+    def set_injection_rate_kaon_0L(mut self, InputArray: Vec) raises:
+        self._inject_kaons(KL, InputArray)
+
+    def set_injection_rate_kaon_0S(mut self, InputArray: Vec) raises:
+        self._inject_kaons(KS, InputArray)
+
+    def set_injection_rate_kaon_minus(mut self, InputArray: Vec) raises:
+        self._inject_kaons(KM, InputArray)
+
+    def set_injection_rate_kaon_plus(mut self, InputArray: Vec) raises:
+        self._inject_kaons(KP, InputArray)
+
+    def set_injection_rate_Lambda(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_hyperon(X_LAM), InputArray)
+
+    def set_injection_rate_Lambda_b_zero(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_bottom(BLB) + 1, InputArray)
+
+    def set_injection_rate_Lambda_c_plus(mut self, InputArray: Vec) raises:
+        self._inject_charm(CLC, InputArray)
+
+    def set_injection_rate_Sigma_minus(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_hyperon(X_SIGM), InputArray)
+
+    def set_injection_rate_Sigma_plus(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_hyperon(X_SIGP), InputArray)
+
+    def set_injection_rate_Sigma_zero(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_hyperon(X_SIG0), InputArray)
+
+    def set_injection_rate_tau_anti_neutrinos(mut self, InputArray: Vec) raises:
+        self._inject_tau_neutrinos(1, InputArray)
+
+    def set_injection_rate_tau_neutrinos(mut self, InputArray: Vec) raises:
+        self._inject_tau_neutrinos(0, InputArray)
+
+    def set_injection_rate_Xi_minus(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_hyperon(X_XIM), InputArray)
+
+    def set_injection_rate_Xi_zero(mut self, InputArray: Vec) raises:
+        self._inject_at_once(in_hyperon(X_XI0), InputArray)
 
     def set_neutrino_mass_ordering_inverted(mut self, new_value: Bool):
         self.inverted_mass_ordering = new_value

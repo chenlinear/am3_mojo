@@ -134,7 +134,7 @@ $$
 
 The number $h\bar N_\gamma$ is then exactly what the step loses, $N_\gamma(t) + S\Delta t - N_\gamma(t + \Delta t)$. Each of these photons leaves a pair with the probability $\tau/t_\mathrm{pair}$.
 
-The method `MagneticPairs.Calc_Magnetic_Pairs` in [pair_production.mojo](../../../src/am3_mojo/physics/magnetic_field/pair_production.mojo) computes $\bar N_\gamma$ and $Q$. The function `_shares_of_step` there gives $\phi$ and $\psi$. The method takes $S$ and the losses to the other processes from the step before. The methods `SimulationManager.Pass_Coeff_Phot` and `SimulationManager.Pass_Coeff_Lep` in [manager.mojo](../../../src/am3_mojo/simulation/manager.mojo) add the rate $1/t_\mathrm{pair}$ and the source $Q$ to the kinetic equations. The pairs join those of $\gamma\gamma \to \mathrm e^+\mathrm e^-$.
+The method `MagneticPairs.Calc_Magnetic_Pairs` in [pair_production.mojo](../../../src/am3_mojo/physics/magnetic_field/pair_production.mojo) computes $\bar N_\gamma$ and $Q$. The function `_shares_of_step` there gives $\phi$ and $\psi$. The method takes $S$ and the losses to the other processes from the step before. The methods `SimulationManager.Pass_Coeff_Phot` and `SimulationManager.Pass_Coeff_Lep` in [manager.mojo](../../../src/am3_mojo/simulation/manager.mojo) add the rate $1/t_\mathrm{pair}$ and the source $Q$ to the kinetic equations. The pairs join those of $\gamma\gamma \to \mathrm e^+\mathrm e^-$. `AM3.get_pairs_magnetic` in [am3class.mojo](../../../src/am3_mojo/api/am3class.mojo) gives them alone.
 
 ## The synchrotron photons need the quantum regime
 

@@ -1,9 +1,17 @@
 from std.utils.numerics import isinf
 from am3_mojo.model.arrays import AM3Arrays
+from am3_mojo.model.particles import N_CHARM, N_IN_AT_ONCE, N_KAON
 from am3_mojo.model.runparams import RunParams
-from am3_mojo.utils.buffers import Vec, fill_zero, resize_zero
+from am3_mojo.utils.buffers import Vec, any_nonzero, fill_zero, resize_zero
 from am3_mojo.utils.constants import GEV_PER_ERG, MASS_E, MEC2_EV, RATE_SSC
 from am3_mojo.utils.libm import c_exp, c_log, c_pow
+
+
+def injects(rates: List[Vec], first: Int = 0, end: Int = Int.max) -> Bool:
+    for s in range(first, min(end, len(rates))):
+        if any_nonzero(rates[s]):
+            return True
+    return False
 
 
 struct Injection(Copyable, Movable):
@@ -24,6 +32,20 @@ struct Injection(Copyable, Movable):
     var inj_electron: Vec
     var inj_positron: Vec
     var inj_photon: Vec
+    # The kaons and the charm hadrons are in the order of model/particles.mojo.
+    # The nu_tau comes before the anti-nu_tau.
+    var inj_kaons: List[Vec]
+    var inj_charm: List[Vec]
+    var inj_nutau: List[Vec]
+    # The hyperons, the bottom hadrons and the eta decay at once (IN_* of
+    # model/particles.mojo). The next step must compute their decay products
+    # again if a rate changed (physics/decay/injected.mojo).
+    var inj_at_once: List[Vec]
+    var at_once_changed: Bool
+    # The user called a setter of these species, of their injection or their
+    # density, after the last clear_am3. Before that, the steps need not look
+    # for such particles (SimulationManager._find_in_hadrons).
+    var in_used: Bool
     var electron_law: Bool
     var proton_law: Bool
 
@@ -45,8 +67,22 @@ struct Injection(Copyable, Movable):
         self.inj_electron = Vec()
         self.inj_positron = Vec()
         self.inj_photon = Vec()
+        self.inj_kaons = List[Vec]()
+        self.inj_charm = List[Vec]()
+        self.inj_nutau = List[Vec]()
+        self.inj_at_once = List[Vec]()
+        self.at_once_changed = False
+        self.in_used = False
         self.electron_law = False
         self.proton_law = False
+        for _ in range(N_KAON):
+            self.inj_kaons.append(Vec())
+        for _ in range(N_CHARM):
+            self.inj_charm.append(Vec())
+        for _ in range(2):
+            self.inj_nutau.append(Vec())
+        for _ in range(N_IN_AT_ONCE):
+            self.inj_at_once.append(Vec())
         self.clear_internal_arrays(dat)
 
     def clear_internal_arrays(mut self, dat: AM3Arrays):
@@ -66,6 +102,16 @@ struct Injection(Copyable, Movable):
         resize_zero(self.inj_electron, dat.nbins_lep)
         resize_zero(self.inj_positron, dat.nbins_lep)
         resize_zero(self.inj_photon, dat.nbins_pho)
+        for s in range(N_KAON):
+            resize_zero(self.inj_kaons[s], dat.nbins_had)
+        for s in range(N_CHARM):
+            resize_zero(self.inj_charm[s], dat.nbins_had)
+        for k in range(2):
+            resize_zero(self.inj_nutau[k], dat.nbins_nu)
+        for s in range(N_IN_AT_ONCE):
+            resize_zero(self.inj_at_once[s], dat.nbins_had)
+        self.at_once_changed = False
+        self.in_used = False
         self.electron_law = False
         self.proton_law = False
 

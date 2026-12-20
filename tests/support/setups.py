@@ -31,6 +31,20 @@ ADDED_LEPTONIC = (
     "double_pair_production",
     "gas_annihilation",
 )
+# With these off, the decays act alone on the hadrons.
+DECAY_ALONE = (
+    "photopion",
+    "pp",
+    "bethe_heitler",
+    "escape",
+    "expansion",
+    "adiabatic_cooling",
+    "electron_syn",
+    "electron_compton",
+    "annihilation",
+    "proton_syn",
+    "proton_compton",
+) + ADDED_LEPTONIC
 GAS_PHOTONS = ("gas_compton", "gas_pair_production")
 # The grid reaches 1e21 eV for the kaons of the highest proton energies.
 GRID_TO_1E21_EV = (1e-6, 1e2, 1e21)
@@ -265,3 +279,43 @@ PHOTON_COMPONENTS = (
     "get_photons_charm_syn",
     "get_photons_charm_compton",
 )
+
+# A part holds what one process adds to a component (model/particles.mojo). No
+# sum over the components takes it. Each process has the getters of its parts
+# and of their components.
+NEUTRINOS = ("neutrinos",) + tuple(
+    f"{flavor}_{kind}"
+    for flavor in ("electron", "muon", "tau")
+    for kind in ("neutrinos", "anti_neutrinos")
+)
+
+
+def _pair_parts(name):
+    return {f"get_pairs_{name}": "get_pairs_annihilation"} | {
+        f"get_photons_{name}_pairs_{k}": f"get_photons_annihilation_pairs_{k}"
+        for k in ("syn", "compton", "syn_compton")
+    }
+
+
+def _pion_parts(origin, name):
+    products = ("pions", "pion_plus", "pion_minus", "photons_pi0_decay")
+    return {
+        f"get_{p}_{origin}_{name}": f"get_{p}_{origin}"
+        for p in products + NEUTRINOS[:5]
+    }
+
+
+PARTS = {
+    "magnetic_pair_production": _pair_parts("magnetic"),
+    "double_pair_production": _pair_parts("double"),
+    "gamma_gamma_hadrons": _pion_parts("gamma_gamma", "hadrons"),
+    "pp_low_energy": _pion_parts("proton_proton", "low_energy"),
+    "pp_neutrons": {"get_neutrons_proton_proton": "get_neutrons"},
+    "bottom": {
+        "get_charm_hadrons_bottom_decay_proton_proton": "get_charm_hadrons"
+    }
+    | {
+        f"get_{nu}_bottom_decay_proton_proton": f"get_{nu}_charm_decay_proton_proton"
+        for nu in NEUTRINOS
+    },
+}

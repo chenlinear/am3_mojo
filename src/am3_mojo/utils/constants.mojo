@@ -279,6 +279,12 @@ comptime FRAG_B: Float64 = 0.360 / _FRAG_B_SUM
 comptime FRAG_B0: Float64 = 0.360 / _FRAG_B_SUM
 comptime FRAG_BS: Float64 = 0.0904 / _FRAG_B_SUM
 comptime FRAG_LB: Float64 = 0.187 / _FRAG_B_SUM
+# PDG 2026, Bottom Mesons Summary Table, p. 28, B0-anti-B0 mixing parameters:
+# chi_d (mixing probability) = 0.1849 +- 0.0010
+comptime MIX_B0: Float64 = 0.1849
+# PDG 2026, Bottom, Strange Mesons Summary Table, p. 1, B0_s-anti-B0_s mixing
+# parameters: chi_s = 0.499313 +- 0.000006
+comptime MIX_BS: Float64 = 0.499313
 
 # ==============================================================================
 # Neutrino oscillation

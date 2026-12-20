@@ -323,6 +323,8 @@ The terms follow AM³'s treatment of the other hadrons:
 
 The methods `SimulationManager._mk_kaon`, `SimulationManager._kaon_charm_escape_cooling` and `SimulationManager.Calc_K` in [manager.mojo](../../../src/am3_mojo/simulation/manager.mojo) set up and evolve the kaons as the table says. They take the masses and mean lives from `kaon_mass` and `kaon_lifetime` in [particles.mojo](../../../src/am3_mojo/model/particles.mojo). A kaon has the decay rate $1/{(\gamma\tau)}$, where $\gamma$ is its Lorentz factor.
 
+The kaons that the user sets or injects (`set_current_densities_kaon_plus`, `set_injection_rate_kaon_plus` and the setters of the other species) evolve in the same way. No interaction made them, so they have arrays of their own (`P_kaon_plus_in` in [particles.mojo](../../../src/am3_mojo/model/particles.mojo)), and only the totals take their decay products.
+
 The Thomson cross section of a charged particle scales as the inverse square of its mass. AM³'s solver holds the synchrotron loss as a rate (`SolverAlgorithm.compute_syn_ic` in [solver.mojo](../../../src/am3_mojo/solver/solver.mojo)). Above the Thomson regime, AM³'s Klein–Nishina treatment of inverse Compton applies. The emission of $\mathrm K^+$ and $\mathrm K^-$ uses AM³'s hadron synchrotron kernel (`SynP.Calc_SY_K` in [synchrotron.mojo](../../../src/am3_mojo/physics/magnetic_field/synchrotron.mojo)) and AM³'s step approximation of inverse Compton (`HadIC.Calc_KIC` in [inverse_compton.mojo](../../../src/am3_mojo/physics/electron_gamma/inverse_compton.mojo)).
 
 ## Decays

@@ -457,6 +457,7 @@ def _work(p: Pointer[DecayProducts, MutUntrackedOrigin], k: Int):
 struct DecayProducts(Copyable, Movable):
     var n_prod: Int
     var mate: List[Int]
+    var n_origins: Int
     var nh: Int
     var groups: List[DecayGroup]
     var rate: List[Vec]
@@ -477,16 +478,19 @@ struct DecayProducts(Copyable, Movable):
     var sums: List[Int]
     var res: List[FPtr]
 
-    def __init__(out self, n_prod: Int, var mate: List[Int]):
+    def __init__(out self, n_prod: Int, var mate: List[Int], n_origins: Int):
+        """One call sums the products of up to n_origins origins of the
+        parents, each with its own densities."""
         self.n_prod = n_prod
         self.mate = mate^
+        self.n_origins = n_origins
         self.nh = 0
         self.groups = List[DecayGroup]()
         var ns = len(self.mate)
         self.rate = List[Vec](length=ns, fill=Vec())
-        self.w = List[Vec](length=2 * ns, fill=Vec())
-        self.lo = List[Int](length=2 * ns, fill=0)
-        self.hi = List[Int](length=2 * ns, fill=0)
+        self.w = List[Vec](length=n_origins * ns, fill=Vec())
+        self.lo = List[Int](length=n_origins * ns, fill=0)
+        self.hi = List[Int](length=n_origins * ns, fill=0)
         self.run_first = 0
         self.run_stride = 0
         self.run_zeros = 0
@@ -522,7 +526,7 @@ struct DecayProducts(Copyable, Movable):
         var ns = len(self.mate)
         var entries = self.nh // SPLIT + 1
         var stride = SplitInputs(1, entries).stride
-        for k in range(2 * ns):
+        for k in range(self.n_origins * ns):
             self.w[k] = zeros(self.nh + 2 * PAD)
         var units = List[DecayUnit]()
         for p in range(self.n_prod):
@@ -578,7 +582,7 @@ struct DecayProducts(Copyable, Movable):
                 U.at = end + SUM_PAD
                 number += 1
                 end += U.rows + 2 * SUM_PAD
-        for o in range(2):
+        for o in range(self.n_origins):
             for kind in range(2):
                 var side = DecaySide(o, kind, ns, entries)
                 var most = 0

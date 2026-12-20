@@ -30,6 +30,7 @@ from am3_mojo.model.particles import (
     KM,
     KP,
     KS,
+    N_CHARM_ORIGINS,
     N_KAON,
     kaon_lifetime,
     kaon_mass,
@@ -437,7 +438,8 @@ struct KaonDecay(Copyable, Movable):
 
     def __init__(out self, verbose: Bool):
         self.verbose = verbose
-        self.sums = DecayProducts(N_KPROD, [KM, KP, KS, KL])
+        # The kaons of the charm decays have the origins of the charm hadrons.
+        self.sums = DecayProducts(N_KPROD, [KM, KP, KS, KL], N_CHARM_ORIGINS)
         self.nthreads = 1
         self.built_nh = -1
 
@@ -479,21 +481,19 @@ struct KaonDecay(Copyable, Movable):
     def Calc_KtoX(
         mut self,
         dat: AM3Arrays,
-        base0: Int,
-        base1: Int,
-        on0: Bool,
-        on1: Bool,
+        base: List[Int],
+        on: List[Bool],
         res: List[FPtr],
     ):
+        """The arguments are those of CharmDecay.Calc_CtoX."""
         if self.verbose:
             print("computing kaon decay terms")
         if not self.ready(dat):
             return
-        for o in range(2):
-            var base = base0 if o == 0 else base1
+        for o in range(self.sums.n_origins):
             var n = List[FPtr](capacity=N_KAON)
-            if on0 if o == 0 else on1:
+            if o < len(on) and on[o]:
                 for s in range(N_KAON):
-                    n.append(pd(dat.n[base + s]))
+                    n.append(pd(dat.n[base[o] + s]))
             self.sums.set_parents(o, n)
         self.sums.calculate(res, self.nthreads)
