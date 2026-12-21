@@ -23,7 +23,6 @@ from support.codata import C_CGS, ME_C2_EV, MP_C2_EV
 from support.paths import new_am3
 from support.runs import save_npz
 from support.scenarios import (
-    blazar_switches,
     dump_state,
     exotic_switches,
     leptohadronic_switches,
@@ -66,9 +65,6 @@ CONFIGS = [
     ),
 ]
 CONFIGS.append(dict(CONFIGS[0]))
-
-# The figures of tests/plots/plot_reuse.py show these set-ups.
-SETUPS = {"blazar": blazar_switches, "leptohadronic": leptohadronic_switches}
 
 
 def ssc_external_runs(a, c):
@@ -119,15 +115,19 @@ def exotic_runs(a, c):
         a.set_t_photon_extra_cooling(np.full(ng, 1e7 * c["t_exp"]))
 
 
-# tests/unit/test_reuse.py runs these set-ups. The switches of the blazar
-# set-up are among those of the leptohadronic one. The exotic set-up builds the
-# full gamma-gamma pair kernel, the one without the eight-bin approximation.
+# tests/unit/test_reuse.py runs these set-ups. The switches of blazar_simple are
+# among those of the leptohadronic set-up. The exotic set-up builds the full
+# gamma-gamma pair kernel, the one without the eight-bin approximation.
 UNIT_SETUPS = {
     "leptohadronic": leptohadronic_switches,
     "ssc_external": ssc_external_switches,
     "exotic": exotic_switches,
 }
-ALL_SETUPS = {**SETUPS, **UNIT_SETUPS}
+# The figures of tests/plots/plot_reuse.py show leptohadronic_all. Its runs 1 and
+# 4 are the scenario itself (tests/support/scenarios.py), because they have the
+# scenario's parameters and its number of steps.
+ALL_SETUPS = {"leptohadronic_all": leptohadronic_switches, **UNIT_SETUPS}
+STEPS = {"leptohadronic_all": 300}
 PER_RUN = {"ssc_external": ssc_external_runs, "exotic": exotic_runs}
 HALFWAY = {"exotic": lambda a, c: a.set_mag_field(0.1 * c["B"])}
 
@@ -138,7 +138,8 @@ def apply_config(a, c, set_escape=True):
         a.set_escape_timescale(c["t_esc"] * T_LC)
     a.set_expansion_timescale(c["t_exp"] * T_LC)
     set_target_gas(a, c["n_pp"])
-    a.set_solver_time_step(c["dt"] * T_LC)
+    # (in the order of leptohadronic_params, for the same bits)
+    a.set_solver_time_step(c["dt"] * R / C_CGS)
     L, emin, eb, emax, i1, i2 = c["e"]
     a.set_powerlaw_injection_parameters_electrons(
         V, L, emin * ME_C2_EV, eb * ME_C2_EV, emax * ME_C2_EV, i1, i2, 1.0
@@ -160,6 +161,7 @@ def main():
     )
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
+    n_steps = STEPS.get(args.setup, N_STEPS)
     mode, res, t_init, t_run, a = args.mode, {}, 0.0, 0.0, None
     for k, c in enumerate(CONFIGS):
         if mode == "fresh" or a is None:
@@ -174,8 +176,8 @@ def main():
         if args.setup in PER_RUN:
             PER_RUN[args.setup](a, c)
         t0 = time.perf_counter()
-        for s in range(N_STEPS):
-            if s == N_STEPS // 2 and args.setup in HALFWAY:
+        for s in range(n_steps):
+            if s == n_steps // 2 and args.setup in HALFWAY:
                 HALFWAY[args.setup](a, c)
             a.evolve_step()
         t_run += time.perf_counter() - t0

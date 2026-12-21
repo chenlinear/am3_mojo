@@ -5,8 +5,8 @@ The original has no criterion, because am3_mojo fixes its bugs
 (tests/reference/README.md).
 
 Where only one of the two codes has particles in a bin, the deviation is
-infinite. So the figures draw the deviations from OFF_SCALE up at the dotted
-line.
+infinite. So the figures draw the deviations from OFF_SCALE up at the top tick.
+A deviation of 0, the same bits in both codes, is at the bottom tick.
 
 The figures have no titles, because the README describes them.
 
@@ -19,6 +19,9 @@ Figures: results/plots/spectra_<scenario>, deviation_vs_time (.png and .pdf)
 import os, sys
 
 import numpy as np
+from matplotlib.legend_handler import HandlerTuple
+from matplotlib.lines import Line2D
+from matplotlib.ticker import MaxNLocator
 
 sys.path.insert(
     1, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -27,7 +30,22 @@ from support.compare import FLOOR, RTOL, deviations, grid_of, kind, merged
 from support.paths import published_dir
 from support.runs import cached_scenario, checkpoints
 from support.scenarios import SCENARIOS
-from deviation import IDENT, plt, rel, save
+from deviation import (
+    BAND,
+    C_MOJO,
+    E2_LABEL,
+    E_LABEL,
+    IDENT,
+    WIDTH,
+    code,
+    decades,
+    deviation_axis,
+    legend_below,
+    plt,
+    rel,
+    save,
+    tint,
+)
 
 # mojo-am3 and the C++ AM3 have no nu_tau.
 SPECIES = [
@@ -37,23 +55,33 @@ SPECIES = [
     (
         "get_neutrinos",
         "get_egrid_neutrinos",
-        r"$\nu_\mu + \bar{\nu}_\mu + \nu_e + \bar{\nu}_e$",
+        r"$\nu_e + \bar{\nu}_e + \nu_\mu + \bar{\nu}_\mu$",
     ),
 ]
-CRITERION = rf"criterion, C++ patched: $10^{{{round(np.log10(RTOL))}}}$"
 OFF_SCALE = 1e2
-OFF_SCALE_LABEL = r"$10^{2}$ or more, or $\infty$"
-C_MOJO, C_ORIGINAL = "#1f77b4", "#009e73"
-VS_PATCHED, VS_ORIGINAL = "am3_mojo vs C++ patched", "am3_mojo vs C++ original"
+C_ORIGINAL = "#d55e00"
+PALE = 0.45  # the share of the color in the lines of the first checkpoint
 # The original leaves these empty where the positrons are merged into the
 # electrons. It evolves only all pairs, which am3_mojo and the patched C++ split
 # into these.
 EMPTY_IN_ORIGINAL_IF_MERGED = ("get_electrons", "get_positrons")
 
 
-def mark_limits(ax):
-    ax.axhline(RTOL, color="r", lw=1.6, ls="--", label=CRITERION)
-    ax.axhline(OFF_SCALE, color="k", lw=1.0, ls=":", label=OFF_SCALE_LABEL)
+def draw_criterion(ax):
+    ax.axhline(RTOL, color="k", lw=0.8, ls=(0, (5, 2.5)), zorder=1.5)
+
+
+def deviation_key(ls="none"):
+    """The legend entries of the deviations, whose marks a line of the style
+    `ls` connects."""
+    mojo = dict(color=C_MOJO, marker="o", ms=2.6, ls=ls)
+    original = dict(color=C_ORIGINAL, marker="x", ms=3, ls=ls)
+    limit = dict(color="k", lw=0.8, ls=(0, (5, 2.5)))
+    return [
+        (Line2D([], [], **mojo), "am3_mojo vs. patched AM$^3$"),
+        (Line2D([], [], **original), "am3_mojo vs. original AM$^3$"),
+        (Line2D([], [], **limit), "criterion for patched AM$^3$"),
+    ]
 
 
 def worst_flux(R, T, step, original=False):
@@ -82,111 +110,91 @@ def worst_flux(R, T, step, original=False):
     return max(w, IDENT)
 
 
+def lines_of_codes(share):
+    """The lines of the patched AM3, the original AM3 and am3_mojo. They lie on
+    top of each other, so a wide, a thin and a broken line show all three."""
+    return (
+        dict(BAND, color=tint(BAND["color"], share)),
+        dict(color=tint(C_ORIGINAL, share), lw=0.9),
+        dict(color=tint(C_MOJO, share), lw=1.1, ls=(0, (3, 1.6))),
+    )
+
+
 def plot_scenario(sc, R, O, M, outdir):
     steps = checkpoints(R)
     first, last = steps[0], steps[-1]
+    at = lambda D, step, name: D[f"{step:06d}/{name}"]
+    # A scenario without hadrons has no panels for them.
+    species = [s for s in SPECIES if np.any(at(R, last, s[0]) > 0)]
     fig, axes = plt.subplots(
         2,
-        4,
-        figsize=(16.6, 7.2),
+        len(species),
+        figsize=(WIDTH, 3.35),
         sharex="col",
         layout="constrained",
-        gridspec_kw=dict(height_ratios=[3, 2.4]),
+        gridspec_kw=dict(height_ratios=[1.45, 1]),
     )
-    for c, (getter, grid, label) in enumerate(SPECIES):
+    for c, (getter, grid, label) in enumerate(species):
         ax, axd = axes[0, c], axes[1, c]
         # The photon and e+/- grids of the original differ, because of its
         # constants.
-        E, EO = R[f"{last:06d}/{grid}"], O[f"{last:06d}/{grid}"]
-        ref = R[f"{last:06d}/{getter}"]
-        ax.set_title(label)
-        ax.set_xscale("log")
-        axd.set_xlabel(r"$E$ [eV]")
-        if not np.any(ref > 0):
-            ax.text(
-                0.5,
-                0.5,
-                "not simulated\nin this scenario",
-                ha="center",
-                va="center",
-                transform=ax.transAxes,
-            )
-            for a in (ax, axd):
-                a.set(xticks=[], yticks=[])
-            continue
-        for step, alpha in ((first, 0.45), (last, 1.0)):
-            ax.loglog(
-                E,
-                E * R[f"{step:06d}/{getter}"],
-                color="k",
-                lw=5,
-                alpha=0.3 * alpha + 0.05,
-                label=f"C++ patched, step {step}",
-            )
-            ax.loglog(
-                EO,
-                EO * O[f"{step:06d}/{getter}"],
-                color=C_ORIGINAL,
-                lw=1.6,
-                alpha=alpha,
-                label=f"C++ original, step {step}",
-            )
-            ax.loglog(
-                E,
-                E * M[f"{step:06d}/{getter}"],
-                color=C_MOJO,
-                lw=2.2,
-                ls="--",
-                alpha=alpha,
-                label=f"am3_mojo, step {step}",
-            )
-        pk = np.max(E * ref)
+        E, EO = at(R, last, grid), at(O, last, grid)
+        ref, mojo = at(R, last, getter), at(M, last, getter)
+        for step, share in ((first, PALE), (last, 1)):
+            patched, original, dashed = lines_of_codes(share)
+            ax.loglog(E, E * at(R, step, getter), **patched)
+            ax.loglog(EO, EO * at(O, step, getter), **original)
+            ax.loglog(E, E * at(M, step, getter), **dashed)
         # The axis shows the range that the reference tests check.
+        pk = np.max(E * ref)
         ax.set_ylim(pk * FLOOR, pk * 10)
-        ax.grid(alpha=0.25)
-        mojo = M[f"{last:06d}/{getter}"]
-        axd.semilogy(
-            E,
-            np.minimum(rel(ref, mojo, E), OFF_SCALE),
-            ls="none",
-            marker=".",
-            ms=5,
-            color=C_MOJO,
-            label=VS_PATCHED,
-        )
-        axd.semilogy(
-            EO,
-            np.minimum(rel(O[f"{last:06d}/{getter}"], mojo, EO), OFF_SCALE),
-            ls="none",
-            marker="x",
-            ms=3.5,
-            mew=1.0,
-            color=C_ORIGINAL,
-            label=VS_ORIGINAL,
-        )
-        mark_limits(axd)
-        axd.set_ylim(IDENT / 5, OFF_SCALE * 5)
-        axd.set_yticks(10.0 ** np.arange(-18, 3, 4))
-        axd.grid(alpha=0.25)
-        if c == 0:
-            ax.set_ylabel(r"$E^2\,dN/dE\,dV$" + "\n" + r"[eV cm$^{-3}$]")
-            axd.set_ylabel(f"deviation\nat step {last}")
-    # Every panel has the same lines, so the figure has one legend below them.
-    c = next(c for c in range(4) if axes[0, c].get_legend_handles_labels()[0])
-    (h, l), (hd, ld) = (
-        axes[0, c].get_legend_handles_labels(),
-        axes[1, c].get_legend_handles_labels(),
+        decades(ax.yaxis)
+        ax.set_title(f"({'abcd'[c]})  {label}")
+        bins = []
+        for x, d, colour, marker, ms in (
+            (EO, rel(at(O, last, getter), mojo, EO), C_ORIGINAL, "x", 1.8),
+            (E, rel(ref, mojo, E), C_MOJO, "o", 1.1),
+        ):
+            axd.plot(
+                x,
+                np.minimum(d, OFF_SCALE),
+                ls="none",
+                marker=marker,
+                ms=ms,
+                mew=0.45,
+                color=colour,
+            )
+            bins.append(x[np.isfinite(d) | np.isinf(d)])
+        draw_criterion(axd)
+        deviation_axis(axd, (-14, -10, -6, -2), round(np.log10(OFF_SCALE)))
+        # The axis covers the bins that the criterion covers.
+        bins = np.concatenate(bins)
+        pad = (bins.max() / bins.min()) ** 0.03
+        axd.set_xlim(bins.min() / pad, bins.max() * pad)
+        decades(axd.xaxis)
+        axd.set_xlabel(E_LABEL)
+        if c:
+            axd.tick_params(labelleft=False)
+    axes[0, 0].set_ylabel(E2_LABEL)
+    axes[1, 0].set_ylabel(f"deviation at step {last}")
+    fig.align_ylabels()
+    samples = lambda share: tuple(
+        Line2D([], [], **line) for line in lines_of_codes(share)
     )
-    by_code = (0, 3, 1, 4, 2, 5)
-    fig.legend(
-        [h[i] for i in by_code] + hd,
-        [l[i] for i in by_code] + ld,
-        loc="outside lower center",
-        ncol=5,
-        fontsize=12,
+    codes = ("C++ AM$^3$, patched", "C++ AM$^3$, original", "am3_mojo")
+    key = [
+        *zip(samples(1), codes),
+        (samples(PALE), f"pale: step {first}"),
+        (samples(1), f"dark: step {last}"),
+        (Line2D([], [], ls="none"), ""),  # (fills the second column)
+        *deviation_key(),
+    ]
+    legend_below(
+        fig,
+        *zip(*key),
+        ncol=3,
+        handler_map={tuple: HandlerTuple(ndivide=None, pad=0.3)},
     )
-    # This pad (in inches) leaves some room above the legend.
-    fig.get_layout_engine().set(h_pad=0.1)
     written = save(fig, outdir, f"spectra_{sc}")
     plt.close(fig)
     return written
@@ -198,11 +206,11 @@ def main():
     fig, axes = plt.subplots(
         1,
         len(SCENARIOS),
-        figsize=(4.15 * len(SCENARIOS), 4.3),
+        figsize=(WIDTH, 1.9),
         sharey=True,
         layout="constrained",
     )
-    for ax, sc in zip(axes, SCENARIOS):
+    for c, (ax, sc) in enumerate(zip(axes, SCENARIOS)):
         R, O, M = (
             cached_scenario("cpp-fixed", sc),
             cached_scenario("cpp", sc),
@@ -210,35 +218,30 @@ def main():
         )
         written += plot_scenario(sc, R, O, M, outdir)
         steps = checkpoints(R)
-        ax.semilogy(
-            steps,
-            [min(worst_flux(R, M, s), OFF_SCALE) for s in steps],
-            "o-",
-            color=C_MOJO,
-            label=VS_PATCHED,
-        )
-        ax.semilogy(
-            steps,
-            [min(worst_flux(O, M, s, original=True), OFF_SCALE) for s in steps],
-            "x-",
-            color=C_ORIGINAL,
-            label=VS_ORIGINAL,
-        )
-        mark_limits(ax)
-        ax.set_title(sc)
+        for reference, original, colour, marker, ms in (
+            (R, False, C_MOJO, "o", 2.6),
+            (O, True, C_ORIGINAL, "x", 3),
+        ):
+            ax.semilogy(
+                steps,
+                [
+                    min(worst_flux(reference, M, s, original), OFF_SCALE)
+                    for s in steps
+                ],
+                marker=marker,
+                ms=ms,
+                color=colour,
+            )
+        draw_criterion(ax)
+        ax.set_title(f"({'abcd'[c]})  {code(sc)}")
         ax.set_xlabel("time step")
-        ax.set_ylim(1e-9, OFF_SCALE * 5)
-        ax.grid(alpha=0.25)
-    axes[0].set_yticks(10.0 ** np.arange(-8, 3, 2))
-    axes[0].set_ylabel("worst deviation\nover all fluxes")
-    fig.legend(
-        *axes[0].get_legend_handles_labels(),
-        loc="outside lower center",
-        ncol=4,
-        fontsize=12,
-    )
-    # This pad (in inches) leaves some room above the legend.
-    fig.get_layout_engine().set(h_pad=0.1)
+        ax.set_xlim(0, 1.08 * steps[-1])
+        ax.xaxis.set_major_locator(MaxNLocator(4, steps=[1, 2, 4, 5, 10]))
+        deviation_axis(
+            ax, (-6, -4, -2, 0), round(np.log10(OFF_SCALE)), zero=False
+        )
+    axes[0].set_ylabel("worst deviation")
+    legend_below(fig, *zip(*deviation_key("-")), ncol=3)
     written += save(fig, outdir, "deviation_vs_time")
     print("\n".join(written))
 

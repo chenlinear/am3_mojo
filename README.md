@@ -37,7 +37,7 @@ You can install am3_mojo in two ways. Most users need only the first.
 | Mojo | installed by pip (see below) | installed by `uv sync` |
 | C/C++ compiler | a C compiler (Mojo uses it to link) | needed (to link, and to build the C++ reference) |
 
-am3_mojo needs macOS on Apple Silicon or Linux on x86-64 or ARM64. All its tests pass on:
+am3_mojo needs macOS on Apple Silicon or Linux on ARM64 or x86-64. All its tests pass on:
 - macOS 27 (Apple M5).
 - Ubuntu 22.04 on ARM64, in a virtual machine on that Mac: [Lima](https://github.com/lima-vm/lima) 2.3.1 with Apple's Virtualization framework.
 - Ubuntu 22.04 on x86-64, in the same virtual machine, compiled for `x86-64-v3` (see below).
@@ -71,7 +71,7 @@ On an older CPU, this installation can stop with "Illegal instruction". If you u
 AM3_MOJO_TARGET_CPU=x86-64-v3 pip install ./am3_mojo
 ```
 
-`x86-64-v3` is for all x86-64 CPUs that Mojo supports, `neoverse-n1` is for all ARM64 CPUs, and `apple-m1` is for all Apple Silicon Macs. `make` reads the same variable. When the variable changes, `make` compiles the module again. So set it for each `make` command.
+`apple-m1` is for all Apple Silicon Macs that Mojo supports, `neoverse-n1` is for all ARM64 CPUs, and `x86-64-v3` is for all x86-64 CPUs. `make` reads the same variable. When the variable changes, `make` compiles the module again. So set it for each `make` command.
 
 pip also installs `numpy` and `mojo-compiler==1.3.0`. am3_mojo loads the Mojo runtime libraries from the `mojo-compiler` of its own `site-packages` only (`tools/mojo_build_backend.py` tells why). So keep both packages in one environment.
 
@@ -131,13 +131,15 @@ for p in parameter_sets:
         a.evolve_step()
 ```
 
-A reused object returns the same values as a fresh object in every getter, bit for bit (`tests/unit/test_reuse.py`). The first figure shows two set-ups, the blazar set-up (filled markers) and the leptohadronic set-up (open markers). The other two show the single runs of these set-ups.
+A reused object returns the same values as a fresh object in every getter, bit for bit (`tests/unit/test_reuse.py`). The figures show `leptohadronic_all`, one of the simulations of the [comparison with AM³](#reference-comparison). A single object makes four runs. Run 1 is the simulation itself (`tests/support/scenarios.py`), runs 2 and 3 have other parameters, and run 4 repeats run 1.
 
-![Kernel reuse: differences and set-up time](results/plots/reuse_summary.png)
+Two kinds of runs are wrong on purpose. One leaves out `clear_am3()`, and the other does not set the escape again after `clear_am3()`. The gray squares and the thin gray lines give the scale. They show the deviation of am3_mojo without the added processes from the [patched C++ AM³](#reference-comparison).
 
-![Kernel reuse, blazar set-up](results/plots/reuse_blazar.png)
+![Kernel reuse: deviations and times](results/plots/reuse_summary.png)
 
-![Kernel reuse, leptohadronic set-up](results/plots/reuse_leptohadronic.png)
+The second figure shows the photons of each run (top) and their deviations (bottom). The blue points at the bottom hold the photons, $\mathrm e^\pm$, protons and neutrinos.
+
+![Kernel reuse in leptohadronic_all](results/plots/reuse_leptohadronic.png)
 
 <a id="added-processes"></a>
 ## The added processes
@@ -195,15 +197,13 @@ Each added process has a folder in [tests/literature_checks/](tests/literature_c
 
 ![Effect of the added processes](results/plots/added_processes_leptohadronic_all.png)
 
-The broken lines are the components of the run with the added processes. In each panel but that of the three flavors, they add up to the total (blue), except those that are a part of another line:
+The broken lines are the components of the run with the added processes. In each panel but (d), they add up to the total (blue), except those that are a part of another line:
 - The neutrinos of the bottom hadrons are a part of those of the charm hadrons of $\mathrm{pp}$ collisions.
 - The neutrinos of $\gamma\gamma \to$ hadrons are a part of those of all $\gamma\gamma$ collisions.
 - The neutrinos of protons below 11 GeV are a part of those of all $\mathrm{pp}$ collisions.
 - The decay $\pi^0 \to \mathrm e^+\mathrm e^-\gamma$ makes $\mathrm e^\pm$. Their photons are a part of those of the decays in $\mathrm p\gamma$ interactions and $\mathrm{pp}$ collisions.
 
-The $\gamma$ panel splits all photons by the particles and processes that make them. The last panel splits the synchrotron and inverse-Compton photons of the $\mathrm e^\pm$ by the origin of the $\mathrm e^\pm$.
-
-Each added process that makes particles has a line, with one exception: the neutrons of $\mathrm{pp}$ collisions are in the lines of $\mathrm n \to \mathrm p\thinspace\mathrm e^-\bar\nu_e$, which hold the neutrons of all origins. The Coulomb losses make no particles.
+Each added process that makes particles has a line, with one exception: the neutrons of $\mathrm{pp}$ collisions are in the lines of $\mathrm n \to \mathrm p\thinspace\mathrm e^-\bar\nu_e$, which hold the neutrons of all origins. The Coulomb losses make no particles. The photons of the charm hadrons, and those of the $\pi^0$ from $\gamma\gamma$ collisions, lie below the range of panel (e). So its legend leaves them out.
 
 Kaon decays extend the $\nu_e$ and $\nu_\mu$ spectra beyond the cutoff of AM³. At the highest energies, pions and muons lose their energy to synchrotron radiation before they decay, but the heavier, shorter-lived charged kaons decay first. [Baerwald, Hümmer & Winter (2011)](https://arxiv.org/abs/1009.4010) describe this effect, and [Petropoulou et al. (2014)](https://arxiv.org/abs/1405.2091) describe it for the $\nu_e$ from $\mathrm{K}^0$ decays.
 
@@ -248,7 +248,7 @@ The targets write their results to `results/`. The repository keeps these tables
 
 ![Worst deviation at every checkpoint](results/plots/deviation_vs_time.png)
 
-`spectra_<scenario>.png` overlays the spectra of am3_mojo and both C++ builds at the first and the last checkpoint (top). It also shows the deviation of am3_mojo from each build at the last checkpoint, in every energy bin that the [criterion](tests/reference/README.md#criterion) covers (bottom).
+`spectra_<scenario>.png` overlays the spectra of am3_mojo and both C++ builds at the first checkpoint (pale) and at the last one (dark). Below them, it shows the deviation of am3_mojo from each build at the last checkpoint, in every energy bin that the [criterion](tests/reference/README.md#criterion) covers. At the tick 0, the two codes give the same bits.
 
 `blazar_simple`:
 
@@ -258,7 +258,7 @@ The targets write their results to `results/`. The repository keeps these tables
 
 ![Spectra of leptohadronic_all](results/plots/spectra_leptohadronic_all.png)
 
-`ssc_external`, a leptonic synchrotron self-Compton model with an external photon field:
+`ssc_external`, a leptonic synchrotron self-Compton model with an external photon field, so without protons and neutrinos:
 
 ![Spectra of ssc_external](results/plots/spectra_ssc_external.png)
 

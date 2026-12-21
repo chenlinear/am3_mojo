@@ -1,15 +1,15 @@
 """Plot the difference between re-initializing the kernels for every simulation
-and reusing them (am3_mojo).
+and reusing them (am3_mojo), in the scenario leptohadronic_all.
 
 usage: python tests/plots/plot_reuse.py
 
 The script uses the runs of tests/support/reuse_runner.py (its modes and
-CONFIGS) that the unit tests cache in results/reuse/. It runs the missing ones.
+CONFIGS) in results/reuse/. It runs the missing ones.
 
 The C++ AM3 (cpp-fixed, if built) has only AM3's processes. So the script
 compares mojo-am3 with it, and the C++ run is the reference.
 
-Figures: results/plots/reuse_<setup>, reuse_summary (.png and .pdf)
+Figures: results/plots/reuse_leptohadronic, reuse_summary (.png and .pdf)
 The figures have no titles, because the README describes them.
 """
 
@@ -22,11 +22,29 @@ sys.path.insert(
 )
 from support.compare import FLOOR, compare, mismatches
 from support.paths import available, published_dir
-from support.reuse_runner import CONFIGS, SETUPS
+from support.reuse_runner import CONFIGS
 from support.runs import config, run_reuse
-from deviation import IDENT, plt, rel, save
+from deviation import (
+    BAND,
+    C_MOJO,
+    E2_LABEL,
+    E_LABEL,
+    IDENT,
+    SMALL,
+    WIDTH,
+    code,
+    decades,
+    deviation_axis,
+    even_rows,
+    legend_below,
+    plt,
+    rel,
+    save,
+    tint,
+)
 
 FIGS = published_dir("plots")
+SCENARIO = "leptohadronic_all"
 RUNS = [
     ("mojo", "fresh"),
     ("mojo", "reused"),
@@ -37,34 +55,34 @@ RUNS = [
 ]
 N_CONFIGS = len(CONFIGS)
 SPECIES = [
-    ("get_photons", "get_egrid_photons", r"$\gamma$", "#1f77b4"),
-    ("get_pairs", "get_egrid_lep", r"$\mathrm{e}^{\pm}$", "#2ca02c"),
-    ("get_protons", "get_egrid_had", r"$\mathrm{p}$", "#9467bd"),
-    (
-        "get_neutrinos",
-        "get_egrid_neutrinos",
-        r"$\nu + \bar{\nu}$",
-        "#8c564b",
-    ),
+    ("get_photons", "get_egrid_photons"),
+    ("get_pairs", "get_egrid_lep"),
+    ("get_protons", "get_egrid_had"),
+    ("get_neutrinos", "get_egrid_neutrinos"),
 ]
-DIFFERENCE, RATIO = r"$\max(r, 1/r) - 1$", r"$r$ = x / re-initialised"
-# The summary draws larger differences at this value, and infinite ones too. A
+# The figures draw larger differences at this value, and infinite ones too. A
 # difference is infinite where only one of the two runs has particles in a bin.
-OFF_SCALE = 1e30
-C_CPP = "#7f7f7f"
+OFF_SCALE = 1e4
+OFF_POWER, POWERS = round(np.log10(OFF_SCALE)), (-12, -8, -4, 0)
+C_CPP = "0.55"
+FRESH = code("init_kernels()") + " before each run"
+REUSED = "kernels reused"
+REUSED_ALL = (
+    f"deviation with {REUSED} " + r"($\gamma$, $\mathrm{e}^{\pm}$, p, $\nu$)"
+)
+CPP = "am3_mojo vs. C++ AM$^3$, for scale"
 WRONG = [
-    ("mojo", "no_clear", "#d62728", "^:", "wrong: no clear_am3()"),
-    ("mojo", "no_escape_reset", "#ff7f0e", "v:", "wrong: escape not set again"),
+    ("mojo", "no_clear", "#882255", "^", "wrong: no " + code("clear_am3()")),
+    ("mojo", "no_escape_reset", "#dd7a00", "v", "wrong: escape not set again"),
 ]
 
 
 def ensure_runs():
     D = {}
-    for s in SETUPS:
-        for impl, mode in RUNS:
-            real = "cpp-fixed" if impl == "cpp" else impl
-            if available(real):
-                D.setdefault(s, {})[impl, mode] = run_reuse(real, s, mode)
+    for impl, mode in RUNS:
+        real = "cpp-fixed" if impl == "cpp" else impl
+        if available(real):
+            D[impl, mode] = run_reuse(real, SCENARIO, mode)
     return D
 
 
@@ -93,81 +111,76 @@ def worsts(D, impl, mode, names=None):
     ]
 
 
-def label(c):
-    return (
-        f"B = {c['B']:g} G, t_esc = {c['t_esc']:g} R/c\n"
-        f"t_exp = {c['t_exp']:g} R/c, n_pp = {c['n_pp']:g}\n"
-        f"dt = {c['dt']:g} R/c"
+def settings(c):
+    def power(x):
+        digits, exponent = f"{x:e}".split("e")
+        factor = "" if float(digits) == 1 else rf"{float(digits):g} \times "
+        return (
+            "0$" if x == 0 else rf"{factor}10^{{{int(exponent)}}}$ cm$^{{-3}}$"
+        )
+
+    crossings = lambda x: ("" if x == 1 else rf"{x:g}\,") + "R/c$"
+    return "\n".join(
+        (
+            f"$B = {c['B']:g}$ G",
+            r"$t_\mathrm{esc} = " + crossings(c["t_esc"]),
+            r"$t_\mathrm{exp} = " + crossings(c["t_exp"]),
+            r"$n_\mathrm{p} = " + power(c["n_pp"]),
+            r"$\Delta t = " + crossings(c["dt"]),
+        )
     )
 
 
-def plot_setup(setup, D):
+def plot_runs(D):
     F, U, CP = D["mojo", "fresh"], D["mojo", "reused"], D.get(("cpp", "reused"))
     fig, axes = plt.subplots(
         2,
         N_CONFIGS,
-        figsize=(17, 10),
+        figsize=(WIDTH, 3.5),
         sharex=True,
+        sharey="row",
         layout="constrained",
-        gridspec_kw=dict(height_ratios=[3, 2.6]),
+        gridspec_kw=dict(height_ratios=[1.45, 1]),
     )
+    peaks = []
     for k in range(N_CONFIGS):
         ax, axd = axes[0, k], axes[1, k]
         E = F[f"{k}/get_egrid_photons"]
-        f, u = F[f"{k}/get_photons"], U[f"{k}/get_photons"]
+        f = F[f"{k}/get_photons"]
+        peaks.append(np.max(E * f))
+        ax.loglog(E, E * f, **BAND, label=FRESH)
+        # The first run has no run before it, so nothing can go wrong in it.
+        for impl, mode, colour, _, name in WRONG if k > 0 else ():
+            x = D[impl, mode][f"{k}/get_photons"]
+            peaks.append(np.max(E * x))
+            ax.loglog(E, E * x, color=colour, lw=0.9, label=name)
+            axd.plot(
+                E, np.minimum(rel(f, x, E), OFF_SCALE), color=colour, lw=0.9
+            )
         ax.loglog(
             E,
-            E * f,
-            color="k",
-            lw=6,
-            alpha=0.25,
-            label="init_kernels() for this run",
+            E * U[f"{k}/get_photons"],
+            color=C_MOJO,
+            lw=1.1,
+            ls=(0, (3, 1.6)),
+            label=REUSED,
         )
-        ax.loglog(
-            E,
-            E * u,
-            color="#1f77b4",
-            lw=2.4,
-            ls="--",
-            label="kernels reused, clear_am3()",
+        again = " (as run 1)" if k == N_CONFIGS - 1 else ""
+        ax.set_title(f"({'abcd'[k]})  run {k + 1}{again}")
+        ax.text(
+            0.5,
+            0.05,
+            settings(CONFIGS[k]),
+            transform=ax.transAxes,
+            ha="center",
+            va="bottom",
+            fontsize=SMALL,
+            linespacing=1.3,
         )
-        for impl, mode, col, _, lab in WRONG if k > 0 else ():
-            ax.loglog(
-                E,
-                E * D[impl, mode][f"{k}/get_photons"],
-                color=col,
-                lw=1.6,
-                alpha=0.8,
-                label=lab,
-            )
-        pk = np.max(E * f)
-        ax.set_ylim(pk * 1e-12, pk * 30)
-        title = f"run {k + 1}" + (
-            " (repeat of run 1)" if k == N_CONFIGS - 1 else ""
-        )
-        ax.set_title(f"{title}\n{label(CONFIGS[k])}", fontsize=15)
-        ax.grid(alpha=0.25)
-        if k == 0:
-            ax.set_ylabel(
-                r"$E^2\,dN/dE\,dV$ of $\gamma$" + "\n" + r"[eV cm$^{-3}$]"
-            )
-
-        for getter, grid, name, col in SPECIES:
-            Eg = F[f"{k}/{grid}"]
-            d = rel(F[f"{k}/{getter}"], U[f"{k}/{getter}"], Eg)
-            axd.semilogy(
-                Eg,
-                d,
-                ls="none",
-                marker="o",
-                ms=3.5,
-                color=col,
-                label=f"reused vs re-init: {name}",
-            )
         # The C++ code has only AM3's processes, so the figure compares
         # mojo-am3 with it.
         if CP is not None:
-            axd.semilogy(
+            axd.plot(
                 E,
                 rel(
                     CP[f"{k}/get_photons"],
@@ -175,170 +188,141 @@ def plot_setup(setup, D):
                     E,
                 ),
                 color=C_CPP,
-                lw=1.6,
-                label=r"for scale: C++ AM3 vs am3_mojo ($\gamma$)",
+                lw=0.6,
+                label=CPP,
             )
-        for impl, mode, col, _, lab in WRONG if k > 0 else ():
-            axd.semilogy(
-                E,
-                rel(f, D[impl, mode][f"{k}/get_photons"], E),
-                color=col,
-                lw=1.6,
-                label=lab + r" ($\gamma$)",
+        for getter, grid in SPECIES:
+            Eg = F[f"{k}/{grid}"]
+            axd.plot(
+                Eg,
+                np.minimum(
+                    rel(F[f"{k}/{getter}"], U[f"{k}/{getter}"], Eg), OFF_SCALE
+                ),
+                ls="none",
+                marker="o",
+                ms=1.4,
+                color=C_MOJO,
+                label=REUSED_ALL,
             )
-        axd.axhline(IDENT, color="k", lw=1.2)
-        axd.text(E[0], IDENT * 3, "bitwise identical", fontsize=12)
-        axd.set_ylim(IDENT / 10, 1e4)
-        axd.set_xlabel(r"$E$ [eV]")
-        axd.grid(alpha=0.25)
-        if k == 0:
-            axd.set_ylabel(
-                f"{DIFFERENCE}\n{RATIO}\n" + r"(bins > $10^{-12}$ of peak)"
-            )
-    # Both rows have the wrong runs. The legend must name them only once, so it
-    # leaves out those of the lower row.
-    top, bottom = (
-        axes[0, 1].get_legend_handles_labels(),
-        axes[1, 1].get_legend_handles_labels(),
-    )
-    keep = [
-        i for i, lab in enumerate(bottom[1]) if not lab.startswith("wrong:")
+        deviation_axis(axd, POWERS, OFF_POWER)
+        axd.set_xlabel(E_LABEL)
+    # The axis starts at the floor of the comparison for the faintest run, and
+    # it holds the wrong runs, which are brighter.
+    axes[0, 0].set_ylim(min(peaks) * FLOOR, max(peaks) * 10)
+    decades(axes[0, 0].yaxis)
+    decades(axes[1, 0].xaxis)
+    axes[0, 0].set_ylabel(E2_LABEL)
+    axes[1, 0].set_ylabel("deviation")
+    fig.align_ylabels()
+    # The second run has every line. The species share one entry, and the wrong
+    # runs have theirs from the upper row.
+    key = {}
+    for ax in axes[:, 1]:
+        for line, name in zip(*ax.get_legend_handles_labels()):
+            key.setdefault(name, line)
+    names = [
+        name
+        for name in (FRESH, REUSED, *(w[-1] for w in WRONG), REUSED_ALL, CPP)
+        if name in key
     ]
-    fig.legend(
-        top[0] + [bottom[0][i] for i in keep],
-        top[1] + [bottom[1][i] for i in keep],
-        loc="outside lower center",
-        ncol=3,
-        fontsize=15,
-    )
-    # This pad (in inches) leaves some room above the legend.
-    fig.get_layout_engine().set(h_pad=0.1)
-    written = save(fig, FIGS, f"reuse_{setup}")
+    legend_below(fig, [key[name] for name in names], names, ncol=3)
+    written = save(fig, FIGS, "reuse_leptohadronic")
     plt.close(fig)
     return written
 
 
-def plot_summary(D_all):
+def plot_summary(D):
     fig, (ax, axt) = plt.subplots(
         1,
         2,
-        figsize=(14, 7),
+        figsize=(WIDTH, 2.35),
         layout="constrained",
         gridspec_kw=dict(width_ratios=[1.6, 1]),
     )
     runs = np.arange(1, N_CONFIGS + 1)
     styles = [
-        ("mojo", "reused", "#1f77b4", "o-", "kernels reused (correct)"),
-        (
-            "cpp",
-            "reused",
-            C_CPP,
-            "s--",
-            "for scale: C++ AM3 reused vs am3_mojo",
-        ),
+        ("mojo", "reused", C_MOJO, "o", REUSED),
+        ("cpp", "reused", C_CPP, "s", CPP),
     ] + WRONG
-    for si, setup in enumerate(SETUPS):
-        D = D_all[setup]
-        for impl, mode, col, sty, lab in styles:
-            if (impl, mode) not in D:
-                continue
-            w = np.minimum(
-                worsts(D, impl, mode, [g for g, *_ in SPECIES]), OFF_SCALE
-            )
-            ax.semilogy(
-                runs + (si - 0.5) * 0.08,
-                w,
-                sty,
-                color=col,
-                ms=8,
-                mfc=col if si == 0 else "white",
-                label=lab if si == 0 else "_nolegend_",
-            )
-    ax.axhline(IDENT, color="k", lw=1.2)
-    ax.text(0.9, IDENT * 3, "bitwise identical", fontsize=12)
-    ax.axhline(OFF_SCALE, color="k", lw=1.0, ls=":")
-    ax.text(
-        N_CONFIGS + 0.1,
-        OFF_SCALE * 3,
-        r"$10^{30}$ or more, or $\infty$",
-        ha="right",
-        fontsize=12,
-    )
-    ax.set_xticks(
-        runs,
-        [f"run {k}" + ("\n(= run 1)" if k == N_CONFIGS else "") for k in runs],
-    )
-    ax.set_ylim(IDENT / 10, 1e32)
-    ax.set_ylabel(
-        f"worst {DIFFERENCE}, {RATIO}\n"
-        + r"in the $\gamma$, $\mathrm{e}^{\pm}$, "
-        r"$\mathrm{p}$, $\nu$ spectra"
-    )
-    ax.grid(alpha=0.25)
-    # At this place, the legend is below the off-scale line and above the
-    # differences of order 1.
-    ax.legend(
-        fontsize=12,
-        loc="center right",
-        bbox_to_anchor=(1.0, 0.68),
-        framealpha=0.5,
-    )
+    for i, (impl, mode, colour, marker, name) in enumerate(styles):
+        if (impl, mode) not in D:
+            continue
+        w = worsts(D, impl, mode, [g for g, _ in SPECIES])
+        ax.plot(
+            # Side by side, equal values do not hide each other.
+            runs + 0.12 * (i - 1.5),
+            np.minimum(w, OFF_SCALE),
+            ls="none",
+            marker=marker,
+            ms=4,
+            mew=0,
+            color=colour,
+            label=name,
+        )
+    deviation_axis(ax, POWERS, OFF_POWER)
+    ax.set_title(f"(a)  {code(SCENARIO)}")
+    ax.set_xticks(runs)
+    ax.set_xlabel(f"run (run {N_CONFIGS} repeats run 1)")
+    ax.tick_params(axis="x", length=0)
+    ax.set_xlim(0.5, N_CONFIGS + 0.5)
+    ax.set_ylabel("worst deviation")
 
-    x = np.arange(len(SETUPS))
-    ini_f = [float(D_all[s]["mojo", "fresh"]["__init_s"]) for s in SETUPS]
-    ini_r = [float(D_all[s]["mojo", "reused"]["__init_s"]) for s in SETUPS]
-    ev = [float(D_all[s]["mojo", "reused"]["__evolve_s"]) for s in SETUPS]
-    axt.bar(
-        x - 0.2,
-        ini_f,
-        0.4,
-        color="0.6",
-        label=f"init_kernels() before\neach of {N_CONFIGS} runs",
+    seconds = lambda mode, name: float(D["mojo", mode][name])
+    init = code("init_kernels()")
+    bars = (
+        (
+            seconds("fresh", "__init_s"),
+            BAND["color"],
+            f"{init}, {N_CONFIGS} calls",
+        ),
+        (seconds("reused", "__init_s"), C_MOJO, f"{init}, 1 call"),
+        (
+            seconds("reused", "__evolve_s"),
+            tint(C_MOJO, 0.35),
+            f"evolving the {N_CONFIGS} runs",
+        ),
     )
-    axt.bar(
-        x + 0.2,
-        ini_r,
-        0.4,
-        color="#1f77b4",
-        label="init_kernels() once,\nreused",
-    )
-    for xi, (a, b) in enumerate(zip(ini_f, ini_r)):
-        axt.text(
-            xi - 0.2, a, f"{a:.2f} s", ha="center", va="bottom", fontsize=12
+    for i, (t, colour, name) in enumerate(bars):
+        axt.bar(i, t, 0.9, color=colour, label=name)
+        axt.annotate(
+            f"{t:.2f}",
+            (i, t),
+            (0, 1.5),
+            textcoords="offset points",
+            ha="center",
+            fontsize=SMALL,
         )
-        axt.text(
-            xi + 0.2, b, f"{b:.2f} s", ha="center", va="bottom", fontsize=12
-        )
-    axt.set_xticks(
-        x, [f"{s}\n(evolving:\n{e:.2f} s)" for s, e in zip(SETUPS, ev)]
-    )
-    axt.set_ylim(0, max(ini_f) * 1.5)
-    axt.set_ylabel("time in init_kernels() [s]")
-    axt.legend(fontsize=12, loc="upper center")
+    axt.set_title(f"(b)  time for the {N_CONFIGS} runs")
+    axt.set_xticks([1], [code(SCENARIO)])
+    axt.tick_params(axis="x", length=0)
+    axt.set_xlim(-1.2, 3.2)
+    # Above the bars, there is room for the legend.
+    axt.set_ylim(0, max(t for t, *_ in bars) * 1.9)
+    axt.set_ylabel("time [s]")
+    even_rows(axt.legend(loc="upper right", borderaxespad=0.5))
+    legend_below(fig, *ax.get_legend_handles_labels(), ncol=4, handlelength=1.2)
     written = save(fig, FIGS, "reuse_summary")
     plt.close(fig)
     return written
 
 
 def main():
-    D_all = ensure_runs()
-    written = [path for s in SETUPS for path in plot_setup(s, D_all[s])]
-    written += plot_summary(D_all)
+    D = ensure_runs()
+    written = plot_runs(D) + plot_summary(D)
     print(
-        "worst relative difference from re-initialising "
-        "(all getters; am3_mojo without\nthe added processes against the C++ "
+        f"{SCENARIO}: worst relative difference from re-initialising "
+        "(all getters;\nam3_mojo without the added processes against the C++ "
         "AM3, which has only AM3's):"
     )
-    for s in SETUPS:
-        for i, m in RUNS[1:]:
-            if (i, m) in D_all[s] and i != "mojo-am3":
-                print(
-                    f"  {s:14s} {i:4s} {m:16s} "
-                    + "  ".join(
-                        "identical" if x == IDENT else f"{x:9.1e}"
-                        for x in worsts(D_all[s], i, m)
-                    )
+    for i, m in RUNS[1:]:
+        if (i, m) in D and i != "mojo-am3":
+            print(
+                f"  {i:4s} {m:16s} "
+                + "  ".join(
+                    "identical" if x == IDENT else f"{x:9.1e}"
+                    for x in worsts(D, i, m)
                 )
+            )
     print("figures:\n  " + "\n  ".join(written))
 
 

@@ -31,15 +31,20 @@ Each added process that makes particles has a line, with these exceptions:
     et al. (2014) stand for the pi0 of all pp collisions.
 The Coulomb losses make no particles.
 
-Only the charm and bottom decays make nu_tau, so AM3's physics has none, and
-the nu_tau panel has no ratio. The pp eta and hyperons make about as many
+The legends leave out the lines that never reach the range of their panel,
+which the script prints. These are the photons of the charm hadrons and those of
+the pi0 of photon-photon collisions.
+
+Only the charm and bottom decays make nu_tau, so AM3's physics has none. The
+panel of their ratio says so. The pp eta and hyperons make about as many
 neutrinos, so their dotted lines lie on top of each other.
 
 The flavor ratio has a linear axis, because the shares after oscillations lie
 between 0.2 and 0.52. The nu_tau of the source (a share below 1e-5) then lie
 on the zero line.
 
-The figure has no title, because the README describes it.
+The figure has no title, because the README describes it. It takes a whole page
+of a paper, with some room for the caption.
 
 usage: python tests/plots/plot_added_processes.py
 The script uses the runs cached in results/runs/ (it runs whatever is missing).
@@ -51,6 +56,8 @@ import os, sys
 import numpy as np
 from matplotlib.legend_handler import HandlerTuple
 from matplotlib.lines import Line2D
+from matplotlib.text import Text
+from matplotlib.textpath import TextPath
 
 sys.path.insert(
     1, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -58,7 +65,19 @@ sys.path.insert(
 from support.compare import FLOOR, significant
 from support.paths import published_dir
 from support.runs import cached_scenario, checkpoints
-from deviation import plt, save
+from deviation import (
+    BAND,
+    C_MOJO,
+    E2_LABEL,
+    E_LABEL,
+    SMALL,
+    WIDTH,
+    decades,
+    even_rows,
+    plt,
+    save,
+    tint,
+)
 
 # The colors of the neutrino panels. In the photon panels, the pions, muons,
 # kaons and charm hadrons keep them, and the entries hold the other colors.
@@ -81,18 +100,25 @@ COLOURS = {
     "p-gamma eta": "#8f0161",
     "pp eta": "#8f0161",
     "pp hyperons": "#2401f7",
-    "p-gamma charm": "goldenrod",
-    "pp charm": "goldenrod",
+    "p-gamma charm": "#bd8c00",
+    "pp charm": "#bd8c00",
     # These three are the free colors of the neutrino legend that are neither
     # near black nor too pale for a thin line.
     "pp bottom": "#5a2d00",
     "pp low energy": "#5a00a5",
     "gamma-gamma hadrons": "#d28796",
 }
-ORIGIN_LS = {"pp": ":", "gamma-gamma": "-."}
+# The dashes and dots are longer than those of matplotlib, which merge into a
+# line at the width of these lines.
+DASHED, DOTTED, DASH_DOT = (
+    (0, (4, 1.6)),
+    (0, (1.2, 1.6)),
+    (0, (5, 1.6, 1.2, 1.6)),
+)
+ORIGIN_LS = {"pp": DOTTED, "gamma-gamma": DASH_DOT}
 # An entry of the photon legends has one line or several, each with its style.
 # The words of the entry name them in this order.
-STYLES = ("--", ":", "-.")
+STYLES = (DASHED, DOTTED, DASH_DOT)
 # No other line has this style of a dash and two dots, so the reader can tell
 # the lines after oscillations apart.
 OSCILLATED = (4, 1.5, 1, 1.5, 1, 1.5)
@@ -103,28 +129,28 @@ ORIGINS = {
 }
 # The nu_tau have the color of their parents, the charm hadrons.
 FLAVOURS = {
-    "electron": ("tab:red", "e"),
-    "muon": ("#1f77b4", r"\mu"),
-    "tau": ("goldenrod", r"\tau"),
+    "electron": ("#d62728", "e"),
+    "muon": (C_MOJO, r"\mu"),
+    "tau": ("#bd8c00", r"\tau"),
 }
-TOTAL = "#1f77b4"
-WITHOUT = dict(color="k", lw=4.5, alpha=0.3)
-E2_LABEL = r"$E^2\,dN/dE\,dV$" + "\n" + r"[eV cm$^{-3}$]"
-E_LABEL = r"$E$ [eV]"
+THIN, TOTAL = 0.8, dict(color=C_MOJO, lw=1.2)
 NU = lambda a: rf"$\nu_{a} + \bar{{\nu}}_{a}$"
-WITHOUT_LABEL = r"without the added processes (as AM$^3$)"
-PG, PP = r"$\mathrm{p}\gamma$", r"$\mathrm{pp}$"
-GG = r"$\gamma\gamma \to \mu^{+}\mu^{-}$, $\pi^{+}\pi^{-}$, hadrons"
-GG_HADRONS = r"$\gamma\gamma \to$ hadrons"
-TRIPLET = (
-    r"$\mathrm{e}^{\pm}\gamma \to "
-    r"\mathrm{e}^{\pm}\mathrm{e}^{+}\mathrm{e}^{-}$"
-)
+PG, PP = r"$\mathrm{p}\gamma$", "pp"
+EE = r"\mathrm{e}^{+}\mathrm{e}^{-}"
 N_DECAY = r"$\mathrm{n} \to \mathrm{p}\,\mathrm{e}^{-}\bar{\nu}_e$"
-NU_XLIM, NU_YLIM = (1e3, 1e21), (1e4, 1e16)
-NU_XTICKS = np.logspace(3, 21, 7)
-GAMMA_XLIM, GAMMA_YLIM = (1e-7, 1e21), (1e4, 1e16)
-GAMMA_XTICKS = np.logspace(-7, 21, 5)
+NU_XLIM, GAMMA_XLIM, YLIM = (1e3, 5e19), (2e-7, 5e19), (1e4, 1e16)
+
+# The layout in inches, from the upper left corner of the figure. The panels
+# form a grid with one gap in both directions. The panels of a row share their
+# y axes, so the numbers stand only at the left end of the row. The ratio of the
+# photons alone has another scale than the panel to its left. So its numbers
+# stand at the right end, which leaves the grid even.
+HEIGHT = 7.91
+LEFT, RIGHT, GAP = 0.47, WIDTH - 0.38, 0.1
+PANEL = (RIGHT - LEFT - 2 * GAP) / 3
+COLUMNS = [LEFT + i * (PANEL + GAP) for i in range(3)]
+ROWS, SPECTRUM, RATIO = (0.45, 3.72), 1.45, 0.52
+LEGENDS = [y + SPECTRUM + GAP + RATIO + 0.37 for y in ROWS]
 
 SCENARIO = "leptohadronic_all"
 # The origins of the e+-. The getters of the photons have these names. The
@@ -144,8 +170,8 @@ PAIRS = (
 def style(process):
     return dict(
         color=COLOURS[process],
-        lw=1.8,
-        ls=ORIGIN_LS.get(process.split()[0], "--"),
+        lw=THIN,
+        ls=ORIGIN_LS.get(process.split()[0], DASHED),
     )
 
 
@@ -153,81 +179,95 @@ def lines_of(entries):
     """The lines of the entries of a photon legend. An entry has a label, a
     color, and its lines by style."""
     return [
-        (dict(color=colour, lw=1.8, ls=ls), line)
+        (dict(color=colour, lw=THIN, ls=ls), line)
         for _, colour, lines in entries
         for ls, line in lines.items()
     ]
 
 
-def key_of(entries, E):
-    """The photon legend. Where an entry has several lines, each style has a
-    column of its own."""
-    several = any(len(lines) > 1 for _, _, lines in entries)
+def key_of(entries, E, columns=()):
+    """The entries for a photon legend. Each of the styles in `columns` has a
+    column of its own. The reader does not look for a line that the panel does
+    not show, so the legend leaves it out."""
     key = []
     for label, colour, lines in entries:
+        if all(np.max(E * line) < YLIM[0] for line in lines.values()):
+            print(f"below the range of the panel: {label}")
+            continue
         samples = tuple(
             Line2D(
-                [], [], color=colour, lw=1.8, ls=ls if ls in lines else "none"
+                [], [], color=colour, lw=THIN, ls=ls if ls in lines else "none"
             )
-            for ls in (STYLES if several else lines)
+            for ls in columns or lines
         )
-        # Without this note, the reader looks for lines that the panel does not
-        # show.
-        if all(np.max(E * line) < GAMMA_YLIM[0] for line in lines.values()):
-            label += " (below the range of the panel)"
         key.append((samples, label))
     return key
 
 
-def legend_in(axl, entries, handlelength=1.5, **kw):
-    """The layout leaves the legend out, because in the layout a wide legend
-    narrows the panels. axl spans one column, because axes across columns
-    widen the space between all columns."""
-    axl.axis("off")
-    axl.legend(
+def axes_at(fig, x, y, height):
+    return fig.add_axes(
+        (x / WIDTH, 1 - (y + height) / HEIGHT, PANEL / WIDTH, height / HEIGHT)
+    )
+
+
+class Heading:
+    """It draws a string in the place of a sample. So a heading starts where the
+    samples of its column start."""
+
+    def legend_artist(self, legend, text, size, box):
+        artist = Text(0, 0, text, size=size)
+        box.add_artist(artist)
+        # A legend makes room for a sample, not for a longer text.
+        box.width = TextPath((0, 0), text, size).get_extents().x1
+        return artist
+
+
+def heading(text):
+    """An entry with the text in the place of a sample, and without a label."""
+    return text, ""
+
+
+def legend_at(fig, x, y, entries, width=0, **kw):
+    """A box with the entries, each a (line, label) or a heading. Its upper left
+    corner is at x and y. Without a width, the box is as wide as the entries."""
+    legend = fig.legend(
         *zip(*entries),
-        loc="upper center",
-        bbox_to_anchor=(0.5, 1),
-        fontsize=12,
-        labelspacing=0.3,
-        handlelength=handlelength,
-        handletextpad=0.5,
-        handler_map={tuple: HandlerTuple(ndivide=None)},
-        **kw,
-    ).set_in_layout(False)
+        mode="expand" if width else None,
+        **{
+            "loc": "upper left",
+            "bbox_to_anchor": (x / WIDTH, 1 - y / HEIGHT, width / WIDTH, 0),
+            "handlelength": 2.2,
+            "labelspacing": 0,
+            "borderaxespad": 0,
+            "handler_map": {
+                tuple: HandlerTuple(ndivide=None, pad=0.4),
+                str: Heading(),
+            },
+            **kw,
+        },
+    )
+    even_rows(legend)
 
 
-def spectrum_panel(ax, axr, title, E, f, am3, comps):
-    pk = np.max(E * f)
+def spectrum_panel(ax, axr, E, f, am3, comps):
     if np.any(am3 > 0):
-        ax.loglog(E, E * am3, **WITHOUT)
-    ax.loglog(E, E * f, color=TOTAL, lw=2.4)
-    for line, comp in comps:
-        ax.loglog(E, E * comp, **line)
-    ax.set_ylim(pk * 1e-12, pk * 10)
-    ax.set_title(title)
-    ax.grid(alpha=0.25)
-    sig = significant(am3, FLOOR, E) & (am3 > 0)
-    if sig.any():
+        ax.plot(E, E * am3, **BAND)
+        sig = significant(am3, FLOOR, E) & (am3 > 0)
         r = np.where(sig, f / np.where(sig, am3, 1.0), np.nan)
-        axr.axhline(1, color="k", lw=1.2)
-        axr.semilogx(E, r, color=TOTAL, lw=2.2)
-        if np.nanmax(r) / np.nanmin(r) > 3:
-            axr.set_yscale("log")
-        else:
-            axr.ticklabel_format(axis="y", useOffset=False)
+        axr.axhline(1, color="k", lw=0.5)
+        axr.plot(E, r, **TOTAL)
     else:
         axr.text(
             0.5,
             0.5,
-            "no ratio: no " + r"$\nu_\tau$" + " without\nthe added processes",
+            "none without the added processes",
             transform=axr.transAxes,
             ha="center",
             va="center",
         )
-        axr.set_yticks([])
-    axr.grid(alpha=0.25)
-    axr.set_xlabel(E_LABEL)
+    ax.plot(E, E * f, **TOTAL)
+    for line, comp in comps:
+        ax.plot(E, E * comp, **line)
 
 
 def shares(phis, E):
@@ -240,25 +280,17 @@ def shares(phis, E):
 
 
 def flavour_panel(ax, axr, E, f, am3, oscillated):
-    pk = max(np.max(E * phi) for phi in f.values())
     fs, am3s, osc = shares(f, E), shares(am3, E), shares(oscillated, E)
-    without = []
-    for k, (fl, (colour, a)) in enumerate(FLAVOURS.items()):
-        has = np.any(am3[fl] > 0)
-        if has:
-            line = dict(WITHOUT, color=colour)
-            without += ax.loglog(E, E * am3[fl], **line)
-            axr.semilogx(E, am3s[fl], **line)
-        ax.loglog(
-            E,
-            E * f[fl],
-            color=colour,
-            lw=2.4,
-            label=NU(a)
-            + (" (default)" if has else r" (default; AM$^3$ has none)"),
-        )
-        axr.semilogx(E, fs[fl], color=colour, lw=2.2)
-        after = dict(color=colour, lw=1.6)
+    # The wide lines come first, so that they hide no thin line.
+    for fl, (colour, _) in FLAVOURS.items():
+        if np.any(am3[fl] > 0):
+            line = dict(BAND, color=tint(colour, 0.35))
+            ax.plot(E, E * am3[fl], **line)
+            axr.plot(E, am3s[fl], **line)
+    for k, (fl, (colour, _)) in enumerate(FLAVOURS.items()):
+        ax.plot(E, E * f[fl], color=colour, lw=TOTAL["lw"])
+        axr.plot(E, fs[fl], color=colour, lw=TOTAL["lw"])
+        after = dict(color=colour, lw=THIN)
         # After oscillations, the three fluxes differ by up to a factor of
         # 2.4, and by at most 12 % from 1e9 to 1e15 eV. On this axis, their
         # lines lie on top of each other there and close together elsewhere.
@@ -266,35 +298,40 @@ def flavour_panel(ax, axr, E, f, am3, oscillated):
         # longer period, and all three show.
         period = sum(OSCILLATED)
         apart = OSCILLATED[:-1] + (OSCILLATED[-1] + 2 * period,)
-        ax.loglog(E, E * oscillated[fl], ls=(period * k, apart), **after)
-        axr.semilogx(E, osc[fl], ls=(0, OSCILLATED), **after)
-    ax.set_ylim(pk * 1e-12, pk * 10)
-    ax.set_title(NU(r"\alpha") + r", $\alpha = e, \mu, \tau$")
-    ax.grid(alpha=0.25)
-    handles, labels = ax.get_legend_handles_labels()
-    axr.set_ylim(0, 1)
+        ax.plot(E, E * oscillated[fl], ls=(period * k, apart), **after)
+        axr.plot(E, osc[fl], ls=(0, OSCILLATED), **after)
+    axr.set_ylim(-0.04, 1.12)
     axr.set_yticks([0, 1 / 3, 2 / 3, 1], ["0", "1/3", "2/3", "1"])
     # At this place, the label is clear of the lines.
     axr.text(
-        0.53,
-        0.5,
-        r"$f_e + f_\mu + f_\tau = 1$",
-        transform=axr.transAxes,
+        0.51,
+        0.9,
+        r"$f_e + \,f_\mu + \,f_\tau = 1$",
+        transform=axr.get_yaxis_transform(),
         ha="center",
         va="center",
     )
-    axr.grid(alpha=0.25)
-    axr.set_xlabel(E_LABEL)
-    return (
-        [(tuple(without), WITHOUT_LABEL)]
-        + list(zip(handles, labels))
-        + [
+    return [
+        *(
             (
-                Line2D([], [], color="k", lw=1.6, ls=(0, OSCILLATED)),
-                "after oscillations",
+                Line2D([], [], color=colour, lw=TOTAL["lw"]),
+                NU(a) + ("" if np.any(am3[fl] > 0) else " (none in AM$^3$)"),
             )
-        ]
-    )
+            for fl, (colour, a) in FLAVOURS.items()
+        ),
+        (
+            tuple(
+                Line2D([], [], **dict(BAND, color=tint(colour, 0.35)))
+                for fl, (colour, _) in FLAVOURS.items()
+                if np.any(am3[fl] > 0)
+            ),
+            "without the added processes",
+        ),
+        (
+            Line2D([], [], color="k", lw=THIN, ls=(0, OSCILLATED)),
+            "after oscillations",
+        ),
+    ]
 
 
 def main():
@@ -344,20 +381,19 @@ def main():
     syn = lambda name: g(F, f"get_photons_{name}_syn")
     ic = lambda name: g(F, f"get_photons_{name}_compton")
     syn_ic = lambda name, d=F: g(d, f"get_photons_{name}_syn_compton")
-    radiation = lambda name: {"--": syn(name), ":": ic(name)}
+    radiation = lambda name: {DASHED: syn(name), DOTTED: ic(name)}
     # With the added processes, the inverse Compton of the slow e+- is not in
     # AM3's components, but a component of its own.
     slow = lambda d: g(d, "get_photons_slow_electron_compton")
     pair_photons = lambda d: sum(syn_ic(name, d) for name in PAIRS) + slow(d)
     photon_entries = [
         (
-            r"$\mathrm{e}^{\pm}$: synchrotron (syn.), inverse Compton (IC), "
-            r"$\mathrm{e}^{+}\mathrm{e}^{-} \to \gamma\gamma$",
+            rf"$\mathrm{{e}}^{{\pm}}$: syn., IC, ${EE} \to \gamma\gamma$",
             "#f00069",
             {
-                "--": sum(syn(name) for name in PAIRS),
-                ":": sum(ic(name) for name in PAIRS) + slow(F),
-                "-.": g(F, "get_photons_pair_annihilation"),
+                DASHED: sum(syn(name) for name in PAIRS),
+                DOTTED: sum(ic(name) for name in PAIRS) + slow(F),
+                DASH_DOT: g(F, "get_photons_pair_annihilation"),
             },
         ),
         ("protons: syn., IC", "#78001e", radiation("protons")),
@@ -378,101 +414,108 @@ def main():
             radiation("charm"),
         ),
         (
-            r"$\pi^0$ decays: in " + PG + ", " + PP,
+            r"$\pi^0$ decays: in " + PG + ", in " + PP,
             "#4b0096",
             {
-                "--": g(F, "get_photons_pi0_decay_photopion"),
-                ":": g(F, "get_photons_pi0_decay_proton_proton"),
+                DASHED: g(F, "get_photons_pi0_decay_photopion"),
+                DOTTED: g(F, "get_photons_pi0_decay_proton_proton"),
             },
         ),
         (
             r"$\pi^0$ decays: in $\gamma\gamma$",
             "#4b0096",
-            {"-.": g(F, "get_photons_pi0_decay_gamma_gamma")},
+            {DASH_DOT: g(F, "get_photons_pi0_decay_gamma_gamma")},
+        ),
+    ]
+    gas_entries = [
+        (
+            "bremsstrahlung",
+            "k",
+            {DASHED: g(F, "get_photons_bremsstrahlung")},
         ),
         (
-            r"target gas: $\mathrm{e}^{\pm}$ bremsstrahlung, "
-            + "Compton scattering,\n"
-            + r"$\mathrm{e}^{+}$ annihilation "
-            + r"(also with cold $\mathrm{e}^{-}$)",
+            "Compton scattering",
             "k",
-            {
-                "--": g(F, "get_photons_bremsstrahlung"),
-                ":": g(F, "get_photons_gas_compton"),
-                "-.": g(F, "get_photons_gas_annihilation"),
-            },
+            {DOTTED: g(F, "get_photons_gas_compton")},
+        ),
+        (
+            r"$\mathrm{e}^{+}$ annihilation,",  # (its label has a second row)
+            "k",
+            {DASH_DOT: g(F, "get_photons_gas_annihilation")},
         ),
     ]
     decays = COLOURS["p-gamma muons"]
     pair_entries = [
         (
-            r"from $\gamma\gamma \to \mathrm{e}^{+}\mathrm{e}^{-}$",
+            rf"$\gamma\gamma \to {EE}$",
             "k",
             # AM3's component holds the magnetic and double pairs too. It also
             # holds the e+- of the decays after photon-photon collisions.
             {
-                "--": syn_ic("annihilation_pairs")
+                DASHED: syn_ic("annihilation_pairs")
                 - syn_ic("magnetic_pairs")
                 - syn_ic("double_pairs")
             },
         ),
         (
-            r"from $\gamma\gamma \to 2\mathrm{e}^{+}2\mathrm{e}^{-}$",
-            "#e08a00",
-            {"--": syn_ic("double_pairs")},
+            r"$\gamma\gamma \to 2\mathrm{e}^{+}2\mathrm{e}^{-}$",
+            "#b67000",
+            {DASHED: syn_ic("double_pairs")},
         ),
         (
-            r"from $\gamma \to \mathrm{e}^{+}\mathrm{e}^{-}$"
-            + " in the magnetic field",
+            rf"$\gamma \to {EE}$ in the magnetic field",
             "#5a00a5",
-            {"--": syn_ic("magnetic_pairs")},
-        ),
-        ("from " + TRIPLET, "#0c6422", {"--": syn_ic("triplet_pairs")}),
-        (
-            r"from $\gamma$ in the target gas",
-            "#07dda0",
-            {"--": syn_ic("target_gas_pairs")},
+            {DASHED: syn_ic("magnetic_pairs")},
         ),
         (
-            r"from $\mathrm{p}\gamma \to "
-            r"\mathrm{p}\,\mathrm{e}^{+}\mathrm{e}^{-}$",
+            rf"$\mathrm{{e}}^{{\pm}}\gamma \to \mathrm{{e}}^{{\pm}}{EE}$",
+            "#0c6422",
+            {DASHED: syn_ic("triplet_pairs")},
+        ),
+        (
+            r"$\gamma$ in the target gas",
+            "#1cba64",
+            {DASHED: syn_ic("target_gas_pairs")},
+        ),
+        (
+            rf"$\mathrm{{p}}\gamma \to \mathrm{{p}}\,{EE}$",
             "#691e4b",
-            {"--": syn_ic("bethe_heitler_pairs")},
+            {DASHED: syn_ic("bethe_heitler_pairs")},
         ),
         (
-            "from decays in " + PG + " interactions",
+            "decays in " + PG + " interactions",
             decays,
-            {"--": syn_ic("photo_pion_pairs")},
+            {DASHED: syn_ic("photo_pion_pairs")},
         ),
         (
-            "from decays in " + PP + " collisions",
+            "decays in " + PP + " collisions",
             decays,
-            {":": syn_ic("proton_proton_pairs")},
+            {DOTTED: syn_ic("proton_proton_pairs")},
         ),
         (
-            r"of these, from $\pi^0 \to \mathrm{e}^{+}\mathrm{e}^{-}\gamma$",
+            rf"of these, $\pi^0 \to {EE}\gamma$",
             decays,
-            {"-.": syn_ic("pion_dalitz_pairs")},
+            {DASH_DOT: syn_ic("pion_dalitz_pairs")},
         ),
         (
-            "from " + N_DECAY,
+            N_DECAY,
             "#d92d6f",
-            {"--": syn_ic("neutron_decay_electrons")},
+            {DASHED: syn_ic("neutron_decay_electrons")},
         ),
         (
             r"injected $\mathrm{e}^{-}$",
             "#0000f0",
-            {"--": syn_ic("injected_electrons")},
+            {DASHED: syn_ic("injected_electrons")},
         ),
         (
-            r"IC of slow ($\gamma < 10$) and cold $\mathrm{e}^{\pm}$",
+            r"slow ($\gamma_\mathrm{e} < 10$) and cold $\mathrm{e}^{\pm}$, IC",
             "#8d6cff",
-            {"--": slow(F)},
+            {DASHED: slow(F)},
         ),
     ]
-    spectra = {
+    spectra = [
         # (the pion decays make no nu_e)
-        (0, 0): (
+        (
             NU("e"),
             "get_egrid_neutrinos",
             nu_e,
@@ -488,7 +531,7 @@ def main():
             + parents(nu_e, "charm")
             + of_process(nu_e),
         ),
-        (0, 1): (
+        (
             NU(r"\mu"),
             "get_egrid_neutrinos",
             nu_mu,
@@ -498,84 +541,71 @@ def main():
             + parents(nu_mu, "charm")
             + of_process(nu_mu),
         ),
-        (0, 2): (
+        (
             NU(r"\tau"),
             "get_egrid_neutrinos",
             nu_tau,
             parents(nu_tau_of, "charm") + of_process(nu_tau_of)[:1],
         ),
-        (1, 1): (
+        (
             r"$\gamma$",
             "get_egrid_photons",
             lambda d: g(d, "get_photons"),
-            lines_of(photon_entries),
+            lines_of(photon_entries + gas_entries),
         ),
-        (1, 2): (
-            r"$\gamma$ of $\mathrm{e}^{\pm}$ (syn. + IC)",
+        (
+            r"$\gamma$ of $\mathrm{e}^{\pm}$ (syn. and IC)",
             "get_egrid_photons",
             pair_photons,
             lines_of(pair_entries),
         ),
-    }
-    key = lambda label, **line: (Line2D([], [], **line), label)
-    colour = lambda process: dict(color=COLOURS[process], lw=3.5)
-    totals = [
-        key(WITHOUT_LABEL, **WITHOUT),
-        key("am3_mojo (default)", color=TOTAL, lw=2.4),
     ]
-    # The line of an entry with "of these" is a part of the line before it.
-    nu_key = totals + [
-        key(r"from $\pi^{\pm}$ decays", **colour("p-gamma pions")),
-        key(r"from $\mu^{\pm}$ decays", **colour("p-gamma muons")),
-        key("from " + N_DECAY, **colour("neutron decay")),
-        key("from kaon decay chains", **colour("p-gamma kaons")),
-        key(r"from $\eta$ decay chains", **colour("p-gamma eta")),
-        key("from hyperon decay chains", **colour("pp hyperons")),
-        key("from charm hadron decay chains", **colour("p-gamma charm")),
-        key("of these, from bottom hadrons", **style("pp bottom")),
-        key("in " + PG + " interactions", color="k", lw=1.8, ls="--"),
-        key("in " + PP + " collisions", color="k", lw=1.8, ls=":"),
-        key("of these, with protons below 11 GeV", **style("pp low energy")),
-        key("in " + GG, color="k", lw=1.8, ls="-."),
-        key("of these, in " + GG_HADRONS, **style("gamma-gamma hadrons")),
-    ]
-    # Each row of panels has a row of ratios and a row of legends below it.
-    fig = plt.figure(figsize=(15.5, 17.4), layout="constrained")
-    rows = fig.add_gridspec(6, 3, height_ratios=[2.8, 1.2, 1.25, 2.8, 1.5, 3.1])
+    fig = plt.figure(figsize=(WIDTH, HEIGHT))
 
-    def panel(r, c):
-        ax = fig.add_subplot(rows[3 * r, c])
-        axr = fig.add_subplot(rows[3 * r + 1, c], sharex=ax)
+    def panel(i, title, xlim, ratio="with/without"):
+        """The panel i of the figure, with its axis of ratios below it."""
+        x, y = COLUMNS[i % 3], ROWS[i // 3]
+        ax = axes_at(fig, x, y, SPECTRUM)
+        axr = axes_at(fig, x, y + SPECTRUM + GAP, RATIO)
+        for a in (ax, axr):
+            a.set(xscale="log", xlim=xlim)
+            decades(a.xaxis, 4.4)
+            a.tick_params(labelleft=i % 3 == 0)
+        ax.set(yscale="log", ylim=YLIM)
+        decades(ax.yaxis)
+        ax.set_title(f"({'abcdef'[i]})  {title}")
         ax.tick_params(labelbottom=False)
+        axr.set_xlabel(E_LABEL)
+        if i % 3 == 0:
+            ax.set_ylabel(E2_LABEL)
+            axr.set_ylabel(ratio, fontsize=SMALL)
+            # The labels of both axes stand in one line.
+            for a in (ax, axr):
+                a.yaxis.set_label_coords(-0.3 / PANEL, 0.5)
+        elif i == 5:
+            # This axis is also that of panel 4.
+            axr.tick_params(labelright=True)
+            axr.yaxis.set_label_position("right")
+            axr.set_ylabel(ratio, fontsize=SMALL)
         return ax, axr
 
-    for (r, c), (title, grid, total, comps) in spectra.items():
-        ax, axr = panel(r, c)
-        spectrum_panel(
-            ax,
-            axr,
-            title,
-            g(F, grid),
-            total(F),
-            total(A),
-            comps,
-        )
-        if grid == "get_egrid_neutrinos":
-            # (the ratio below shares the x axis)
-            ax.set(xlim=NU_XLIM, ylim=NU_YLIM, xticks=NU_XTICKS)
-        elif grid == "get_egrid_photons":
-            ax.set(xlim=GAMMA_XLIM, ylim=GAMMA_YLIM, xticks=GAMMA_XTICKS)
+    # Panel 3 shows all flavors.
+    for i, (title, grid, total, comps) in zip((0, 1, 2, 4, 5), spectra):
+        neutrinos = grid == "get_egrid_neutrinos"
+        ax, axr = panel(i, title, NU_XLIM if neutrinos else GAMMA_XLIM)
+        spectrum_panel(ax, axr, g(F, grid), total(F), total(A), comps)
+        if neutrinos:
+            axr.set(yscale="log", ylim=(0.4, 6e5), yticks=[1, 1e2, 1e4])
+        else:
             # From about 1e16 eV on, the pairs in the magnetic field absorb the
             # photons. The line of all photons leaves the panel at 1.2e16 eV,
-            # that of the photons of the e+- at 2.5e15 eV. At 2e16 eV, both
+            # that of the photons of the e+- at 2.6e15 eV. At 2e16 eV, both
             # ratios are 0.01. An axis down to the end of the lines hides the
             # changes of a few percent at the other energies.
-            axr.set(yscale="linear", ylim=(0.9, 1.05))
-        if c == 0:
-            ax.set_ylabel(E2_LABEL)
-        if (r, c) != (0, 2):  # (the nu_tau have no ratio)
-            axr.set_ylabel("with /\nwithout")
-    ax, axr = panel(1, 0)
+            axr.set(ylim=(0.885, 1.055), yticks=[0.9, 0.95, 1])
+    ax, axr = panel(
+        3, "all neutrino flavors", NU_XLIM, r"flavor ratio $f_\alpha$"
+    )
     flavours = lambda d: {
         "electron": nu_e(d),
         "muon": nu_mu(d),
@@ -599,19 +629,82 @@ def main():
         flavours(A),
         oscillated,
     )
-    ax.set(xlim=NU_XLIM, ylim=NU_YLIM, xticks=NU_XTICKS)
-    ax.set_ylabel(E2_LABEL)
-    axr.set_ylabel("flavour\n" + r"ratio $f_\alpha$")
-    legend_in(fig.add_subplot(rows[2, 1]), nu_key, ncol=3)
-    legend_in(fig.add_subplot(rows[5, 0]), flavour_key)
-    E = g(F, "get_egrid_photons")
-    # (wide enough for a sample of each style)
-    legend_in(
-        fig.add_subplot(rows[5, 1]),
-        totals + key_of(photon_entries, E),
-        handlelength=6.5,
+
+    key = lambda label, **line: (Line2D([], [], **line), label)
+    colour = lambda process: dict(color=COLOURS[process], lw=2)
+    black = lambda ls: dict(color="k", lw=THIN, ls=ls)
+    legend_at(
+        fig,
+        (LEFT + RIGHT) / 2,
+        0.02,
+        [
+            key("without the added processes (as AM$^3$)", **BAND),
+            key("am3_mojo (with them, the default)", **TOTAL),
+        ],
+        loc="upper center",
+        ncol=2,
     )
-    legend_in(fig.add_subplot(rows[5, 2]), totals + key_of(pair_entries, E))
+    # The legend of the panels (a) to (c) has four columns of four rows.
+    legend_at(
+        fig,
+        LEFT,
+        LEGENDS[0],
+        [
+            heading("color: neutrinos from"),
+            key(r"$\pi^{\pm}$ decays", **colour("p-gamma pions")),
+            key(r"$\mu^{\pm}$ decays", **colour("p-gamma muons")),
+            key(N_DECAY, **colour("neutron decay")),
+            key("kaon decay chains", **colour("p-gamma kaons")),
+            key(r"$\eta$ decay chains", **colour("p-gamma eta")),
+            key("hyperon decay chains", **colour("pp hyperons")),
+            key("charm decay chains", **colour("p-gamma charm")),
+            heading("line: made in"),
+            key(PG + " interactions", **black(DASHED)),
+            key(PP + " collisions", **black(DOTTED)),
+            key(
+                r"$\gamma\gamma \to \mu^{+}\mu^{-}$, $\pi^{+}\pi^{-}$, hadrons",
+                **black(DASH_DOT),
+            ),
+            heading("parts of these lines"),
+            key("bottom decay chains, " + PP, **style("pp bottom")),
+            key("protons below 11 GeV, " + PP, **style("pp low energy")),
+            key(
+                r"$\gamma\gamma \to \mathrm{hadrons}$",
+                **style("gamma-gamma hadrons"),
+            ),
+        ],
+        width=RIGHT - LEFT,
+        ncol=4,
+    )
+    # Each of the others is as wide as the panel above it.
+    E, y = g(F, "get_egrid_photons"), LEGENDS[1]
+    legend_at(fig, COLUMNS[0], y, flavour_key, width=PANEL)
+    legend_at(
+        fig,
+        COLUMNS[1],
+        y,
+        [
+            heading("syn.: synchrotron,"),
+            heading("IC: inverse Compton"),
+            *key_of(photon_entries, E, STYLES),
+            heading("target gas:"),
+            *key_of(gas_entries, E, STYLES),
+            key(r"also on cold $\mathrm{e}^{-}$", ls="none"),
+        ],
+        width=PANEL,
+        # (long enough for a sample of each style)
+        handlelength=5.5,
+    )
+    legend_at(
+        fig,
+        COLUMNS[2],
+        y,
+        [
+            heading(r"origin of the $\mathrm{e}^{\pm}$"),
+            *key_of(pair_entries, E),
+        ],
+        width=PANEL,
+    )
     written = save(fig, out, f"added_processes_{SCENARIO}")
     print("\n".join(written))
 
